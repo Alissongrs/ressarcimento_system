@@ -216,6 +216,19 @@ RE_MES = re.compile(r"\b(jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)/\d{2,4
 
 
 RE_ROT_MEDIDOR = re.compile(r"me[dl][il1][dl][o0]r")
+RE_ROT_LEITURA = re.compile(r"l[ae][il1lt]{1,3}ura")  # "leitura", OCR "lallura", "leilura"
+# OCR com todos os separadores iguais ("3,857,322", "24,126,544") ou trocados ("1,756.273"): a coluna decide
+RE_NUM_SEP_OCR = re.compile(r"\d{1,3}(?:[.,]\d{3})+")
+
+
+def _num_coluna_ocr(t: str, consumo: bool) -> float | None:
+    """Número de tabela de medição Enel que o parse_num recusa por separador ambíguo. Na coluna de consumo (3 casas
+    impressas: "3.857,322") o último separador é o decimal; nas leituras (inteiras: "3.296.392") todos são de milhar.
+    Quem confere é a física da linha (validar)."""
+    if not RE_NUM_SEP_OCR.fullmatch(t):
+        return None
+    dig = re.sub(r"[.,]", "", t)
+    return float(dig[:-3] + "." + dig[-3:]) if consumo else float(dig)
 
 
 def _cabecalho_enel(linhas: list[list[Item]]) -> dict | None:
@@ -239,10 +252,14 @@ def _cabecalho_enel(linhas: list[list[Item]]) -> dict | None:
                     for w, x in pedacos([it]):
                         palavras.append((normalizar(w), x, it.y))
         normas = {w for w, _, _ in palavras}
-        if not any(n.startswith("grandeza") for n in normas) or not any("leitura" in n for n in normas):
+        # 28/11/2026 (Enel SP 613243, OCR): "Lallura Leilura" no lugar de "Leitura Leitura" e "Consumo" não lido —
+        # a coluna do consumo fica pelo "kWh/kW" logo abaixo
+        if not any(n.startswith("grandeza") for n in normas) or not any(RE_ROT_LEITURA.search(n) for n in normas):
             continue
         x_gr = min((x for w, x, _ in palavras if w.startswith("grandeza")), default=x_med + 40)
         x_cons = max((x for w, x, _ in palavras if w.startswith("consumo")), default=None)
+        if x_cons is None:
+            x_cons = max((x for w, x, _ in palavras if re.fullmatch(r"kwh/kw|kwh/kvarh?", w)), default=None)
         if x_cons is None:
             continue
         direita = [x for w, x, _ in palavras if x > x_cons + 10 and (w.startswith("itens") or w.startswith("unid") or w.startswith("descri"))]
@@ -260,6 +277,8 @@ def _ler_enel(itens: list[Item]) -> tuple[list[Registro], float | None] | None:
     cab = _cabecalho_enel(linhas)
     if not cab:
         return None
+    import identificacao as _idn
+    _ocr_linhas = _idn.fonte_atual() == "ocr"
     regs: list[Registro] = []
     perda_pct = None
     ultimo_medidor = None
@@ -296,6 +315,8 @@ def _ler_enel(itens: list[Item]) -> tuple[list[Registro], float | None] | None:
         palavras, nums, nums_x = [], [], []
         for t, x in toks:
             v = parse_num(t)
+            if v is None and _ocr_linhas:
+                v = _num_coluna_ocr(t, consumo=x >= cab["x_cons"] - 15)
             if v is not None and not palavras and not nums and medidor is None:
                 # linha de continuação só com números (ex.: "Energia Reativa-kVArh 183,87 183,87 1.0000 0,00")
                 nums.append(v)
@@ -1607,6 +1628,22 @@ def _texto_de_ocr_embutido(pdf_bytes: bytes) -> bool:
     return False
 
 
+def _confirma_impresso(med: dict, posto: str, valor, cnt: collections.Counter) -> tuple[float, int] | None:
+    """Número impresso no quadro de itens igual ao consumo do posto (OCR). Posto somado de vários registros (fora
+    ponta = capacitivo + indutivo): a soma não existe na tabela de medição, basta aparecer. Posto de um registro só:
+    tem de aparecer ≥ 2 vezes (a própria linha da medição entra na contagem quando o OCR junta a linha com o item ao
+    lado). Até 0,002 de diferença vale o número do item (o impresso). Devolve (número impresso, vezes) ou None."""
+    if not valor or valor <= 0:
+        return None
+    nreg = sum(1 for r in med["registros"] if r.get("grandeza") == "energia_ativa" and r.get("consumo")
+               and (r.get("posto") == posto or (posto == "fp" and r.get("posto") in ("fp", "unico", "intermediario"))))
+    perto = [v for v in cnt if abs(v - float(valor)) <= 0.002]
+    if len(perto) != 1:
+        return None
+    vezes = cnt[perto[0]]
+    return (perto[0], vezes) if vezes >= (1 if nreg >= 2 else 2) else None
+
+
 def aplicar_medicao(v2_out: dict, pdf_bytes: bytes) -> dict:
     """Lê a medição pelo molde e deixa em v2_out['_medicao'] (com 'aplicar' = colunas a gravar).
     Nunca levanta exceção."""
@@ -1913,6 +1950,39 @@ def aplicar_medicao(v2_out: dict, pdf_bytes: bytes) -> dict:
     # lido errado que ainda feche a conta; só se grava a medição quando cada posto com consumo bate com um item
     # kWh da fatura. Sem confirmação fica vazio (fila humana / leitura visual à mão), nunca um valor inventado.
     med["fonte"] = v2_out.get("_fonte_itens") or "texto"
+    # 28/11/2026 (Enel SP 613243, OCR): a linha "F PONTA INDU" teve a leitura anterior mal lida (23,552.089 por
+    # 23.562.089) e não fecha, mas o consumo dela está certo: capacitivo + indutivo = 26.877,732 = item impresso. Vale
+    # pelos itens quando TODA linha que não fecha está num posto SOMADO (≥ 2 registros) e cada posto (ponta e fora
+    # ponta) é confirmado pelo número impresso. As leituras desse posto e a constante lida nele NÃO são gravadas —
+    # só o consumo, que é o impresso.
+    _falhas = [r for r in med["registros"] if r.get("grandeza") == "energia_ativa" and r.get("consumo")
+               and r.get("ok") is False]
+    if med["fonte"] == "ocr" and not med["validado"] and _falhas and cons_p and cons_fp:
+        _pk = lambda r: "p" if r.get("posto") == "p" else "fp"  # noqa: E731
+        _nreg = collections.Counter(_pk(r) for r in med["registros"] if r.get("grandeza") == "energia_ativa"
+                                    and r.get("consumo"))
+        _bons = [r for r in med["registros"] if r.get("grandeza") == "energia_ativa" and r.get("ok")]
+        if _bons and all(_nreg[_pk(r)] >= 2 for r in _falhas):
+            _cnt = collections.Counter(round(v, 3) for v in _numeros_impressos(itens_pdf))
+            _ach = {p_: _confirma_impresso(med, p_, c_, _cnt) for p_, c_ in (("p", cons_p), ("fp", cons_fp))}
+            if all(_ach.values()):
+                for p_, (v_, n_) in _ach.items():
+                    confirma[p_] = True
+                    if p_ == "p":
+                        cons_p = v_
+                    else:
+                        cons_fp = v_
+                    med["consumo_faturado"][p_] = v_
+                    med["obs"].append(f"{p_}: consumo confirmado pelo número impresso no quadro de itens {v_} ({n_}×)")
+                for p_ in {_pk(r) for r in _falhas}:
+                    (med.get("leituras") or {}).pop(p_, None)
+                    if p_ == "fp":
+                        (med.get("leituras") or {}).pop("unico", None)
+                _ks = collections.Counter(r.get("constante") for r in _bons if r.get("constante"))
+                med["constante"] = _ks.most_common(1)[0][0] if len(_ks) == 1 else None
+                med["validado"], med["validado_por"], med["confirmado_ocr_itens"] = True, "itens_impresso", True
+                med["obs"].append("OCR: linha que não fecha num posto somado; consumo vale pelo impresso nos itens "
+                                  "(leituras desse posto não gravadas)")
     if med["fonte"] == "ocr" and med["validado"] and not med.get("confirmado_ocr_itens"):
         postos = [p for p, c in (("p", cons_p), ("fp", cons_fp)) if c is not None]  # fp lido como 0 conta (troca)
         # 28/11/2026 (Enel SP 600636): a lista de itens do OCR não trouxe as quantidades, mas o quadro de itens imprime
@@ -1925,20 +1995,11 @@ def aplicar_medicao(v2_out: dict, pdf_bytes: bytes) -> dict:
             if confirma.get(_p):
                 continue
             _c = cons_p if _p == "p" else cons_fp
-            if not _c or _c <= 0:
-                continue
             if _cnt_imp is None:
                 _cnt_imp = collections.Counter(round(v, 3) for v in _numeros_impressos(itens_pdf))
-            _nreg = sum(1 for r in med["registros"] if r.get("grandeza") == "energia_ativa" and r.get("consumo")
-                        and (r.get("posto") == _p or (_p == "fp" and r.get("posto") in ("fp", "unico", "intermediario"))))
-            # o impresso pode diferir no último dígito do que o OCR leu na tabela (600635: "2.705,555" lido, 2.705,556
-            # impresso; soma 25.121,669 × item 25.121,670): até 0,002 vale o número do item — o impresso
-            _perto = [v for v in _cnt_imp if abs(v - float(_c)) <= 0.002]
-            if len(_perto) != 1:
-                continue
-            _v = _perto[0]
-            _vezes = _cnt_imp[_v]
-            if _vezes >= (1 if _nreg >= 2 else 2):
+            _ach = _confirma_impresso(med, _p, _c, _cnt_imp)
+            if _ach:
+                _v, _vezes = _ach
                 confirma[_p] = True
                 if abs(_v - float(_c)) > 1e-9:
                     if _p == "p":
