@@ -2271,7 +2271,7 @@ def _gravar_mirror_origem(cur, conn, uid, row):
     try:
         rc.execute(f"SELECT consumo_ativo_ponta_kwh ap, consumo_ativo_fponta_kwh afp, "
                    f"consumo_ativo_reservado_kwh ar, valor_total_fatura vt, medicao_grandezas_json mj, "
-                   f"leit_atu_ativa_fponta lfp FROM {TBL_FDE} "
+                   f"leit_atu_ativa_fponta lfp, demanda_contratada_fponta_kw dcf FROM {TBL_FDE} "
                    f"WHERE uid=%s", (uid,))
         a = rc.fetchone() or {}
     finally:
@@ -2345,6 +2345,11 @@ def _gravar_mirror_origem(cur, conn, uid, row):
         acao, novo = valida(col, ext, orig)
         if acao == "set":
             sets.append(f"`{col}` = %s"); vals.append(novo)
+    # 28/11/2026: contratada lida (agora também no OCR, rótulo explícito) é conferida com a origem — só sinaliza
+    # divergência; vazia continua vazia, sem flag (Grupo B e faturas sem o quadro não têm contratada)
+    _dcf_o = _n(row.get("KW_Contratada_FPonta"))
+    if a.get("dcf") is not None and _dcf_o:
+        valida("demanda_contratada_fponta_kw", float(a["dcf"]), _dcf_o)
 
     sets.append("revisar_campos = %s"); vals.append(_json.dumps({"flags": flags}, ensure_ascii=False, default=str))
     sets.append("revisao_status = %s")

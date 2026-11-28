@@ -483,24 +483,47 @@ RE_CONTR_TXT = [
     re.compile(r"\bcomponente fio\s+(?P<val>\d[\d.,]*)\s*$"),                                 # Light
     re.compile(r"montante fora (?:de )?ponta\s*:?\s*(?P<val>\d[\d.,]*)\s*kw"),               # Copel azul
     re.compile(r"demanda todos os periodos\s*:?\s*(?P<val>\d[\d.,]*)\s*kw"),                  # Elektro verde (27/11/2026)
+    re.compile(r"demanda contratual\s*-\s*kw\s*-\s*(?P<val>\d[\d.,]*)\b"),                     # EDP SP verde (28/11/2026)
 ]
+# OCR (28/11/2026, EDP SP 358334/359348): o mesmo rótulo sai deformado — "Domande Contratual-Kw-150",
+# "Demanda Contratual-Ka-150", "Contratual-KIW- 100". Só vale com min_leituras ≥ 2 (dois blocos com o mesmo valor).
+RE_CONTR_TXT_OCR = [re.compile(r"d[eo]mand[ae]\s*contratu[a-z]{1,2}\s*-\s*k[a-z]{0,2}\s*-\s*(?P<val>\d[\d.,]*)\b")]
 RE_CONTR_TXT_P = [re.compile(r"montante na ponta\s*:?\s*(?P<val>\d[\d.,]*)\s*kw")]       # Copel azul
 
 
-def contratada_texto(itens: list[Item], posto: str = "fp") -> float | None:
-    vals = set()
-    rxs = RE_CONTR_TXT_P if posto == "p" else RE_CONTR_TXT
+def contratada_texto(itens: list[Item], posto: str = "fp", min_leituras: int = 1) -> float | None:
+    """Valor do quadro "Grandezas Contratadas". min_leituras > 1 (OCR): o mesmo valor tem de sair em pelo menos
+    tantos blocos de texto lidos separadamente (EDP SP 359359: o rótulo vertical sai em dois blocos do OCR)."""
+    vals: dict[float, int] = {}
+    rxs = RE_CONTR_TXT_P if posto == "p" else RE_CONTR_TXT + (RE_CONTR_TXT_OCR if min_leituras > 1 else [])
     for ln in agrupar_linhas(itens):
         if ln[0].page > 1:
             continue
-        n = normalizar(" ".join(t for t, _ in pedacos(ln)))
-        n = re.sub(r"demandacontratada", "demanda contratada", n)
-        for rx in rxs:
-            for m in rx.finditer(n):
-                v = parse_num(m.group("val").rstrip(".,"))
-                if v and v > 0:
-                    vals.add(round(float(v), 3))
-    return vals.pop() if len(vals) == 1 else None
+        # cada bloco lido também sozinho: no OCR o texto girado sai embaralhado quando a linha é remontada por x
+        textos = [" ".join(t for t, _ in pedacos(ln))] + ([it.text for it in ln] if min_leituras > 1 else [])
+        achou_linha: set = set()
+        for i, txt in enumerate(textos):
+            n = re.sub(r"demandacontratada", "demanda contratada", normalizar(txt))
+            no_bloco: set = set()  # um bloco conta uma vez por valor, mesmo casando com mais de um padrão
+            for rx in rxs:
+                for m in rx.finditer(n):
+                    v = parse_num(m.group("val").rstrip(".,"))
+                    if v and v > 0:
+                        no_bloco.add(round(float(v), 3))
+            for v in no_bloco:
+                if i == 0:
+                    achou_linha.add(v)
+                else:
+                    vals[v] = vals.get(v, 0) + 1
+        for v in achou_linha:
+            if min_leituras <= 1:
+                vals[v] = vals.get(v, 0) + 1
+            else:
+                vals.setdefault(v, 0)
+    if len(vals) != 1:
+        return None
+    v, n = next(iter(vals.items()))
+    return v if n >= max(1, min_leituras) else None
 
 
 # ─── molde CEMIG grupo B: "Tipo de Medição | Medição | Leitura Anterior | Leitura Atual |
@@ -1501,7 +1524,8 @@ def aplicar_medicao(v2_out: dict, pdf_bytes: bytes) -> dict:
                                v2_out.get("_vizinhos"))
     if not med:
         # sem molde de medição (Copel refaturamento 596803): a contratada impressa no quadro ainda vale
-        _ct = contratada_texto(itens_pdf) if v2_out.get("_fonte_itens") != "ocr" else None
+        _ct = contratada_texto(itens_pdf) if v2_out.get("_fonte_itens") != "ocr" \
+            else contratada_texto(itens_pdf, "fp", min_leituras=2)
         if _ct is not None:
             v2_out["_medicao"] = {"aplicar": {"demanda_contratada_fponta_kw": _ct}, "demanda_contratada": {"fp": _ct},
                                   "validado": False, "obs": ["sem molde de medição: só a contratada do quadro"]}
@@ -1617,6 +1641,8 @@ def aplicar_medicao(v2_out: dict, pdf_bytes: bytes) -> dict:
     # com o fator da perda padrão de 2,5 % (1,0225–1,0275).
     medido = med.get("consumo_medido") or {}
     _ocr_itens = v2_out.get("_fonte_itens") == "ocr"
+    _prova_fator = None  # fator único com que ponta E fora ponta viraram o número impresso (prova por fontes)
+    _res_prova = False
     if medido:
         cand: dict = {}
         precisa = 0
@@ -1664,6 +1690,8 @@ def aplicar_medicao(v2_out: dict, pdf_bytes: bytes) -> dict:
         zs = [q / b for q, b in cand.values()]
         _prova_ocr = (not _ocr_itens) or (len(cand) >= 2) or (len(cand) == 1 and 1.0225 <= zs[0] <= 1.0275)
         if cand and len(cand) == precisa and max(zs) - min(zs) < 0.004 and _prova_ocr:
+            if len(cand) >= 2:
+                _prova_fator = sum(zs) / len(zs)
             for posto, (q, base) in cand.items():
                 if posto == "p":
                     cons_p = q
@@ -1694,6 +1722,15 @@ def aplicar_medicao(v2_out: dict, pdf_bytes: bytes) -> dict:
             if len(_qs) == 1:
                 med["obs"].append(f"reservado: faturado impresso no item {_qs[0]} (medido {cons_res} × {_alvo / float(cons_res):.4f})")
                 cons_res = _qs[0]
+                _res_prova = True
+    # 28/11/2026 (EDP SP 359359, OCR): a física falhou numa linha ilegível ("TUSD FPonta Cap." 0,14205), mas ponta,
+    # fora ponta e reservado têm, cada um, o número IMPRESSO = medido × 1,025 com o mesmo fator. Três postos lidos
+    # independentemente que fecham com um fator único não são acaso de leitura: vale pelos itens.
+    if (not med["validado"] and _prova_fator and confirma.get("p") and confirma.get("fp")
+            and (not cons_res or _res_prova)):
+        med["validado"], med["validado_por"] = True, "itens_fator"
+        med["obs"].append(f"física não fechou numa linha; ponta e fora ponta{' e reservado' if cons_res else ''} "
+                          f"conferem com o impresso no mesmo fator {_prova_fator:.4f}")
     # 26/11/2026: número da tabela de medição cortado na borda (Energisa MT 620760/620768: o PDF tem "18300,519999" e
     # "21227,009999", mas o 1º dígito fica escondido atrás da linha da tabela — o PyMuPDF lê "8300,519999" e
     # "1227,009999"; o liteparse lê inteiro). O item faturado do posto ("TUSD em kWh - Fora Ponta KWH 18.300,52") é
@@ -1919,6 +1956,15 @@ def aplicar_medicao(v2_out: dict, pdf_bytes: bytes) -> dict:
             if dc.get(_posto) is not None:
                 aplicar[_col] = dc[_posto]
                 lt.setdefault(_col, dc[_posto])
+    else:
+        # 28/11/2026 (EDP SP 359359): no OCR a contratada impressa no rótulo explícito ("Demanda Contratual - kW -
+        # 110") vale quando o mesmo valor sai em dois blocos lidos separadamente; o espelho da origem ainda confere
+        _ct = contratada_texto(itens_pdf, "fp", min_leituras=2)
+        if _ct is not None:
+            med["demanda_contratada"] = {**(med.get("demanda_contratada") or {}), "fp": _ct}
+            med["obs"].append(f"contratada (OCR): rótulo impresso {_ct} lido em dois blocos")
+            aplicar["demanda_contratada_fponta_kw"] = _ct
+            lt.setdefault("demanda_contratada_fponta_kw", _ct)
     if med["registros"]:
         aplicar["medicao_grandezas_json"] = json.dumps(med["registros"], ensure_ascii=False)
     med["aplicar"] = aplicar
