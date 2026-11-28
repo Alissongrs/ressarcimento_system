@@ -116,7 +116,7 @@ def pedacos(itens_linha: list[Item]) -> list[tuple[str, float]]:
 
 # ─── vocabulário ──────────────────────────────────────────────────────────────
 RE_POSTO = re.compile(
-    r"(?<![a-z])(?P<posto>f ponta indu|f ponta cap|f ponta|fora de ponta|fora ponta|ponta indu|ponta cap|ponta|"
+    r"(?<![a-z])(?P<posto>f ponta indu[a-z]*|f ponta cap[a-z]*|f ponta|fora de ponta|fora ponta|ponta indu[a-z]*|ponta cap[a-z]*|ponta|"
     r"unico|reservad\w*|intermediari\w*|hfp|hp|hr|na)\s*$")  # (?<![a-z]): "foraponta" não é "ponta"
 
 
@@ -215,11 +215,16 @@ RE_MEDIDOR = re.compile(r"^[A-Z]{0,3}\d[\dA-Z\-]{4,}$")  # sem barra/ponto: "12/
 RE_MES = re.compile(r"\b(jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)/\d{2,4}\b|\b\d{2}/\d{4}\b", re.I)
 
 
+RE_ROT_MEDIDOR = re.compile(r"me[dl][il1][dl][o0]r")
+
+
 def _cabecalho_enel(linhas: list[list[Item]]) -> dict | None:
     """Acha a faixa de cabeçalho da tabela de medição. Devolve x das colunas e y do fim do cabeçalho.
     Trabalha por PALAVRA (não por item): o OCR entrega "Postos Leitura Leitura Const. Consumo" num item só."""
     for i, ln in enumerate(linhas):
-        med = [(w, x, it) for it in ln for w, x in pedacos([it]) if normalizar(w) == "medidor" and it.x <= x <= it.x + 2]
+        # 28/11/2026 (Enel SP 600637, OCR): "Medldor" — troca i/l/1 e o/0 do OCR no rótulo
+        med = [(w, x, it) for it in ln for w, x in pedacos([it])
+               if RE_ROT_MEDIDOR.fullmatch(normalizar(w)) and it.x <= x <= it.x + 2]
         if not med:
             continue
         w0, x_med, it_med = med[0]
@@ -288,14 +293,16 @@ def _ler_enel(itens: list[Item]) -> tuple[list[Registro], float | None] | None:
         if toks[0][1] < cab["x_gr"] - 6 and RE_MEDIDOR.match(toks[0][0]) and sum(c.isdigit() for c in toks[0][0]) >= 4:
             medidor = toks[0][0]
             toks = toks[1:]
-        palavras, nums = [], []
+        palavras, nums, nums_x = [], [], []
         for t, x in toks:
             v = parse_num(t)
             if v is not None and not palavras and not nums and medidor is None:
                 # linha de continuação só com números (ex.: "Energia Reativa-kVArh 183,87 183,87 1.0000 0,00")
                 nums.append(v)
+                nums_x.append(x)
             elif v is not None and (palavras or medidor is not None or nums):
                 nums.append(v)
+                nums_x.append(x)
             elif v is None and not nums:
                 palavras.append(t)
             else:
@@ -308,7 +315,9 @@ def _ler_enel(itens: list[Item]) -> tuple[list[Registro], float | None] | None:
         posto_txt = m.group("posto") if m else ""
         grand_txt = texto_p[: m.start()].strip(" -") if m else texto_p
         # linha quebrada em duas (Enel Ceará): "PONTA" numa, "Energia Reativa-kVArh 183,87 ..." na outra
-        if pendente is not None and (not palavras or (not posto_txt and nums)) and len(nums) >= 3:
+        # 28/11/2026 (Enel SP 600635, OCR): só junta com uma pendente SEM números — a PONTA lida com 3 números
+        # engolia a linha seguinte ("F PONTA INDUTV", posto com erro de OCR) e o fora ponta indutivo sumia
+        if pendente is not None and pendente.leit_ant is None and (not palavras or (not posto_txt and nums)) and len(nums) >= 3:
             if nums and pendente.leit_ant is None:
                 pendente.leit_ant, pendente.leit_atu, pendente.constante, pendente.consumo = (nums + [None] * 4)[:4]
             if grand_txt and pendente.grandeza == "outra":
@@ -327,6 +336,12 @@ def _ler_enel(itens: list[Item]) -> tuple[list[Registro], float | None] | None:
             ultimo_medidor = medidor
         reg = Registro(medidor or ultimo_medidor, grandeza, grand_txt, posto, sub, posto_txt,
                        *((nums + [None] * 4)[:4]))
+        if len(nums) == 3 and (medidor is not None or ultimo_medidor) and posto_txt                 and grandeza in ("energia_ativa", "energia_reativa") and nums_x[2] >= cab["x_cons"] - 15:
+            # linha completa sem a constante lida (OCR: "PONTA 1.990.676 2.070.477 3.351,642", o 0,04200 sumiu): o
+            # 3º número é o consumo; a constante vem depois das outras linhas do mesmo medidor (_k_do_medidor)
+            reg.leit_ant, reg.leit_atu, reg.constante, reg.consumo = nums[0], nums[1], None, nums[2]
+            regs.append(reg)
+            continue
         if reg.leit_ant is None or reg.consumo is None:
             # sem números ainda: pode ser a 1ª metade de uma linha quebrada
             pendente = reg if (grandeza != "outra" or posto_txt) else None
@@ -334,7 +349,23 @@ def _ler_enel(itens: list[Item]) -> tuple[list[Registro], float | None] | None:
         if len(nums) == 3:  # sem constante impressa
             reg.leit_ant, reg.leit_atu, reg.constante, reg.consumo = nums[0], nums[1], None, nums[2]
         regs.append(reg)
+    _k_do_medidor(regs)
     return regs, perda_pct
+
+
+def _k_do_medidor(regs: list[Registro]) -> None:
+    """Registro de energia sem constante (o OCR não leu a coluna): usa a constante IMPRESSA nas outras linhas de
+    energia do mesmo medidor, só quando (atual − anterior) × K fecha com o consumo impresso (sem perda) e só um K
+    distinto existe entre elas. Senão fica sem constante (e não fecha)."""
+    for r in regs:
+        if r.constante is not None or r.grandeza not in ("energia_ativa", "energia_reativa")                 or r.leit_ant is None or r.leit_atu is None or not r.consumo:
+            continue
+        ks = {o.constante for o in regs if o is not r and o.medidor == r.medidor and o.constante
+              and o.grandeza in ("energia_ativa", "energia_reativa")}
+        if len(ks) == 1:
+            k = ks.pop()
+            if r.leit_atu >= r.leit_ant and _bate(r.consumo, (r.leit_atu - r.leit_ant) * k):
+                r.constante = k
 
 
 # ─── validação ────────────────────────────────────────────────────────────────
@@ -399,6 +430,15 @@ def validar(regs: list[Registro], perda_linha: float | None) -> tuple[float | No
                 if calc > 0 and r.leit_atu >= r.leit_ant and abs(r.consumo * 1000 - calc) <= 0.6:
                     r.consumo = round(r.consumo * 1000, 3)
                     r.ok, r.calc, r.regra = True, round(calc, 3), regra + " (ponto de milhar)"
+                    break
+        if r.ok is None and r.consumo and r.consumo >= 1000 and float(r.consumo).is_integer():
+            # 28/11/2026 (Enel SP 600636, OCR): "3.637,032" lido "3.637.032" — a vírgula virou ponto e o consumo saiu
+            # 1000× maior. Só quando o número ÷ 1000 fecha EXATO (sem tolerância de arredondamento) com
+            # (atual − anterior) × K das leituras impressas na mesma linha
+            for regra, calc in cands:
+                if calc > 0 and abs(r.consumo / 1000 - calc) <= 0.0006:
+                    r.consumo = round(r.consumo / 1000, 3)
+                    r.ok, r.calc, r.regra = True, round(calc, 3), regra + " (vírgula lida como ponto)"
                     break
         if r.ok is None:
             r.ok = False
@@ -1032,8 +1072,71 @@ def _ler_copel(itens: list[Item]) -> tuple[list[Registro], float | None] | None:
     return (regs, None) if sum(r.grandeza == "energia_ativa" for r in regs) >= 1 else None
 
 
+# ─── molde CPFL livre: quadro "DADOS DE LEITURA | U.M. | Atual | Anter | Ft.Multip" (última página; 356855:
+#     "kWh Ponta 450970 447620 1,20000", "kWh F.Ponta 566954 541486 1,20000"). O quadro NÃO imprime o consumo: o
+#     (atual − anterior) × K é só o medido de referência; o consumo gravado é o item impresso que bate com ele (prova
+#     por fator em aplicar_medicao). Por isso o registro nunca nasce "ok" e o molde não entra no caminho "impresso".
+_RE_CPFL_ROT = [(re.compile(r"^kwh\s*ponta\b"), "p"), (re.compile(r"^kwh\s*f\.?\s*ponta\b"), "fp"),
+                (re.compile(r"^kwh\s*reserv"), "reservado")]
+
+
+def _ler_cpfl(itens: list[Item]) -> tuple[list[Registro], float | None] | None:
+    linhas = agrupar_linhas(itens)
+    for i, ln in enumerate(linhas):
+        n = normalizar(" ".join(it.text for it in ln)).replace(" ", "")
+        if "atual" not in n or "anter" not in n or "multip" not in n:
+            continue
+        cols = {}
+        for it in ln:
+            t = normalizar(it.text).replace(" ", "")
+            for k in ("atual", "anter", "multip"):
+                if k in t and k not in cols:
+                    cols[k] = it.x + (t.index(k) * it.w / max(1, len(t)))
+        if len(cols) < 3:
+            continue
+        x_min, x_max = cols["atual"] - 25, cols["multip"] + 45
+        regs: list[Registro] = []
+        vistos = set()
+        for ln2 in linhas[i + 1:i + 16]:
+            if ln2[0].page != ln[0].page:
+                break
+            rot = normalizar(ln2[0].text)
+            posto = next((p for rx, p in _RE_CPFL_ROT if rx.search(rot)), None)
+            if posto is None or posto in vistos:
+                continue
+            # números do quadro: só as colunas Atual/Anter/Ft.Multip (o histórico ao lado tem kWh e dias)
+            nums = []
+            for it in ln2:
+                partes = it.text.split()
+                for j, tok in enumerate(partes):
+                    x = it.x + (j * it.w / max(1, len(partes)))
+                    v = parse_num(tok)
+                    if v is not None and x_min <= x <= x_max and re.fullmatch(r"\d[\d.,]*", tok):
+                        nums.append(v)
+            if len(nums) != 3:
+                continue
+            atu, ant, k = nums
+            if not k or k <= 0 or atu < ant:
+                continue
+            vistos.add(posto)
+            regs.append(Registro(None, "energia_ativa", "kwh", posto, None, posto, ant, atu, k,
+                                 round((atu - ant) * k, 3), regra="(atual − anterior) × K (consumo não impresso)"))
+        if any(r.posto in ("p", "fp") for r in regs):
+            # medidor do quadro "EQUIPAMENTOS DE MEDIÇÃO": "Energia Ativa 40184134" (o PN 60007466 entrava no lugar)
+            med_eq = None
+            for ln3 in linhas:
+                if ln3[0].page != ln[0].page:
+                    continue
+                m = re.search(r"energia\s*ativa\s*(\d{6,12})\b", normalizar(" ".join(it.text for it in ln3)))
+                if m:
+                    med_eq = m.group(1)
+                    break
+            return regs, None, ({"medidor": med_eq} if med_eq else {})
+    return None
+
+
 MOLDES = [("copel", _ler_copel), ("enel", _ler_enel), ("cemig_a", _ler_cemig_a), ("cemig_b", _ler_cemig_b), ("elektro", _ler_elektro),
-          ("generico", _ler_generico)]
+          ("cpfl", _ler_cpfl), ("generico", _ler_generico)]
 
 
 def ler_medicao(pdf_bytes: bytes, itens: list[Item] | None = None) -> dict | None:
@@ -1048,6 +1151,9 @@ def ler_medicao(pdf_bytes: bytes, itens: list[Item] | None = None) -> dict | Non
         if not regs:
             continue
         perda, origem = validar(regs, perda_linha)
+        if nome == "cpfl":  # consumo calculado das leituras fecha consigo mesmo: não é conferência
+            for r in regs:
+                r.ok, r.calc, r.regra = None, None, "(atual − anterior) × K (consumo não impresso)"
         med = montar(nome, regs, perda, origem, extras.get("demanda_contratada") or demanda_contratada(itens))
         if extras.get("demanda_faturada"):
             med["demanda_faturada"] = extras["demanda_faturada"]
@@ -1680,6 +1786,15 @@ def aplicar_medicao(v2_out: dict, pdf_bytes: bytes) -> dict:
             if len(_rz) == 2 and _rz["p"] and _rz["fp"]:
                 _pares = [(vp, vf) for vp, fp_ in _rz["p"].items() for vf, ff in _rz["fp"].items() if abs(fp_ - ff) <= 0.001]
                 _fs = {round(_rz["p"][vp], 3) for vp, _ in _pares}
+                if len(_fs) > 1:
+                    # 28/11/2026 (CPFL 356851): "3.474,47" (R$ da base, linha da TUSD) fazia par com o fora ponta ao lado
+                    # do kWh "3.473,225". A quantidade em kWh se repete nos itens (TUSD, ACL, CDE...); o R$ aparece uma
+                    # vez. Desempata só pelos números repetidos, e só se sobrar um fator único
+                    _cnt = collections.Counter(_numeros_impressos(itens_pdf))
+                    _rep = [(a, b) for a, b in _pares if _cnt[a] >= 2 and _cnt[b] >= 2]
+                    if _rep and len({round(_rz["p"][a], 3) for a, _ in _rep}) == 1:
+                        _pares = _rep
+                        _fs = {round(_rz["p"][a], 3) for a, _ in _rep}
                 if _pares and len(_fs) == 1:
                     # mesmo número em precisões diferentes ("2.992,44" e "2.992,4424"): o de mais casas
                     _mc = lambda q: len(f"{q:.4f}".rstrip("0"))
@@ -1729,8 +1844,9 @@ def aplicar_medicao(v2_out: dict, pdf_bytes: bytes) -> dict:
     if (not med["validado"] and _prova_fator and confirma.get("p") and confirma.get("fp")
             and (not cons_res or _res_prova)):
         med["validado"], med["validado_por"] = True, "itens_fator"
-        med["obs"].append(f"física não fechou numa linha; ponta e fora ponta{' e reservado' if cons_res else ''} "
-                          f"conferem com o impresso no mesmo fator {_prova_fator:.4f}")
+        med["obs"].append(f"medição sem conferência própria (física não fechou numa linha ou o quadro não imprime o "
+                          f"consumo); ponta e fora ponta{' e reservado' if cons_res else ''} conferem com o impresso "
+                          f"no mesmo fator {_prova_fator:.4f}")
     # 26/11/2026: número da tabela de medição cortado na borda (Energisa MT 620760/620768: o PDF tem "18300,519999" e
     # "21227,009999", mas o 1º dígito fica escondido atrás da linha da tabela — o PyMuPDF lê "8300,519999" e
     # "1227,009999"; o liteparse lê inteiro). O item faturado do posto ("TUSD em kWh - Fora Ponta KWH 18.300,52") é
@@ -1799,6 +1915,38 @@ def aplicar_medicao(v2_out: dict, pdf_bytes: bytes) -> dict:
     med["fonte"] = v2_out.get("_fonte_itens") or "texto"
     if med["fonte"] == "ocr" and med["validado"] and not med.get("confirmado_ocr_itens"):
         postos = [p for p, c in (("p", cons_p), ("fp", cons_fp)) if c is not None]  # fp lido como 0 conta (troca)
+        # 28/11/2026 (Enel SP 600636): a lista de itens do OCR não trouxe as quantidades, mas o quadro de itens imprime
+        # "CONSUMO ATIVO PONTA TUSD KWH 3.680,838" e "... F.PONTA ... 29.546,706". Confirma pelo número impresso igual
+        # ao consumo do posto. Posto somado de vários registros (fora ponta = capacitivo + indutivo): a soma não existe
+        # na tabela de medição, basta aparecer. Posto de um registro só: tem de aparecer ≥ 2 vezes (a própria linha
+        # da medição entra na contagem quando o OCR junta a linha com o item ao lado).
+        _cnt_imp = None
+        for _p in postos:
+            if confirma.get(_p):
+                continue
+            _c = cons_p if _p == "p" else cons_fp
+            if not _c or _c <= 0:
+                continue
+            if _cnt_imp is None:
+                _cnt_imp = collections.Counter(round(v, 3) for v in _numeros_impressos(itens_pdf))
+            _nreg = sum(1 for r in med["registros"] if r.get("grandeza") == "energia_ativa" and r.get("consumo")
+                        and (r.get("posto") == _p or (_p == "fp" and r.get("posto") in ("fp", "unico", "intermediario"))))
+            # o impresso pode diferir no último dígito do que o OCR leu na tabela (600635: "2.705,555" lido, 2.705,556
+            # impresso; soma 25.121,669 × item 25.121,670): até 0,002 vale o número do item — o impresso
+            _perto = [v for v in _cnt_imp if abs(v - float(_c)) <= 0.002]
+            if len(_perto) != 1:
+                continue
+            _v = _perto[0]
+            _vezes = _cnt_imp[_v]
+            if _vezes >= (1 if _nreg >= 2 else 2):
+                confirma[_p] = True
+                if abs(_v - float(_c)) > 1e-9:
+                    if _p == "p":
+                        cons_p = _v
+                    else:
+                        cons_fp = _v
+                    med["consumo_faturado"][_p] = _v
+                med["obs"].append(f"{_p}: consumo {_c} confirmado pelo número impresso no quadro de itens {_v} ({_vezes}×)")
         # com um posto só não há troca possível e a física (3 números que fecham) basta; com ponta E fora ponta,
         # cada um tem de bater com um item kWh
         if len(postos) > 1 and not all(confirma.get(p) for p in postos):
@@ -1841,7 +1989,7 @@ def aplicar_medicao(v2_out: dict, pdf_bytes: bytes) -> dict:
     if ocr_embutido and not med["validado"]:
         med["obs"].append("camada de texto é OCR embutido (GlyphLessFont): medição que não fecha não é gravada")
     impresso = (med["fonte"] != "ocr" and not ocr_embutido and not med["validado"]
-                and med.get("molde") not in (None, "generico")
+                and med.get("molde") not in (None, "generico", "cpfl")  # cpfl: o quadro não imprime o consumo
                 and any(r.get("grandeza") == "energia_ativa" and r.get("leit_ant") is not None for r in med["registros"]))
     if impresso:
         med["obs"].append("texto exato: medição gravada como impressa, física não fecha (regra F01)")

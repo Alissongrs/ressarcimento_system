@@ -27,6 +27,8 @@ from pathlib import Path
 _ENGINES: dict = {}  # versão → motor carregado (o modo combo usa os dois na mesma fatura)
 _CACHE: dict = {}  # sha1(pdf)[:16]:zoom → (itens, pw, ph, páginas lidas) da última fatura (uma entrada só)
 MAX_PAGINAS = int(os.getenv("SURE_OCR_PAGINAS", "3"))
+DESENTORTAR = os.getenv("SURE_OCR_DESENTORTAR", "1") != "0"  # escaneamento levemente torto: desgira as caixas
+OCR_ULTIMA = os.getenv("SURE_OCR_ULTIMA", "1") != "0"  # lê também a última página (CPFL livre: medição no fim)
 
 
 # 24/11/2026: versão do motor. "v4" = rapidocr_onnxruntime 1.4.4 (PP-OCRv4); "v6" = rapidocr 3.x (PP-OCRv6, padrão
@@ -114,7 +116,9 @@ def itens_rapidocr(pdf_bytes: bytes, max_paginas: int = 3, zoom: float = 3.0) ->
         for k in [k for k in _CACHE if k.split(":")[0] != chave.split(":")[0]]:  # só a fatura atual (as 2 versões)
             del _CACHE[k]
         ent = _CACHE[chave] = ([dict(i) for i in itens], pw, ph, pags)
-    return [dict(i) for i in ent[0] if i["page"] < max_paginas], ent[1], ent[2]
+    # a última página (lida além do lote, ver _itens_rapidocr) só vai para quem pede o lote inteiro (medição e texto
+    # corrido); a identificação, que pede 2 páginas, continua só com o começo da fatura
+    return [dict(i) for i in ent[0] if i["page"] < max_paginas or (max_paginas >= MAX_PAGINAS and i["page"] >= ent[3])],         ent[1], ent[2]
 
 
 def texto_rapidocr(pdf_bytes: bytes, max_paginas: int = 3) -> list[str]:
@@ -256,6 +260,35 @@ def endireitar(pdf_bytes: bytes, max_paginas: int = 3) -> bytes:
         return pdf_bytes
 
 
+def _desentortar(res, largura: float, altura: float):
+    """28/11/2026 (Enel SP 600636 −1,8°, 600637 −1,3°): escaneamento levemente torto — as linhas da tabela de medição
+    descem ao longo da página e o agrupamento por y mistura uma linha com a de cima/baixo ("ENRG ATV" de uma, números
+    da outra). O OCR já lê cada caixa inclinada; basta desgirar as COORDENADAS em torno do centro. O ângulo é a
+    mediana da borda de cima das caixas largas; só corrige com ≥ 15 caixas, 0,5° ≤ |ângulo| ≤ 5° e caixas
+    concordando (p25–p75 < 0,6°). Devolve a função que leva um ponto (x, y) à página reta, ou None."""
+    import math
+    import statistics
+    angs = []
+    for box, _t, _s in res:
+        (x0, y0), (x1, y1) = box[0], box[1]
+        if x1 - x0 > 0.08 * largura:
+            angs.append(math.degrees(math.atan2(y1 - y0, x1 - x0)))
+    if len(angs) < 15:
+        return None
+    q = statistics.quantiles(angs, n=4)
+    teta = statistics.median(angs)
+    if not (0.5 <= abs(teta) <= 5.0) or q[2] - q[0] >= 0.6:
+        return None
+    t = math.radians(teta)
+    c, s = math.cos(t), math.sin(t)
+    cx, cy = largura / 2.0, altura / 2.0
+
+    def des(p):
+        dx, dy = p[0] - cx, p[1] - cy
+        return (cx + dx * c + dy * s, cy - dx * s + dy * c)
+    return des
+
+
 def _itens_rapidocr(pdf_bytes: bytes, max_paginas: int, zoom: float) -> tuple[list[dict], float, float]:
     import fitz
     import numpy as np
@@ -265,9 +298,18 @@ def _itens_rapidocr(pdf_bytes: bytes, max_paginas: int, zoom: float) -> tuple[li
     motor = _motor()
     itens: list[dict] = []
     pw, ph = 0.0, 0.0
-    for pi, pg in enumerate(d):
-        if pi >= max_paginas:
-            break
+    # 28/11/2026 (CPFL livre 356855, 6 páginas): a tabela "DADOS DE LEITURA" e a demanda contratada ficam na última
+    # página com conteúdo (a 5ª; a 6ª é verso em branco), fora das 3 primeiras — o OCR nunca lia a medição. Lê também
+    # essa página quando passa do lote.
+    paginas = list(range(min(max_paginas, d.page_count)))
+    if OCR_ULTIMA and d.page_count > max_paginas:
+        for pi in range(d.page_count - 1, max_paginas - 1, -1):
+            pg = d[pi]
+            if pg.get_images() or pg.get_drawings() or pg.get_text().strip():
+                paginas.append(pi)
+                break
+    for pi in paginas:
+        pg = d[pi]
         if pi == 0:
             pw, ph = float(pg.rect.width), float(pg.rect.height)
         pix = pg.get_pixmap(matrix=fitz.Matrix(zoom, zoom))
@@ -275,8 +317,11 @@ def _itens_rapidocr(pdf_bytes: bytes, max_paginas: int, zoom: float) -> tuple[li
         if pix.n == 4:
             img = img[:, :, :3]
         res, _ = motor(img)
+        des = _desentortar(res or [], img.shape[1], img.shape[0]) if DESENTORTAR else None
         caixas = []
         for box, texto, score in (res or []):
+            if des:
+                box = [des(p) for p in box]
             xs = [p[0] for p in box]
             ys = [p[1] for p in box]
             x0, x1, y0, y1 = min(xs) / zoom, max(xs) / zoom, min(ys) / zoom, max(ys) / zoom
