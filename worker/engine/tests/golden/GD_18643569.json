@@ -92,7 +92,7 @@
   "medicao_grandezas_json": "[{\"medidor\": \"26191288\", \"grandeza\": \"energia_ativa\", \"grandeza_txt\": \"consumo ativo total\", \"posto\": \"unico\", \"sub\": null, \"posto_txt\": \"\", \"leit_ant\": 65070.0, \"leit_atu\": 74258.0, \"constante\": 1.0, \"consumo\": 9188.0, \"calc\": 9188.0, \"ok\": true, \"regra\": \"(atual−anterior)×K\"}]",
   "mes_referencia": "2026-01-01",
   "modalidade_tarifaria": "Convencional",
-  "nome_cliente": "EQUATORIAL ALAGOAS DISTRIBUIDORA DE ENERGIA S.A",
+  "nome_cliente": null,
   "numero_fatura": "064010904",
   "numero_instalacao": "1785745",
   "numero_medidor": "26191288",

@@ -1733,14 +1733,48 @@ def aplicar_medicao(v2_out: dict, pdf_bytes: bytes) -> dict:
         if zs and max(zs) - min(zs) < 0.004:
             fator = sum(zs) / len(zs)
             med["perda_pct"], med["perda_origem"] = round((fator - 1) * 100, 2), "itens"
+            _separado = None
             if "fp" in razoes and razoes["fp"][2] != cons_fp:  # base era fp + reservado
-                cons_fp, cons_res = razoes["fp"][2], None
+                # 28/11/2026 (EDP SP 359348/359359, OCR): o item lido era só a "Energia ACL Fora Ponta" (TE), que
+                # soma fp + reservado; a TUSD imprime os dois separados ("FPonta Ind." 26.262,22 e "FPonta Cap."
+                # 3.463,88). Se fp × f e reservado × f estão IMPRESSOS, cada um com um número só, valem separados
+                _z = razoes["fp"][0]
+                _nums_imp = _numeros_impressos(itens_pdf)
+                def _um_impresso(alvo):
+                    _tol = max(0.02, 0.0005 * alvo)
+                    _c = {v for v in _nums_imp if abs(v - alvo) <= _tol}
+                    if len(_c) > 1 and max(_c) - min(_c) <= 0.01:
+                        _c = {max(_c, key=lambda q: len(f"{q:.4f}".rstrip("0")))}
+                    return _c.pop() if len(_c) == 1 else None
+                _qf, _qr = _um_impresso(cons_fp * _z), _um_impresso(cons_res * _z)
+                if _qf and _qr:
+                    _separado = (_qf, _qr)
+                    med["obs"].append(f"fp e reservado impressos separados ({_qf} / {_qr}); o item {razoes['fp'][1]} "
+                                      f"é a soma dos dois")
+                else:
+                    cons_fp, cons_res = razoes["fp"][2], None
             confirma = {p: p in razoes for p in ("p", "fp")}
         else:
             pt = _perda_texto(itens_pdf)
             if pt:  # só informação: o consumo gravado é o impresso (medido); a regra decide se a perda devia incidir
                 med["perda_pct"], med["perda_origem"] = pt, "texto"
+        _imp_sem_item = {}
         if fator:
+            # 28/11/2026 (CPFL 583316, OCR): a lista de itens só trouxe o fora ponta; a ponta virava medido × fator
+            # (4.123,782, CALCULADO). O número impresso da ponta (4.127,3142) se repete nas linhas kWh (TUSD, ACL, CDE):
+            # vale o impresso quando é o único número repetido (≥ 2×) com o mesmo fator (± 0,004) sobre o medido
+            _cnt_imp = collections.Counter(_numeros_impressos(itens_pdf))
+            for _posto, _base in (("p", cons_p), ("fp", cons_fp)):
+                if _posto in razoes or not _base:
+                    continue
+                _c = {v for v, k in _cnt_imp.items() if k >= 2 and abs(v / _base - fator) <= 0.004}
+                if len(_c) > 1 and max(_c) - min(_c) <= 0.01:
+                    _c = {max(_c, key=lambda q: len(f"{q:.4f}".rstrip("0")))}
+                if len(_c) == 1:
+                    _imp_sem_item[_posto] = _c.pop()
+                    confirma[_posto] = True
+                    med["obs"].append(f"{_posto}: faturado impresso {_imp_sem_item[_posto]} (repetido nas linhas kWh; "
+                                      f"medido {_base} × {_imp_sem_item[_posto] / _base:.4f})")
             cons_p = _r3(cons_p * fator) if cons_p is not None else None
             cons_fp = _r3(cons_fp * fator) if cons_fp is not None else None
             cons_res = _r3(cons_res * fator) if cons_res is not None else None
@@ -1750,6 +1784,12 @@ def aplicar_medicao(v2_out: dict, pdf_bytes: bytes) -> dict:
                     cons_p = q
                 else:
                     cons_fp = q
+            if _separado:
+                cons_fp, cons_res = _separado
+            if "p" in _imp_sem_item:
+                cons_p = _imp_sem_item["p"]
+            if "fp" in _imp_sem_item and not _separado:
+                cons_fp = _imp_sem_item["fp"]
     # 20/11/2026 (usuário): a coluna de consumo grava o FATURADO. Perda impressa (texto "Perdas: 2.5" ou linha da
     # tabela) e itens que o leitor não quantificou (Equatorial PI, Amazonas): procura na linha "Consumo <posto>" o
     # número IMPRESSO igual a medido × (1 + perda) — é o faturado, conferido pela física + perda. Sem achar, fica o
@@ -2008,6 +2048,19 @@ def aplicar_medicao(v2_out: dict, pdf_bytes: bytes) -> dict:
                         cons_fp = _v
                     med["consumo_faturado"][_p] = _v
                 med["obs"].append(f"{_p}: consumo {_c} confirmado pelo número impresso no quadro de itens {_v} ({_vezes}×)")
+        # 28/11/2026 (Energisa 615576): a física fecha nos dois postos e a ponta bate com o item, mas o OCR leu o item
+        # do fora ponta errado ("512,7"). O item kWh total impresso ("Energia ACL 39.287,76") = ponta + fora ponta:
+        # com um posto confirmado, o outro fica provado pela diferença (física + item do posto + item do total)
+        if len(postos) == 2 and sum(1 for p in postos if confirma.get(p)) == 1 and cons_p and cons_fp:
+            _tot = float(cons_p) + float(cons_fp)
+            _qt = {round(float(i["quantidade_numerica"]), 4) for i in itens if isinstance(i, dict)
+                   and isinstance(i.get("quantidade_numerica"), (int, float))
+                   and (i.get("unidade") or "").upper().replace(" ", "").startswith("KWH")}
+            if any(abs(q - _tot) <= max(0.02, 0.00002 * _tot) for q in _qt):
+                _falta = next(p for p in postos if not confirma.get(p))
+                confirma[_falta] = True
+                med["obs"].append(f"{_falta}: confirmado pela diferença — item kWh total impresso {round(_tot, 2)} = "
+                                  f"ponta + fora ponta")
         # com um posto só não há troca possível e a física (3 números que fecham) basta; com ponta E fora ponta,
         # cada um tem de bater com um item kWh
         if len(postos) > 1 and not all(confirma.get(p) for p in postos):
@@ -2049,6 +2102,24 @@ def aplicar_medicao(v2_out: dict, pdf_bytes: bytes) -> dict:
     ocr_embutido = _texto_de_ocr_embutido(pdf_bytes)
     if ocr_embutido and not med["validado"]:
         med["obs"].append("camada de texto é OCR embutido (GlyphLessFont): medição que não fecha não é gravada")
+    # 28/11/2026 (EDP ES 614175/614688, B3 convencional): o medidor tem dois registros (ponta 161,313 e fora ponta
+    # 4.135,294), mas a fatura cobra UM consumo: "4.404,02" = (ponta + fora ponta) × 1,025. Gravar ponta e leituras do
+    # fora ponta ao lado do consumo único fazia o F01 apontar (leituras × K ≠ consumo). Grupo B com os dois registros
+    # e um item kWh impresso = soma × f (1,000–1,10): grava o item como consumo único, ponta vazia, sem leituras por
+    # posto (o consumo não é de um registro só)
+    _b_unico = None
+    if eh_b and cons_p and cons_fp and not cons_res and "branca" not in modalidade:
+        _soma_b = float(cons_p) + float(cons_fp)
+        _cands_b = {q for q in _qtd_itens if 1.0 <= q / _soma_b <= 1.10}
+        if not _cands_b:
+            _cands_b = {v for v in _numeros_impressos(itens_pdf) if 1.0 <= v / _soma_b <= 1.10}
+        if len(_cands_b) > 1 and max(_cands_b) - min(_cands_b) <= 0.01:
+            _cands_b = {max(_cands_b, key=lambda q: len(f"{q:.4f}".rstrip("0")))}
+        if len(_cands_b) == 1:
+            _b_unico = _cands_b.pop()
+            med["obs"].append(f"grupo B: consumo único impresso {_b_unico} = (ponta {cons_p} + fora ponta {cons_fp}) × "
+                              f"{_b_unico / _soma_b:.4f}; ponta e leituras por posto não gravadas")
+            cons_p, cons_fp = None, _b_unico
     impresso = (med["fonte"] != "ocr" and not ocr_embutido and not med["validado"]
                 and med.get("molde") not in (None, "generico", "cpfl")  # cpfl: o quadro não imprime o consumo
                 and any(r.get("grandeza") == "energia_ativa" and r.get("leit_ant") is not None for r in med["registros"]))
@@ -2058,9 +2129,13 @@ def aplicar_medicao(v2_out: dict, pdf_bytes: bytes) -> dict:
     if med["validado"] or impresso:
         if med.get("constante") is not None:
             aplicar["constante_k"] = med["constante"]
-        le = med["leituras"]
+        le = med["leituras"] if _b_unico is None else {}
         lp = le.get("p")
         lfp = le.get("fp") or le.get("unico") or le.get("intermediario")
+        if _b_unico is not None:
+            aplicar["consumo_ativo_ponta_kwh"] = "__SET_NULL__"
+            for _k in ("leit_ant_ativa_ponta", "leit_atu_ativa_ponta", "leit_ant_ativa_fponta", "leit_atu_ativa_fponta"):
+                aplicar[_k] = "__SET_NULL__"
         if lp:
             aplicar["leit_ant_ativa_ponta"], aplicar["leit_atu_ativa_ponta"] = lp["ant"], lp["atu"]
         if lfp:

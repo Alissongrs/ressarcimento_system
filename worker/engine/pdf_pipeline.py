@@ -1079,7 +1079,8 @@ def parse_regex(linhas: list[str]) -> dict:
             r"NÚMERO\s+DA\s+FATURA[:\s]+(\S+)",
         ]:
             m = re.search(pat, texto, re.IGNORECASE)
-            if m:
+            # 28/11/2026 (Enel SP 620580, OCR: "NOTAFISCALNVendade..."): número sem dígito não é número
+            if m and re.search(r"\d", m.group(1)):
                 dados["numero_fatura"] = m.group(1).strip(".:,")
                 break
 
@@ -1104,12 +1105,14 @@ def parse_regex(linhas: list[str]) -> dict:
                             "RUA", "AVENIDA", "AV.", "ESTRADA", "RODOVIA", "TRAVESSA",
                             "CEP", "BAIRRO", "QUADRA", "LOTE", "FAZENDA", "SITIO", "KM",
                             "REFERENCIA", "REFERÊNCIA", "NOME DO CLIENTE",
-                            "RAZÃO SOCIAL", "RAZAO SOCIAL"}
+                            "RAZÃO SOCIAL", "RAZAO SOCIAL",
+                            # 28/11/2026 (OCR 615576/583316): rótulo/rodapé lido como nome
+                            "CPF", "CNPJ", "ACESSE", "XML"}
 
     def _nome_eh_valido(s):
         if not s or len(s.strip()) < 4: return False
         up = s.upper().strip()
-        if re.search(r"\d", up): return False
+        if re.search(r"\d", up) or "\n" in up: return False
         return not any(lx in up for lx in _NOME_LIXO_PALAVRAS)
 
     if not dados["nome_cliente"]:

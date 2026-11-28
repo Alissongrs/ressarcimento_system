@@ -12,6 +12,7 @@ from __future__ import annotations
 import json
 import re
 import os
+import unicodedata
 from typing import Any
 
 TBL_FDE = os.environ.get("FDE_TABLE", "FATURA_DADOS_EXTRAIDOS")  # env FDE_TABLE redireciona p/ COPIA (default=produção)
@@ -107,7 +108,13 @@ _RAZAO_PALAVRAS_LIXO = {
     "REFERENCIA", "REFERÊNCIA", "MES", "MÊS",
     "NOME DO CLIENTE", "RAZÃO SOCIAL", "RAZAO SOCIAL",
     "FAZENDA", "SITIO", "KM",  # comum em endereços rurais
+    "ESTADUAL OU DISTRITAL",
+    "CPF", "CNPJ", "ACESSE", "XML",  # rótulo/rodapé lido como nome (OCR 615576 "CPFICNPJ", 583316 "ACESSEAQUIOXML")  # classe "PODER PÚBLICO ESTADUAL OU DISTRITAL" (Enel SP 620580, OCR)
 }
+# nome da distribuidora (cabeçalho da fatura), comparado sem espaços/acentos
+_RAZAO_DISTRIBUIDORA = re.compile(
+    r"DISTRIB(UIDORA|UICAO)?DEENERGIA|DISTRIBUICAODEENERGIA|SERVICOSDEELETRICIDADE|ELETRICIDADEDESAOPAULO|"
+    r"ELETROPAULO|COMPANHIAPAULISTADEFORCA|ENELDISTRIBUICAO|ENERGISA[A-Z]*DISTRIB")
 
 # Sufixos empresariais válidos (alta confiança de razão social)
 _RAZAO_SUFIXOS_VALIDOS = (
@@ -129,14 +136,18 @@ def _eh_razao_valida(nome: str) -> bool:
         return False
     nome_up = nome.upper().strip()
 
-    # Tem dígito? Provavelmente é endereço/código
-    if re.search(r"\d", nome_up):
+    # Tem dígito? Provavelmente é endereço/código. Quebra de linha = duas linhas do PDF juntas
+    if re.search(r"\d", nome_up) or "\n" in nome_up:
         return False
 
     # Contém palavra-lixo? Não é razão social
     for lixo in _RAZAO_PALAVRAS_LIXO:
         if lixo in nome_up:
             return False
+    # 28/11/2026 (OCR: EDP SP 358584 "EDP SP DISTRIB DE ENERGIA SA", Light 493430 "Light LIGHTSERVICOSDEELETRICIDADE
+    # SA"): o nome da DISTRIBUIDORA no cabeçalho não é o cliente. Compara sem espaços (o OCR junta as palavras)
+    if _RAZAO_DISTRIBUIDORA.search(re.sub(r"[^A-Z]", "", unicodedata.normalize("NFKD", nome_up).encode("ascii", "ignore").decode())):
+        return False
 
     # Sufixo empresarial: alta confiança
     for suf in _RAZAO_SUFIXOS_VALIDOS:
@@ -498,6 +509,10 @@ def _coleta_campos_base(out_v2: dict) -> dict:
 
     # Fix G: numero_fatura — fallback do texto plumber pra layouts pré-DANF3E
     nf_val = (out_v2.get("nota_fiscal") or {}).get("numero_nf")
+    # 28/11/2026 (Enel SP 620580, OCR): "NOTA FISCAL Nº Venda de en. elétrica..." → numero_nf "Venda". Número de
+    # nota sem nenhum dígito não é número: descarta e tenta o fallback
+    if nf_val and not re.search(r"\d", str(nf_val)):
+        nf_val = None
     if not nf_val:
         try:
             from extrator_complementar import extrair_nf_layout_antigo

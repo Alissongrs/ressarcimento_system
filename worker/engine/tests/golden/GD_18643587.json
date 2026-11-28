@@ -92,7 +92,7 @@
   "medicao_grandezas_json": "[{\"medidor\": \"13722506\", \"grandeza\": \"energia_ativa\", \"grandeza_txt\": \"Energia Ativa - kWh Único\", \"posto\": \"unico\", \"sub\": null, \"posto_txt\": \"\", \"leit_ant\": 70060.0, \"leit_atu\": 71523.0, \"constante\": 1.0, \"consumo\": 1463.0, \"calc\": 1463.0, \"ok\": true, \"regra\": \"(atual−anterior)×K\"}]",
   "mes_referencia": "2026-01-01",
   "modalidade_tarifaria": "Convencional",
-  "nome_cliente": "EDP SP DISTRIB DE ENERGIA SA",
+  "nome_cliente": "__SET_NULL__",
   "numero_fatura": "008090028",
   "numero_instalacao": "0.000.038.108.004-91",
   "numero_medidor": "13722506",

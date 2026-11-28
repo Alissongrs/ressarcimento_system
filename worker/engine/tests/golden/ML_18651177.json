@@ -91,7 +91,7 @@
   "medicao_grandezas_json": "[{\"medidor\": \"W9009425044\", \"grandeza\": \"energia_ativa\", \"grandeza_txt\": \"Energia ativa em kWh Ponta\", \"posto\": \"p\", \"sub\": null, \"posto_txt\": \"\", \"leit_ant\": 0.0, \"leit_atu\": 2606.239999, \"constante\": 1.0, \"consumo\": 2606.239999, \"calc\": 2606.24, \"ok\": true, \"regra\": \"(atual−anterior)×K\"}, {\"medidor\": \"W9009425044\", \"grandeza\": \"energia_ativa\", \"grandeza_txt\": \"Energia ativa em kWh Fora Ponta\", \"posto\": \"fp\", \"sub\": null, \"posto_txt\": \"\", \"leit_ant\": 0.0, \"leit_atu\": 19979.96, \"constante\": 1.0, \"consumo\": 19979.96, \"calc\": 19979.96, \"ok\": true, \"regra\": \"(atual−anterior)×K\"}]",
   "mes_referencia": "2025-06-01",
   "modalidade_tarifaria": "Verde",
-  "nome_cliente": "ENERGISA MATO GROSSO - DISTRIBUIDORA DE ENERGIA S.A",
+  "nome_cliente": "__SET_NULL__",
   "numero_fatura": "020218134",
   "numero_instalacao": "W9009425044",
   "numero_medidor": "W9009425044",

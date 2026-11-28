@@ -2431,9 +2431,14 @@ def extrair_historico_consumo_energisa(texto: str) -> list:
     # Pattern principal (4 colunas: cons_p dem_p cons_fp dem_fp) — usa [ \t]+ pra não pular linha
     pat = re.compile(
         r"(JAN|FEV|MAR|ABR|MAI|JUN|JUL|AGO|SET|OUT|NOV|DEZ)/(\d{2})"
-        r"[ \t]+([\d.,]+)[ \t]+([\d.,]+)[ \t]+([\d.,]+)[ \t]+([\d.,]+)",
+        r"[ \t]+([\d.,]+)[ \t]+([\d.,]+)[ \t]+([\d.,]+)[ \t]+([\d.,]+)(?:[ \t]+([\d.,]+))?",
         re.I
     )
+    # 28/11/2026 (Energisa Sul-Sudeste 615576): o quadro tem a coluna "INTERMEDIÁRIA" entre a ponta e o fora ponta
+    # ('NOV/26 4.681,22 125,30 0,00 34.606,54 120,50'); sem ela o consumo fora ponta caía na demanda e a
+    # intermediária (0,00) virava o consumo fora ponta → F02 falso de 715 %. Com o cabeçalho impresso e a 3ª
+    # coluna zerada, desloca uma coluna (mês sem a intermediária impressa fica com 4 números e não desloca)
+    _tem_interm = bool(re.search(r"interme", texto, re.I))
     meses_capturados = set()
     for m in pat.finditer(texto):
         mes = m.group(1).upper()
@@ -2449,6 +2454,9 @@ def extrair_historico_consumo_energisa(texto: str) -> list:
             "consumo_fponta_kwh": _to_float(m.group(5)),
             "demanda_fponta_kw": _to_float(m.group(6)),
         })
+        if _tem_interm and m.group(7) and _to_float(m.group(5)) == 0:
+            out[-1]["consumo_fponta_kwh"] = _to_float(m.group(6))
+            out[-1]["demanda_fponta_kw"] = _to_float(m.group(7))
 
     # Pattern fallback: linhas com menos colunas (FEV/26 0,00 0,00 / ABR/25 1.680,00 75.673,50)
     # EXIGE vírgula decimal BR (formato NNN,NN ou N.NNN,NN) pra evitar capturar números soltos
@@ -9882,11 +9890,22 @@ def aplicar_complementos(out_v2: dict, texto: str, cascata: dict = None, pdf_pat
                 _txt_n = _norm_txt_origem(texto or "")
                 _txt_d = re.sub(r"\D", "", texto or "")
                 def _imp_dig(v, minimo=5):
-                    d = re.sub(r"\D", "", str(v or "")).lstrip("0")
+                    s = str(v or "")
+                    # 28/11/2026 (Enel SP 620580): código com letras ("MTE0008013") confere inteiro, sem espaços
+                    if re.search(r"[A-Za-z]", s) and re.search(r"\d", s):
+                        sc = re.sub(r"[^a-z0-9]", "", _norm_txt_origem(s))
+                        return len(sc) >= 6 and sc in re.sub(r"[^a-z0-9]", "", _norm_txt_origem(texto or ""))
+                    d = re.sub(r"\D", "", s).lstrip("0")
                     return len(d) >= minimo and d in _txt_d
+                _txt_c = re.sub(r"[^a-z0-9]", "", _txt_n)
                 def _imp_txt(v):
                     t = _norm_txt_origem(str(v or ""))
-                    return len(t) >= 3 and t in _txt_n
+                    if len(t) >= 3 and t in _txt_n:
+                        return True
+                    # 28/11/2026 (Enel SP 620580, OCR): o OCR junta as palavras ("SECRETARIADEESTADODASAUDE") —
+                    # o nome impresso é o mesmo; confere sem espaços/pontuação (só nomes com ≥ 8 letras)
+                    tc = re.sub(r"[^a-z0-9]", "", t)
+                    return len(tc) >= 8 and tc in _txt_c
                 def _imp_data(d):
                     if not hasattr(d, "strftime"):
                         return False
