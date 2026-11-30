@@ -5782,7 +5782,9 @@ def extrair_icms_te_tusd(itens: list) -> dict:
 def extrair_flag_faturamento_media(texto: str) -> bool:
     """Detecta legenda 'FATURAMENTO PELA MÉDIA/MÍNIMO' (Art. 86 REN 1.000) ou 'Faturado pela média'."""
     return bool(re.search(
-        r"FATURAMENTO\s+PELA\s+M[ÉE]DIA(?:[/\s]+M[IÍ]NIMO)?|Faturado\s+pela\s+m[ée]dia",
+        # 30/11/2026: Enel SP "Os consumos considerados nesta fatura foram calculados pela média aritmética"
+        r"FATURAMENTO\s+PELA\s+M[ÉE]DIA(?:[/\s]+M[IÍ]NIMO)?|Faturado\s+pela\s+m[ée]dia"
+        r"|consumos?\s+considerados?\s+nesta\s+fatura\s+foram\s+calculados?\s+pela\s+m[ée]dia",
         texto, re.I
     ))
 

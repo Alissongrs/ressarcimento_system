@@ -2228,6 +2228,21 @@ def _parser_corrige_leituras(cur, uid, cols: dict) -> dict:
 
     for seg, a, u, c in _POSTOS_PARSER:
         pa, pu, pc = _f(cols.get(a)), _f(cols.get(u)), _f(cols.get(c))
+        # 29/11/2026 (EDP ES 492161, empresa 377): o regex antigo leu "100.000" (3 casas decimais) da medição como
+        # 100 mil kWh e o parser validado (itens TE = TUSD = 100,0000) só preenchia vazio. Gravado = parser × 1000
+        # exato é o mesmo número com a vírgula no lugar errado: vale o do parser
+        _oc = _f(r.get(c))
+        if pc and pc > 0 and _oc and abs(_oc - pc * 1000) < 0.01:
+            trocas[c] = pc
+            try:  # o kWh total copiado do mesmo número errado também
+                cur.execute(f"SELECT kwh_total FROM {TBL_FDE} WHERE uid=%s", (uid,))
+                _kt = cur.fetchone()
+                _kt = _f(_kt.get("kwh_total") if isinstance(_kt, dict) else (_kt[0] if _kt else None))
+                if _kt is not None and abs(_kt - _oc) < 0.01:
+                    trocas["kwh_total"] = pc
+            except Exception as e:  # noqa: BLE001
+                log.warning(f"  [parser_layout] kwh_total: {e}")
+            continue
         if None in (pa, pu, pc):
             continue  # parser sem leitura: só preenche vazio
         _, oa, ou, oc = next(p for p in _POSTOS_PARSER if p[0] != seg)
@@ -2242,6 +2257,16 @@ def _parser_corrige_leituras(cur, uid, cols: dict) -> dict:
             trocas[a], trocas[u] = pa, pu
             cols.pop(a, None)
             cols.pop(u, None)
+    # 30/11/2026 (Energisa MS 561156, empresa 377, B1 com posto impresso "Ponta" 11686,92 → 11858,92): o regex antigo
+    # grava a ponta com anterior/atual trocadas e o motor grava o mesmo registro em fora ponta na ordem certa. Ponta =
+    # fora ponta invertida é a mesma linha lida ao contrário: desfaz a troca (a ordem impressa é a do fora ponta)
+    _pa, _pu = _f(r.get("leit_ant_ativa_ponta")), _f(r.get("leit_atu_ativa_ponta"))
+    _fa = _f(trocas.get("leit_ant_ativa_fponta", r.get("leit_ant_ativa_fponta")))
+    _fu = _f(trocas.get("leit_atu_ativa_fponta", r.get("leit_atu_ativa_fponta")))
+    if None not in (_pa, _pu, _fa, _fu) and _pa > _pu and _fa < _fu and abs(_pa - _fu) < 0.001 and abs(_pu - _fa) < 0.001:
+        trocas["leit_ant_ativa_ponta"], trocas["leit_atu_ativa_ponta"] = _fa, _fu
+        cols.pop("leit_ant_ativa_ponta", None)
+        cols.pop("leit_atu_ativa_ponta", None)
     return trocas
 
 

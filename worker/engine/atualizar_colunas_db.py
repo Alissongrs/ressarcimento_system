@@ -579,8 +579,15 @@ def _coleta_campos_base(out_v2: dict) -> dict:
         # Fix L (25/05/2026): codigo_uc prioriza codigo_cliente em layouts antigos sem uc_codigo
         # — evita bug codigo_uc == numero_instalacao (ambos caindo em codigo_instalacao)
         "codigo_uc":             ident.get("uc_codigo") or ident.get("codigo_cliente") or ident.get("codigo_instalacao"),
-        "numero_instalacao":     ident.get("codigo_instalacao"),
+        # 29/11/2026 (empresa 377): a FDE guarda a instalação só com dígitos; a máscara impressa ("5.021.253.018-23",
+        # CEMIG/Equatorial/Light) sai sem pontuação. Código com letra fica como veio
+        "numero_instalacao":     (re.sub(r"\D", "", str(ident.get("codigo_instalacao")))
+                                  if re.fullmatch(r"[\d.\-/ ]*\d[\d.\-/ ]*", str(ident.get("codigo_instalacao") or ""))
+                                  else ident.get("codigo_instalacao")),
         "numero_fatura":         nf_val,  # Fix G
+        # 29/11/2026 (empresa 377): a coluna numero_nf só vinha do espelho da origem; grava o nº da NF impresso,
+        # só dígitos e sem zeros à esquerda, no formato que a FDE já usa ("034.633.406" → "34633406")
+        "numero_nf":             (re.sub(r"\D", "", str(nf_val)).lstrip("0") or None) if nf_val else None,
         "numero_medidor":        ident.get("medidor"),
         # Cliente — com blacklist anti-label + sentinel _FORCE_NULL (Fix F)
         "nome_cliente":          razao_final,

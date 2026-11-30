@@ -881,6 +881,30 @@ def _ler_generico(itens: list[Item]) -> tuple[list[Registro], float | None, dict
                                 r.regra = nome
                                 quase = r
                     escolhido = escolhido or quase
+                    # 29/11/2026 (EDP SP 538765, empresa 377): "50.690 50.790 1,00000 100.000" — o consumo tem 3 casas
+                    # decimais (100 kWh), mas lido como 100 mil fechava pela "virada" com as leituras trocadas
+                    # (150.690 − 50.790 = 99.900, dentro dos 0,3%). Se o consumo ÷ 1000 fecha com as leituras na ordem
+                    # impressa, vale ele: leituras desfeitas da troca e consumo ÷ 1000
+                    if escolhido and escolhido.leit_ant is not None and escolhido.leit_atu is not None \
+                            and escolhido.leit_atu < escolhido.leit_ant and escolhido.consumo \
+                            and escolhido.consumo >= 1000 and escolhido.consumo % 1000 == 0:
+                        _k3 = escolhido.constante if escolhido.constante else 1.0
+                        if _bate(escolhido.consumo / 1000, (escolhido.leit_ant - escolhido.leit_atu) * _k3):
+                            escolhido.leit_ant, escolhido.leit_atu = escolhido.leit_atu, escolhido.leit_ant
+                            escolhido.consumo = escolhido.consumo / 1000
+                            escolhido.regra = (escolhido.regra or "") + " (consumo com 3 casas decimais)"
+                    # 30/11/2026 (EDP ES 490815 "6.834 7.802 1,00000 968.000", empresa 377): o mesmo consumo com 3
+                    # casas, sem virada — nada fechava e a medição ficava vazia. Vale consumo ÷ 1000 só se fechar
+                    # exato com as leituras na ordem impressa (anterior < atual)
+                    if not escolhido and grandeza == "energia_ativa":
+                        for a, u, k, c, nome in _ordenacoes(run):
+                            if nome == "ant atu K cons" and c and c >= 1000 and c % 1000 == 0 and a < u \
+                                    and (k is None or 0 < k < 1000):
+                                r = Registro(medidor, grandeza, txt, posto, sub, "", a, u, k, c / 1000)
+                                if any(_bate(c / 1000, calc) for _, calc in _calc_candidatos(r)):
+                                    r.regra = nome + " (consumo com 3 casas decimais)"
+                                    escolhido = r
+                                    break
                     # 22/11/2026: duas colunas coladas num número. Vale só a ÚNICA partição em que a física fecha exata
                     # com consumo > 0 e leitura atual > anterior — escolha entre leituras, conferida pela conta
                     if not escolhido and grandeza == "energia_ativa":
