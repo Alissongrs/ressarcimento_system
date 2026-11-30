@@ -22,8 +22,12 @@ export async function apagarComprovante(idComprovante) {
 }
 
 // Excel no formato do dashboard da Luana (gerado no backend). mes = 'AAAA-MM'
-export async function baixarRelatorioPriorizacaoXlsx(mes) {
-  const resp = await api.get('/relatorios/priorizacao/xlsx', { params: mes ? { mes } : {}, responseType: 'blob' });
+// semFinalizados: "criar relatório próximo mês" — os já finalizados (enviados ao financeiro) não entram
+export async function baixarRelatorioPriorizacaoXlsx(mes, { semFinalizados = false } = {}) {
+  const params = {};
+  if (mes) params.mes = mes;
+  if (semFinalizados) params.sem_finalizados = 1;
+  const resp = await api.get('/relatorios/priorizacao/xlsx', { params, responseType: 'blob' });
   const cd = resp.headers?.['content-disposition'] || '';
   const m = cd.match(/filename="?([^"]+)"?/);
   const nome = m ? m[1] : `Relatorio_Priorizacao_${mes || ''}.xlsx`;

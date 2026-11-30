@@ -227,6 +227,22 @@ export default function RelatorioPriorizacaoModal({ isOpen, onClose, podeEditar 
     }
   };
 
+  // 30/11 (Luana): planejamento do mês seguinte — relatório do próximo mês sem os processos já finalizados
+  // (enviados ao financeiro); os vencimentos aparecem pela semana do mês novo
+  const gerarProximoMes = async () => {
+    const d = new Date();
+    const prox = new Date(d.getFullYear(), d.getMonth() + 1, 1);
+    const mesProx = `${prox.getFullYear()}-${String(prox.getMonth() + 1).padStart(2, '0')}`;
+    setGerando(true); setErro('');
+    try {
+      await baixarRelatorioPriorizacaoXlsx(mesProx, { semFinalizados: true });
+    } catch {
+      setErro('Não foi possível gerar o relatório.');
+    } finally {
+      setGerando(false);
+    }
+  };
+
   if (!isOpen) return null;
   const th = { textAlign: 'left', padding: '8px 10px', fontSize: 11.5, color: 'var(--cpv2-text-muted)', borderBottom: '1px solid var(--cpv2-border)', position: 'sticky', top: 0, background: 'var(--cpv2-surface)', zIndex: 1, whiteSpace: 'nowrap' };
   const td = { padding: '7px 10px', borderBottom: '1px solid var(--cpv2-border)', verticalAlign: 'top' };
@@ -250,6 +266,10 @@ export default function RelatorioPriorizacaoModal({ isOpen, onClose, podeEditar 
               <input type="month" value={mesRel} onChange={(e) => setMesRel(e.target.value)} title="Mês de referência do relatório" />
               <button type="button" className="cpv2-btn cpv2-btn--primary" onClick={gerar} disabled={gerando || !mesRel}>
                 <Download size={14} /> {gerando ? 'Gerando…' : 'Gerar relatório'}
+              </button>
+              <button type="button" className="cpv2-btn" onClick={gerarProximoMes} disabled={gerando}
+                title="Relatório do mês seguinte sem os processos já finalizados (enviados ao financeiro)">
+                <Download size={14} /> Criar relatório próximo mês
               </button>
               <button type="button" className="cpv2-modal__close" onClick={onClose} aria-label="Fechar"><X size={18} /></button>
             </span>

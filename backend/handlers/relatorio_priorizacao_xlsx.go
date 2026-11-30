@@ -110,6 +110,8 @@ func (l prioLinha) str(vw, fallback string) string {
 type semanaPrio struct{ ini, fim time.Time }
 
 // semanasDoMes: segunda a domingo; se a 1ª semana tiver só 1–2 dias, junta com a seguinte (como na planilha: 01–08/11/2026).
+var mesesAbrevPrio = [12]string{"Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"}
+
 func semanasDoMes(ano int, mes time.Month, loc *time.Location) []semanaPrio {
 	primeiro := time.Date(ano, mes, 1, 0, 0, 0, 0, loc)
 	ultimo := primeiro.AddDate(0, 1, -1)
@@ -187,9 +189,18 @@ func GetRelatorioPriorizacaoXLSX(c *gin.Context) {
 		return time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, loc)
 	}
 
+	// 30/11 (Luana): "criar relatório próximo mês" (sem_finalizados=1) — o processo já finalizado (enviado ao
+	// financeiro / dossiê) antes do mês do relatório não entra mais em nenhuma lista nem nos totais
+	semFinalizados := c.Query("sem_finalizados") == "1"
+
 	var p1, p2, demais []prioLinha
 	for _, it := range dados.Itens {
 		l := prioLinha{it, vw[it.IDProcesso]}
+		if semFinalizados {
+			if e := emLoc(l.envio()); !e.IsZero() && e.Before(mesIni) {
+				continue
+			}
+		}
 		switch {
 		case it.Estrela == 1:
 			p1 = append(p1, l)
@@ -485,6 +496,12 @@ func GetRelatorioPriorizacaoXLSX(c *gin.Context) {
 			return "Mês anterior"
 		}
 		if t.After(mesFim) {
+			// 30/11 (Luana): no lugar de "Próximo mês", a semana daquele mês (ex.: "Dez/26 · 1ª Semana")
+			for i, s := range semanasDoMes(t.Year(), t.Month(), loc) {
+				if dentro(t, s.ini, s.fim) {
+					return fmt.Sprintf("%s/%02d · %dª Semana", mesesAbrevPrio[t.Month()-1], t.Year()%100, i+1)
+				}
+			}
 			return "Próximo mês"
 		}
 		for i, s := range semanas {
@@ -636,6 +653,9 @@ func GetRelatorioPriorizacaoXLSX(c *gin.Context) {
 		return
 	}
 	nomeArq := fmt.Sprintf("Relatorio_Priorizacao_%d-%02d_%s.xlsx", ano, int(mes), agora.Format("2006-01-02"))
+	if semFinalizados {
+		nomeArq = fmt.Sprintf("Relatorio_Priorizacao_%d-%02d_sem_finalizados_%s.xlsx", ano, int(mes), agora.Format("2006-01-02"))
+	}
 	c.Header("Content-Disposition", fmt.Sprintf(`attachment; filename=%q`, nomeArq))
 	c.Data(http.StatusOK, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", buf.Bytes())
 }
