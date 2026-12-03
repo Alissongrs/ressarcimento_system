@@ -1803,6 +1803,16 @@ func swaggerRotaGet_api_v1_faturas_buscar_uc() {}
 // @Router /api/v1/requisicoes/uc-lookup [get]
 func swaggerRotaGet_api_v1_requisicoes_uc_lookup() {}
 
+// @Summary Get carteira u cs
+// @Description Qualquer usuário autenticado. Handler: handlers.GetCarteiraUCs.
+// @Tags carteira
+// @Produce json
+// @Security BearerAuth
+// @Success 200 {object} map[string]interface{}
+// @Failure 401 {object} map[string]string
+// @Router /api/v1/carteira/ucs [get]
+func swaggerRotaGet_api_v1_carteira_ucs() {}
+
 // @Summary Get desvio sgeeasy gap
 // @Description Qualquer usuário autenticado. Handler: handlers.GetDesvioSgeeasyGap.
 // @Tags Faturas
