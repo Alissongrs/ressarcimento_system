@@ -1670,6 +1670,12 @@ def extrair_classe_consumo_universal(texto: str) -> str:
         v = m.group(1).strip()
         if v and len(v) >= 3:
             return v
+    # 03/12/2026 Light DANF3E: 'Grupo B / Subgrupo B3 Comercial /' (gabarito 377: 2 de 2 Light sem classe)
+    m = re.search(r"Grupo\s+[AB]\s*/\s*Subgrupo\s+[AB]\d?[A-Za-z]?\s+([A-Za-zÀ-ú][A-Za-zÀ-ú ]{2,40}?)\s*/", texto)
+    if m:
+        v = m.group(1).strip()
+        if v and not re.search(r"^(trif|bif|monof)", v, re.I):
+            return v
     return ""
 
 
@@ -1709,6 +1715,13 @@ def extrair_nome_cliente_pagador(texto: str) -> str:
     if not texto:
         return ""
 
+    # Pattern 0 (03/12/2026, Copel): rótulo "Nome: LIGUE MOVEL S A" no quadro do cliente
+    m = re.search(r"(?m)^\s*Nome\s*:\s*([A-ZÁÉÍÓÚÇ&][A-ZÁÉÍÓÚÇÃÕÂÊÔ& /\.\-]{3,80}?)\s*$", texto)
+    if m:
+        nome = m.group(1).strip().rstrip(".,-")
+        if _eh_nome_valido(nome):
+            return nome
+
     # Pattern 1: bloco PAGADOR do boleto
     # 'PAGADOR CPF/CNPJ\n{NOME} {CNPJ}\n{endereço}'
     m = re.search(
@@ -1733,13 +1746,15 @@ def extrair_nome_cliente_pagador(texto: str) -> str:
             return nome
 
     # Pattern 3: termina em LTDA/S.A./EIRELI/etc. — alta confiança
-    m = re.search(
+    for m in re.finditer(
         r"\b([A-ZÁÉÍÓÚÇ&][A-ZÁÉÍÓÚÇ& /\.\-]{4,80}?\s+"
         r"(?:LTDA|S\.?A\.?|EIRELI|ME|EPP|S/A|S\.A\.|COOPERATIVA|ASSOCIACAO|ASSOCIAÇÃO))\b",
         texto, re.IGNORECASE
-    )
-    if m:
+    ):
         nome = m.group(1).strip().rstrip(".,-").upper()
+        # 03/12/2026 Copel: "BANCO BRADESCO SA\n237-2" é o banco do BOLETO (nome seguido do código do banco), não o cliente
+        if re.match(r"\s*\n?\s*\d{3}-\d\b", texto[m.end():m.end() + 12]):
+            continue
         if _eh_nome_valido(nome):
             return nome
 
@@ -4285,11 +4300,41 @@ def extrair_gd_correto(itens: list, texto: str) -> dict:
     compen_muc = somar_gd_sem_parcela_dobrada(lin_muc)
     compen_ouc = somar_gd_sem_parcela_dobrada(lin_ouc)
 
+    # Neoenergia (PE/Cosern/Coelba) não traz linha de crédito nos itens: imprime no rodapé "Unidade integrante de
+    # sistema de compensacao. Total de creditos utilizados na unidade: 816 kWh." (texto quebra em "credi tos").
+    # Gabarito 377 (03/12/2026): 4 de 4 Neoenergia com a compensada vazia.
+    # Cosern imprime o quadro "Energia injetada no mês = 0,0000 / Energia compensada total = 76,2600".
+    def _num_txt(rx):
+        mm = re.search(rx, texto or "", re.I)
+        if not mm: return None
+        try: return float(mm.group(1).replace(".", "").replace(",", "."))
+        except ValueError: return None
+    compen_texto = injet_texto = None
+    if texto and (not lin_compen or somar_gd_sem_parcela_dobrada(lin_compen) == 0):
+        compen_texto = _num_txt(r"Total\s+de\s+cr[eé]\s?di\s?tos\s+utilizados\s+na\s+unidade\s*:?\s*([\d.]+(?:,\d+)?)\s*kWh")
+        if compen_texto is None:
+            compen_texto = _num_txt(r"Energia\s+compensada\s+total\s*[=:]\s*([\d.]+(?:,\d+)?)")
+        if compen_texto is not None:
+            lin_compen = []; tem_item_gd = True
+    if texto and not lin_injet:
+        injet_texto = _num_txt(r"Energia\s+injetada\s+no\s+m[eê]s\s*[=:]\s*([\d.]+(?:,\d+)?)")
+        if injet_texto is None:  # Light: "sistema de compensação (kWh): Energia injetada - 0/Saldo de Créditos: 2.216,42"
+            injet_texto = _num_txt(r"Energia\s+injetada\s*-\s*([\d.]+(?:,\d+)?)\s*/\s*Saldo")
+        if injet_texto is not None:
+            tem_item_gd = True
+
     if tem_item_gd:
-        # Quando GD validado, sempre seta (mesmo 0) — sobrescreve copy-bug do extrator antigo
+        # GD validado. 03/12/2026: grava só o que a fatura IMPRIME — injetada 0 sem nenhuma linha de injeção era valor
+        # inventado (gabarito 377: 7 faturas beneficiárias com injetada=0); campo sem linha fica vazio.
         out["_eh_gd_validado"] = True
-        out["energia_injetada_kwh"]   = round(injet, 2)
-        out["energia_compensada_kwh"] = round(compen, 2)
+        if lin_injet:
+            out["energia_injetada_kwh"] = round(injet, 2)
+        elif injet_texto is not None:
+            out["energia_injetada_kwh"] = round(injet_texto, 2)  # impresso no quadro GD (pode ser 0, impresso)
+        if lin_compen:
+            out["energia_compensada_kwh"] = round(compen, 2)
+        elif compen_texto is not None:
+            out["energia_compensada_kwh"] = round(compen_texto, 2)
         if compen_muc > 0:
             out["energia_compensada_muc_kwh"] = round(compen_muc, 2)
         if compen_ouc > 0:
@@ -9475,6 +9520,11 @@ def aplicar_complementos(out_v2: dict, texto: str, cascata: dict = None, pdf_pat
         for k, v in gd_fix.items():
             if v is not None:
                 gd_d[k] = v  # sobrescreve — fix tem prioridade
+        if gd_fix.get("_eh_gd_validado"):
+            # 03/12/2026: o que o fix deixou vazio não está impresso — não mantém o valor de etapa anterior
+            for k in ("energia_injetada_kwh", "energia_compensada_kwh"):
+                if k not in gd_fix:
+                    gd_d.pop(k, None)
 
     # 12.7 A-3 — Fator de Potência + Reativos Excedentes (Grupo A)
     reat = extrair_reativos_a3(texto_combo)

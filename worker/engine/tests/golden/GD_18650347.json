@@ -13,13 +13,13 @@
   "chave_nfe": "33250760444437000146660010607764171079247246",
   "cidade_uf_distribuidora": null,
   "cip_iluminacao_publica_rs": 66.94,
-  "classe_consumidor": null,
+  "classe_consumidor": "Comercial",
   "cnpj_distribuidora_filial": "60.444.437/0001-46",
   "codigo_uc": "20005780004",
   "cofins_aliquota": 5.17,
   "cofins_valor": 4.79,
   "composicao_base_icms": null,
-  "confianca_json": "{\"n\": {\"codigo_uc\": 1, \"numero_instalacao\": 1, \"numero_fatura\": 1, \"numero_nf\": 1, \"numero_medidor\": 1, \"nome_cliente\": 1, \"cpf_cnpj\": 1, \"subgrupo_tarifario\": 1, \"modalidade_tarifaria\": 1, \"grupo_tarifario\": 1, \"data_leitura_anterior\": 1, \"data_leitura_atual\": 1, \"dias_faturados\": 1, \"mes_referencia\": 1, \"valor_total_fatura\": 1, \"flag_fatura_revisao\": 1, \"flag_acumulo_art113\": 1, \"valor_total_origem\": 1, \"qtd_itens_origem\": 1, \"icms_valor\": 1, \"pis_aliquota\": 2, \"pis_valor\": 2, \"cofins_aliquota\": 2, \"cofins_valor\": 2, \"tipo_bandeira_tarifaria\": 1, \"tipo_bandeira\": 1, \"consumo_ativo_fponta_kwh\": 2, \"kwh_total\": 2, \"indicador_geracao_distribuida\": 1, \"energia_injetada_kwh\": 1, \"energia_compensada_kwh\": 1, \"saldo_credito_energia\": 1, \"itens_cobrados\": 1, \"distribuidora\": 1, \"cnpj_distribuidora_filial\": 2, \"uf_distribuidora\": 1, \"validador_gate\": 1, \"extracao_score_confianca\": 1, \"extracao_versao\": 1, \"data_vencimento\": 1, \"cep_uc\": 1, \"fator_potencia_status\": 1, \"flag_legado_pre_2023\": 1, \"flag_faturamento_media\": 1, \"flag_acumulo_pos_media\": 1, \"chave_nfe\": 2, \"protocolo_autorizacao\": 1, \"data_emissao_nf\": 1, \"serie_nf\": 1, \"matricula_cliente\": 1, \"saldo_gd_fponta_kwh\": 1, \"ie_distribuidora\": 1, \"icms_base_te\": 1, \"icms_base_tusd\": 1, \"cip_iluminacao_publica_rs\": 1, \"valor_cip_cosip\": 1, \"leit_ant_ativa_fponta\": 2, \"leit_atu_ativa_fponta\": 2, \"validacao_deterministica\": 1, \"constante_k\": 2}, \"div\": {\"kwh_total\": {\"historico\": 100.0}}}",
+  "confianca_json": "{\"n\": {\"codigo_uc\": 1, \"numero_instalacao\": 1, \"numero_fatura\": 1, \"numero_nf\": 1, \"numero_medidor\": 1, \"nome_cliente\": 1, \"cpf_cnpj\": 1, \"subgrupo_tarifario\": 1, \"modalidade_tarifaria\": 1, \"grupo_tarifario\": 1, \"data_leitura_anterior\": 1, \"data_leitura_atual\": 1, \"dias_faturados\": 1, \"mes_referencia\": 1, \"valor_total_fatura\": 1, \"flag_fatura_revisao\": 1, \"flag_acumulo_art113\": 1, \"valor_total_origem\": 1, \"qtd_itens_origem\": 1, \"icms_aliquota\": 1, \"icms_valor\": 1, \"pis_aliquota\": 2, \"pis_valor\": 2, \"cofins_aliquota\": 2, \"cofins_valor\": 2, \"tipo_bandeira_tarifaria\": 1, \"tipo_bandeira\": 1, \"consumo_ativo_fponta_kwh\": 2, \"kwh_total\": 2, \"indicador_geracao_distribuida\": 1, \"energia_injetada_kwh\": 1, \"energia_compensada_kwh\": 1, \"saldo_credito_energia\": 1, \"itens_cobrados\": 1, \"distribuidora\": 1, \"cnpj_distribuidora_filial\": 2, \"uf_distribuidora\": 1, \"validador_gate\": 1, \"extracao_score_confianca\": 1, \"extracao_versao\": 1, \"data_vencimento\": 1, \"cep_uc\": 1, \"fator_potencia_status\": 1, \"flag_legado_pre_2023\": 1, \"flag_faturamento_media\": 1, \"flag_acumulo_pos_media\": 1, \"chave_nfe\": 2, \"protocolo_autorizacao\": 1, \"data_emissao_nf\": 1, \"serie_nf\": 1, \"matricula_cliente\": 1, \"saldo_gd_fponta_kwh\": 1, \"ie_distribuidora\": 1, \"icms_base_te\": 1, \"icms_base_tusd\": 1, \"cip_iluminacao_publica_rs\": 1, \"valor_cip_cosip\": 1, \"leit_ant_ativa_fponta\": 2, \"leit_atu_ativa_fponta\": 2, \"validacao_deterministica\": 1, \"constante_k\": 2}, \"div\": {\"kwh_total\": {\"historico\": 100.0}}}",
   "conjunto_uc": null,
   "constante_k": 10.0,
   "consumo_ativo_fponta_kwh": 2160.0,
@@ -69,7 +69,7 @@
   "flag_telemetria_perda": null,
   "grupo_tarifario": "B",
   "historico_consumo_json": "[{\"mes\": \"JUL\", \"ano\": 2025, \"consumo_kwh\": 100.0, \"dias_ciclo\": 32, \"_fonte\": \"hist_universal_light_vv\"}, {\"mes\": \"JUN\", \"ano\": 2025, \"consumo_kwh\": 100.0, \"dias_ciclo\": 30, \"_fonte\": \"hist_universal_light_vv\"}, {\"mes\": \"MAI\", \"ano\": 2025, \"consumo_kwh\": 100.0, \"dias_ciclo\": 29, \"_fonte\": \"hist_universal_light_vv\"}, {\"mes\": \"ABR\", \"ano\": 2025, \"consumo_kwh\": 687.0, \"dias_ciclo\": 32, \"_fonte\": \"hist_universal_light_vv\"}, {\"mes\": \"MAR\", \"ano\": 2025, \"consumo_kwh\": 100.0, \"dias_ciclo\": 29, \"_fonte\": \"hist_universal_light_vv\"}, {\"mes\": \"FEV\", \"ano\": 2025, \"consumo_kwh\": 100.0, \"dias_ciclo\": 29, \"_fonte\": \"hist_universal_light_vv\"}, {\"mes\": \"JAN\", \"ano\": 2025, \"consumo_kwh\": 100.0, \"dias_ciclo\": 31, \"_fonte\": \"hist_universal_light_vv\"}, {\"mes\": \"DEZ\", \"ano\": 2024, \"consumo_kwh\": 100.0, \"dias_ciclo\": 30, \"_fonte\": \"hist_universal_light_vv\"}, {\"mes\": \"NOV\", \"ano\": 2024, \"consumo_kwh\": 100.0, \"dias_ciclo\": 30, \"_fonte\": \"hist_universal_light_vv\"}, {\"mes\": \"OUT\", \"ano\": 2024, \"consumo_kwh\": 100.0, \"dias_ciclo\": 33, \"_fonte\": \"hist_universal_light_vv\"}, {\"mes\": \"SET\", \"ano\": 2024, \"consumo_kwh\": 100.0, \"dias_ciclo\": 29, \"_fonte\": \"hist_universal_light_vv\"}, {\"mes\": \"AGO\", \"ano\": 2024, \"consumo_kwh\": 100.0, \"dias_ciclo\": 33, \"_fonte\": \"hist_universal_light_vv\"}, {\"mes\": \"JUL\", \"ano\": 2024, \"consumo_kwh\": 100.0, \"dias_ciclo\": 30, \"_fonte\": \"hist_universal_light_vv\"}]",
-  "icms_aliquota": null,
+  "icms_aliquota": 24.0,
   "icms_base_calculo": null,
   "icms_base_te": 249.66,
   "icms_base_tusd": 1391.32,
@@ -327,6 +327,13 @@
    "n": 1
   },
   "grupo_tarifario": {
+   "divergente": {},
+   "fontes": [
+    "extrator"
+   ],
+   "n": 1
+  },
+  "icms_aliquota": {
    "divergente": {},
    "fontes": [
     "extrator"

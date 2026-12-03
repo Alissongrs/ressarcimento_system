@@ -722,6 +722,16 @@ def identificar(pdf_bytes: bytes) -> dict:
         if _pn and re.sub(r"\D", "", str(_pn[0])) == re.sub(r"\D", "", str(r[0])):
             _outros = [u for u in (cab.get("_uc_candidatos") or []) if re.sub(r"\D", "", u) != re.sub(r"\D", "", str(_pn[0]))]
             r = (_outros[-1], "destaque: candidato que não é o PN") if _outros else None
+    # 03/12/2026 Neoenergia PE/Cosern (gabarito 377: 5 de 5): o destaque de maior fonte é o CÓDIGO DO CLIENTE
+    # (7043261805); a instalação (2267397) vem abaixo do rótulo "CÓDIGO DA INSTALAÇÃO". Destaque igual ao número do
+    # rótulo do cliente não é a UC — vale o número abaixo/à direita do rótulo da instalação, se for outro.
+    if r is not None and str(r[1]).startswith("destaque"):
+        _dgc = lambda v: re.sub(r"\D", "", str(v)).lstrip("0")
+        _cli = _por_rotulo(itens, "cliente", modos=("abaixo", "mesma linha", "direita"))
+        if _cli and _dgc(_cli[0]) == _dgc(r[0]):
+            _alt = _por_rotulo(itens, "uc", modos=("abaixo", "direita"))
+            if _alt and _dgc(_alt[0]) and _dgc(_alt[0]) != _dgc(r[0]):
+                r = (_alt[0], "rotulo:instalação|abaixo (destaque era o código do cliente)")
     if r is None:
         r = _por_rotulo(itens, "uc", modos=("abaixo", "direita"))
     # 27/11/2026 CPFL 620736: o quadro "Número da UC" (1.250.676.035-57) não sai nos itens do liteparse e o destaque

@@ -19,7 +19,7 @@
   "cofins_aliquota": 3.63,
   "cofins_valor": 2.85,
   "composicao_base_icms": null,
-  "confianca_json": "{\"n\": {\"codigo_uc\": 1, \"numero_instalacao\": 1, \"numero_medidor\": 1, \"nome_cliente\": 1, \"classe_consumidor\": 1, \"subgrupo_tarifario\": 1, \"grupo_tarifario\": 1, \"mes_referencia\": 1, \"valor_total_fatura\": 1, \"flag_fatura_revisao\": 1, \"flag_acumulo_art113\": 1, \"valor_total_origem\": 1, \"qtd_itens_origem\": 1, \"icms_valor\": 1, \"pis_aliquota\": 2, \"pis_valor\": 2, \"cofins_aliquota\": 2, \"cofins_valor\": 2, \"tipo_bandeira_tarifaria\": 1, \"tipo_bandeira\": 1, \"valor_bandeira\": 1, \"valor_bandeira_rs\": 1, \"consumo_ativo_fponta_kwh\": 3, \"kwh_total\": 3, \"itens_cobrados\": 1, \"distribuidora\": 1, \"cnpj_distribuidora_filial\": 2, \"uf_distribuidora\": 1, \"validador_gate\": 1, \"extracao_score_confianca\": 1, \"extracao_versao\": 1, \"data_vencimento\": 1, \"cep_uc\": 1, \"fator_potencia_status\": 1, \"flag_legado_pre_2023\": 1, \"flag_faturamento_media\": 1, \"flag_acumulo_pos_media\": 1, \"data_emissao_nf\": 1, \"saldo_gd_ponta_kwh\": 1, \"saldo_gd_fponta_kwh\": 1, \"ie_distribuidora\": 1, \"icms_base_te\": 1, \"icms_base_tusd\": 1, \"cip_iluminacao_publica_rs\": 1, \"valor_cip_cosip\": 1, \"leit_ant_ativa_fponta\": 2, \"leit_atu_ativa_fponta\": 2, \"validacao_deterministica\": 1, \"constante_k\": 2}, \"div\": {}}",
+  "confianca_json": "{\"n\": {\"codigo_uc\": 1, \"numero_instalacao\": 1, \"numero_medidor\": 1, \"nome_cliente\": 1, \"classe_consumidor\": 1, \"subgrupo_tarifario\": 1, \"grupo_tarifario\": 1, \"mes_referencia\": 1, \"valor_total_fatura\": 1, \"flag_fatura_revisao\": 1, \"flag_acumulo_art113\": 1, \"valor_total_origem\": 1, \"qtd_itens_origem\": 1, \"icms_aliquota\": 1, \"icms_valor\": 1, \"pis_aliquota\": 2, \"pis_valor\": 2, \"cofins_aliquota\": 2, \"cofins_valor\": 2, \"tipo_bandeira_tarifaria\": 1, \"tipo_bandeira\": 1, \"valor_bandeira\": 1, \"valor_bandeira_rs\": 1, \"consumo_ativo_fponta_kwh\": 3, \"kwh_total\": 3, \"itens_cobrados\": 1, \"distribuidora\": 1, \"cnpj_distribuidora_filial\": 2, \"uf_distribuidora\": 1, \"validador_gate\": 1, \"extracao_score_confianca\": 1, \"extracao_versao\": 1, \"data_vencimento\": 1, \"cep_uc\": 1, \"fator_potencia_status\": 1, \"flag_legado_pre_2023\": 1, \"flag_faturamento_media\": 1, \"flag_acumulo_pos_media\": 1, \"data_emissao_nf\": 1, \"saldo_gd_ponta_kwh\": 1, \"saldo_gd_fponta_kwh\": 1, \"ie_distribuidora\": 1, \"icms_base_te\": 1, \"icms_base_tusd\": 1, \"cip_iluminacao_publica_rs\": 1, \"valor_cip_cosip\": 1, \"leit_ant_ativa_fponta\": 2, \"leit_atu_ativa_fponta\": 2, \"validacao_deterministica\": 1, \"constante_k\": 2}, \"div\": {}}",
   "conjunto_uc": null,
   "constante_k": 40.0,
   "consumo_ativo_fponta_kwh": 2600.0,
@@ -66,7 +66,7 @@
   "flag_telemetria_perda": null,
   "grupo_tarifario": "A",
   "historico_consumo_json": "[{\"mes\": \"JUN\", \"ano\": 2025, \"consumo_kwh\": 2600.0, \"_fonte\": \"neo_elektro_hist\"}, {\"mes\": \"MAI\", \"ano\": 2025, \"consumo_kwh\": 2560.0, \"_fonte\": \"neo_elektro_hist\"}, {\"mes\": \"ABR\", \"ano\": 2025, \"consumo_kwh\": 2520.0, \"_fonte\": \"neo_elektro_hist\"}, {\"mes\": \"MAR\", \"ano\": 2025, \"consumo_kwh\": 3640.0, \"_fonte\": \"neo_elektro_hist\"}, {\"mes\": \"FEV\", \"ano\": 2025, \"consumo_kwh\": 4280.0, \"_fonte\": \"neo_elektro_hist\"}, {\"mes\": \"JAN\", \"ano\": 2025, \"consumo_kwh\": 3040.0, \"_fonte\": \"neo_elektro_hist\"}, {\"mes\": \"DEZ\", \"ano\": 2024, \"consumo_kwh\": 3240.0, \"_fonte\": \"neo_elektro_hist\"}, {\"mes\": \"NOV\", \"ano\": 2024, \"consumo_kwh\": 3240.0, \"_fonte\": \"neo_elektro_hist\"}, {\"mes\": \"OUT\", \"ano\": 2024, \"consumo_kwh\": 2880.0, \"_fonte\": \"neo_elektro_hist\"}, {\"mes\": \"SET\", \"ano\": 2024, \"consumo_kwh\": 2960.0, \"_fonte\": \"neo_elektro_hist\"}, {\"mes\": \"AGO\", \"ano\": 2024, \"consumo_kwh\": 2600.0, \"_fonte\": \"neo_elektro_hist\"}, {\"mes\": \"JUL\", \"ano\": 2024, \"consumo_kwh\": 2360.0, \"_fonte\": \"neo_elektro_hist\"}, {\"mes\": \"JUN\", \"ano\": 2024, \"consumo_kwh\": 2760.0, \"_fonte\": \"neo_elektro_hist\"}]",
-  "icms_aliquota": null,
+  "icms_aliquota": 18.0,
   "icms_base_calculo": null,
   "icms_base_te": 1003.31,
   "icms_base_tusd": 1354.9,
@@ -279,6 +279,13 @@
    "n": 1
   },
   "grupo_tarifario": {
+   "divergente": {},
+   "fontes": [
+    "extrator"
+   ],
+   "n": 1
+  },
+  "icms_aliquota": {
    "divergente": {},
    "fontes": [
     "extrator"

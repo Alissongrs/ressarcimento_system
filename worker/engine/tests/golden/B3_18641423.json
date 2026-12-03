@@ -19,7 +19,7 @@
   "cofins_aliquota": 5.75,
   "cofins_valor": 5.3,
   "composicao_base_icms": null,
-  "confianca_json": "{\"n\": {\"codigo_uc\": 1, \"numero_instalacao\": 1, \"numero_fatura\": 1, \"numero_nf\": 1, \"numero_medidor\": 1, \"cpf_cnpj\": 1, \"classe_consumidor\": 1, \"subgrupo_tarifario\": 1, \"modalidade_tarifaria\": 1, \"grupo_tarifario\": 1, \"dias_faturados\": 1, \"mes_referencia\": 1, \"valor_total_fatura\": 1, \"flag_fatura_revisao\": 1, \"flag_acumulo_art113\": 1, \"valor_total_origem\": 1, \"qtd_itens_origem\": 1, \"icms_aliquota\": 1, \"icms_valor\": 1, \"pis_aliquota\": 1, \"pis_valor\": 1, \"cofins_aliquota\": 2, \"cofins_valor\": 2, \"consumo_ativo_fponta_kwh\": 2, \"kwh_total\": 3, \"itens_cobrados\": 1, \"distribuidora\": 1, \"cnpj_distribuidora_filial\": 2, \"uf_distribuidora\": 1, \"validador_gate\": 1, \"extracao_score_confianca\": 1, \"extracao_versao\": 1, \"data_vencimento\": 1, \"cep_uc\": 1, \"fator_potencia_status\": 1, \"flag_legado_pre_2023\": 1, \"flag_faturamento_media\": 1, \"flag_acumulo_pos_media\": 1, \"chave_nfe\": 2, \"protocolo_autorizacao\": 1, \"data_emissao_nf\": 1, \"serie_nf\": 1, \"ie_distribuidora\": 1, \"cep_distribuidora\": 1, \"endereco_distribuidora\": 1, \"leit_ant_ativa_fponta\": 2, \"leit_atu_ativa_fponta\": 2, \"validacao_deterministica\": 1, \"constante_k\": 2}, \"div\": {}}",
+  "confianca_json": "{\"n\": {\"codigo_uc\": 1, \"numero_instalacao\": 1, \"numero_fatura\": 1, \"numero_nf\": 1, \"numero_medidor\": 1, \"nome_cliente\": 1, \"cpf_cnpj\": 1, \"classe_consumidor\": 1, \"subgrupo_tarifario\": 1, \"modalidade_tarifaria\": 1, \"grupo_tarifario\": 1, \"data_leitura_anterior\": 1, \"data_leitura_atual\": 1, \"dias_faturados\": 1, \"mes_referencia\": 1, \"valor_total_fatura\": 1, \"flag_fatura_revisao\": 1, \"flag_acumulo_art113\": 1, \"valor_total_origem\": 1, \"qtd_itens_origem\": 1, \"icms_aliquota\": 1, \"icms_valor\": 1, \"pis_aliquota\": 1, \"pis_valor\": 1, \"cofins_aliquota\": 2, \"cofins_valor\": 2, \"consumo_ativo_fponta_kwh\": 2, \"kwh_total\": 3, \"itens_cobrados\": 1, \"distribuidora\": 1, \"cnpj_distribuidora_filial\": 2, \"uf_distribuidora\": 1, \"validador_gate\": 1, \"extracao_score_confianca\": 1, \"extracao_versao\": 1, \"data_vencimento\": 1, \"cep_uc\": 1, \"fator_potencia_status\": 1, \"flag_legado_pre_2023\": 1, \"flag_faturamento_media\": 1, \"flag_acumulo_pos_media\": 1, \"chave_nfe\": 2, \"protocolo_autorizacao\": 1, \"data_emissao_nf\": 1, \"serie_nf\": 1, \"ie_distribuidora\": 1, \"cep_distribuidora\": 1, \"endereco_distribuidora\": 1, \"leit_ant_ativa_fponta\": 2, \"leit_atu_ativa_fponta\": 2, \"validacao_deterministica\": 1, \"constante_k\": 2}, \"div\": {}}",
   "conjunto_uc": null,
   "constante_k": 1.0,
   "consumo_ativo_fponta_kwh": 0.0,
@@ -29,8 +29,8 @@
   "cpf_cnpj": "33.041.2**/****-**",
   "data_apresentacao": null,
   "data_emissao_nf": "2026-03-16",
-  "data_leitura_anterior": null,
-  "data_leitura_atual": null,
+  "data_leitura_anterior": "2026-02-12",
+  "data_leitura_atual": "2026-03-12",
   "data_pagamento": null,
   "data_pagamento_canhoto": null,
   "data_prevista_suspensao": null,
@@ -92,7 +92,7 @@
   "medicao_grandezas_json": "[{\"medidor\": \"ARK191000338\", \"grandeza\": \"energia_ativa\", \"grandeza_txt\": \"Energia kWh\", \"posto\": \"unico\", \"sub\": null, \"posto_txt\": \"\", \"leit_ant\": 65967.0, \"leit_atu\": 65967.0, \"constante\": 1.0, \"consumo\": 0.0, \"calc\": 0.0, \"ok\": true, \"regra\": \"sem consumo\"}]",
   "mes_referencia": "2026-03-01",
   "modalidade_tarifaria": "Convencional",
-  "nome_cliente": "__SET_NULL__",
+  "nome_cliente": "VIA VAREJO S A",
   "numero_fatura": "369538299",
   "numero_instalacao": "6500901804",
   "numero_medidor": "ARK191000338",
@@ -222,6 +222,20 @@
    "n": 1
   },
   "data_emissao_nf": {
+   "divergente": {},
+   "fontes": [
+    "extrator"
+   ],
+   "n": 1
+  },
+  "data_leitura_anterior": {
+   "divergente": {},
+   "fontes": [
+    "extrator"
+   ],
+   "n": 1
+  },
+  "data_leitura_atual": {
    "divergente": {},
    "fontes": [
     "extrator"
@@ -380,6 +394,13 @@
    "n": 1
   },
   "modalidade_tarifaria": {
+   "divergente": {},
+   "fontes": [
+    "extrator"
+   ],
+   "n": 1
+  },
+  "nome_cliente": {
    "divergente": {},
    "fontes": [
     "extrator"

@@ -4517,6 +4517,29 @@ def main(cod_empresas: list[int], force: bool, limite: int | None,
                 _gravar_mirror_origem(worker_cur, worker_conn,
                                       str(row.get("UID") or "").strip() or None, row)
 
+            # === GRUPO B NÃO TEM POSTO PONTA (03/12/2026) ======================
+            # Energisa MS imprime a medição de UC convencional (B3) no posto "Ponta"; motor/parser/origem gravavam
+            # a leitura também nas colunas de ponta (gabarito 377: 3 de 3; cópia 377: 780 de 857 Energisa MS B).
+            # Depois de todas as etapas: em subgrupo B não-Branca, o que está em ponta vai para fora ponta/único se
+            # este estiver vazio, e a ponta fica vazia. (SET do MySQL é da esquerda p/ a direita: copia antes de limpar.)
+            if not dryrun and uid_neg:
+                try:
+                    worker_cur.execute(
+                        f"UPDATE {TBL_FDE} SET "
+                        f"leit_ant_ativa_fponta = COALESCE(leit_ant_ativa_fponta, leit_ant_ativa_ponta), "
+                        f"leit_atu_ativa_fponta = COALESCE(leit_atu_ativa_fponta, leit_atu_ativa_ponta), "
+                        f"consumo_ativo_fponta_kwh = COALESCE(consumo_ativo_fponta_kwh, consumo_ativo_ponta_kwh), "
+                        f"leit_ant_ativa_ponta = NULL, leit_atu_ativa_ponta = NULL, consumo_ativo_ponta_kwh = NULL "
+                        f"WHERE uid = %s AND subgrupo_tarifario LIKE 'B%%' "
+                        f"AND COALESCE(modalidade_tarifaria, '') NOT LIKE '%%ranca%%' "
+                        f"AND (leit_ant_ativa_ponta IS NOT NULL OR leit_atu_ativa_ponta IS NOT NULL OR consumo_ativo_ponta_kwh IS NOT NULL)",
+                        (uid_neg,))
+                    if worker_cur.rowcount:
+                        worker_conn.commit()
+                        log.info("  [grupo B] posto ponta inexistente → leituras/consumo passados p/ fora ponta e ponta limpa")
+                except Exception as _e_gb:
+                    log.warning(f"  [grupo B ponta] excecao: {_e_gb}")
+
             # === ESPECIALISTA GD → extracao_gd_raw (JSON) ======================
             # PROJEÇÃO do extracao_raw_json que o extrator_v3 JÁ extraiu (geracao_distribuida,
             # gd_scee, itens_fatura[eh_credito_gd], historico_13m_consumo). SEM regex novo.

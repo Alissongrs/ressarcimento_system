@@ -153,6 +153,9 @@ def _eh_razao_valida(nome: str) -> bool:
     for suf in _RAZAO_SUFIXOS_VALIDOS:
         if nome_up.endswith(suf) or nome_up.endswith(suf + ".") or (" " + suf + " ") in nome_up:
             return True
+    # 03/12/2026 Copel: "LIGUE MOVEL S A" (S.A. impresso com espaço) era recusado e o fallback pegava o banco do boleto
+    if re.search(r"\sS\s?/?\s?A\.?$", nome_up):
+        return True
 
     # Pessoa física: 2+ palavras
     palavras = nome_up.split()
@@ -463,6 +466,16 @@ def _coleta_campos_base(out_v2: dict) -> dict:
     icms_val  = (icms_agg.get("valor_numerico") if icms_agg.get("valor_numerico") is not None
                  else _to_float(icms.get("valor_string")))
     icms_aliq = _to_float((icms_agg.get("aliquota_pct") or icms.get("aliquota_pct") or "").replace("%", ""))
+    # 03/12/2026 Light DANF3E: a alíquota só vem por item ("24,000" na coluna Alíquota ICMS), sem quadro de tributos
+    # (gabarito 377: 2 de 2 Light vazias). Vale a alíquota impressa nos itens quando >= 2 itens trazem a MESMA e
+    # nenhum traz outra plausível (0 < x <= 40; o parser às vezes desloca colunas e põe um valor em R$ ali).
+    if icms_aliq is None:
+        _al = [_to_float(str(it.get("icms_aliquota_pct") or "").replace("%", "")) for it in (out_v2.get("itens_fatura") or [])]
+        _al = [round(a, 2) for a in _al if a is not None and 0 < a <= 40]
+        if _al:
+            _moda, _n = max(((a, _al.count(a)) for a in set(_al)), key=lambda t: t[1])
+            if _n >= 2 and _n > len(_al) - _n:  # maioria absoluta (Light 562170: 24,000 ×3 e um "2,43" deslocado)
+                icms_aliq = _moda
     # Sanity: se base < valor, tributos estão invertidos — usar agg que é confiável
     if icms_base is not None and icms_val is not None and icms_base < icms_val:
         icms_base, icms_val = icms_val, icms_base
@@ -485,6 +498,23 @@ def _coleta_campos_base(out_v2: dict) -> dict:
     dias_calc = None
     dia_ant = _data_br_para_iso(pl.get("leitura_anterior"))
     dia_atu = _data_br_para_iso(pl.get("leitura_atual"))
+    # 03/12/2026 CEMIG imprime as datas de leitura só como DD/MM ("09/10", "06/11"): o ano sai do mês de referência
+    # impresso — fica o ano que deixa a data mais perto do mês de referência (vale na virada dez/jan). Gabarito 377:
+    # 5 de 5 CEMIG com as datas vazias.
+    _ref = _mes_ref_para_date(vv.get("mes_ref") or vv.get("mes_referencia"))
+    def _ddmm_com_ano(s):
+        mm = re.match(r"^(\d{1,2})/(\d{1,2})$", str(s or "").strip())
+        if not (mm and _ref): return None
+        try:
+            ry, rm = int(str(_ref)[:4]), int(str(_ref)[5:7])
+            d, m = int(mm.group(1)), int(mm.group(2))
+            ano = min((ry - 1, ry, ry + 1), key=lambda a: abs((a * 12 + m) - (ry * 12 + rm)))
+            if abs((ano * 12 + m) - (ry * 12 + rm)) > 2: return None
+            return _dt.date(ano, m, d).isoformat()
+        except (ValueError, TypeError):
+            return None
+    if not dia_ant: dia_ant = _ddmm_com_ano(pl.get("leitura_anterior"))
+    if not dia_atu: dia_atu = _ddmm_com_ano(pl.get("leitura_atual"))
     if dia_ant and dia_atu:
         try:
             da = _dt.date.fromisoformat(dia_ant)
@@ -751,8 +781,12 @@ def _coleta_campos_base(out_v2: dict) -> dict:
         "flag_menciona_perda_transf":     1 if edist.get("_menciona_perda_transformacao") else None,
         # 28/05/2026: FG04 GD corrigido — fonte gd.* (sobrescreve copy-bug injetada↔compensada).
         # Quando _eh_gd_validado, usa o valor do fix (pode ser 0, válido); senão None (não toca).
-        "energia_injetada_kwh":   _to_float(gd.get("energia_injetada_kwh")) if gd.get("_eh_gd_validado") else None,
-        "energia_compensada_kwh": _to_float(gd.get("energia_compensada_kwh")) if gd.get("_eh_gd_validado") else None,
+        # 03/12/2026: GD validada e o campo não impresso → força vazio (a gravação não apaga sozinha: o 0 antigo de
+        # injetada ficava na tabela — gabarito 377: 7 beneficiárias com injetada 0 inventada)
+        "energia_injetada_kwh":   ((_to_float(gd.get("energia_injetada_kwh")) if gd.get("energia_injetada_kwh") is not None else _FORCE_NULL)
+                                   if gd.get("_eh_gd_validado") else None),
+        "energia_compensada_kwh": ((_to_float(gd.get("energia_compensada_kwh")) if gd.get("energia_compensada_kwh") is not None else _FORCE_NULL)
+                                   if gd.get("_eh_gd_validado") else None),
         "saldo_credito_energia":  _to_float(gd.get("saldo_credito_energia")),
         # FG04: validação real — só marca GD=1 se confirmado por item; senão preserva
         "indicador_geracao_distribuida": 1 if gd.get("_eh_gd_validado") else None,
