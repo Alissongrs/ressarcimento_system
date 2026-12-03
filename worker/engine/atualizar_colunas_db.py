@@ -303,6 +303,7 @@ def _coleta_campos_base(out_v2: dict) -> dict:
     # a grandeza física é uma só, faturada em duas parcelas tarifárias. Somar as duas
     # dobra o consumo. Regra validada: soma das quantidades DISTINTAS por posto.
     _seen_kwh = {"p": set(), "fp": set()}
+    _lin_compensada = []  # (descricao, kWh) — somadas no fim sem dobrar o par TE/TUSD (03/12/2026)
     def _add_consumo(bucket, q):
         nonlocal consumo_p, consumo_fp, tem_consumo_p, tem_consumo_fp
         chave = round(float(q), 2)
@@ -321,8 +322,9 @@ def _coleta_campos_base(out_v2: dict) -> dict:
         # SCEE s/ ICMS" (CEMIG) é CONSUMO (energia compensada CONSUMIDA, valor +),
         # não crédito — o extrator marca eh_credito_gd=True nela por engano. Por
         # isso excluímos "SCEE" daqui (senão o consumo some e a compensada dobra).
-        if (it.get("eh_credito_gd") or "INJET" in desc_up or "COMPENSAD" in desc_up) and "SCEE" not in desc_up:
-            energia_compensada += abs(qtd)
+        if (it.get("eh_credito_gd") or "INJET" in desc_up or "COMPENSAD" in desc_up) and "SCEE" not in desc_up \
+                and not re.search(r"N[ÃA]O\s+COMPENSAD", desc_up):  # "CONSUMO NÃO COMPENSADO" é consumo (Equatorial GO)
+            _lin_compensada.append((it.get("descricao") or "", abs(float(qtd))))
             tem_compensada = True
             continue
         # Skip itens de bandeira, demanda, reativo, repercussão retroativa, etc.
@@ -351,6 +353,9 @@ def _coleta_campos_base(out_v2: dict) -> dict:
         # Sem distinção de posto → Grupo B → cai em _fponta
         if "CONSUMO" in desc_up and "KWH" in desc_up:
             _add_consumo("fp", qtd)
+    if _lin_compensada:
+        from extrator_complementar import somar_gd_sem_parcela_dobrada
+        energia_compensada = somar_gd_sem_parcela_dobrada(_lin_compensada)
 
     # Fallback ACL/mercado livre (Ampla DEVEC, Enel, etc.): quando NENHUM consumo ativo foi
     # achado, o consumo vem da linha "Energia elét. adquirida <N>" (energia comprada da

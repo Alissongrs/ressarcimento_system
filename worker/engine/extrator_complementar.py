@@ -4193,6 +4193,40 @@ def extrair_taxa_perda(texto: str) -> dict:
     return out
 
 
+_RE_PARCELA_TE_TUSD = re.compile(r"(?<![A-Z])(TE|TUSD)(?![A-Z])")
+
+
+def somar_gd_sem_parcela_dobrada(linhas) -> float:
+    """Soma kWh de crédito GD contando UMA vez cada par TE/TUSD (03/12/2026).
+
+    Light ('Energia Injetada GD kWh -TUSD' + '... - TE') e Elektro ('ENERGIA INJ. OUC MPT TE 01/2026' + '... TUSD 01/2026')
+    imprimem o MESMO crédito em duas parcelas tarifárias — somar as duas dobrava a energia compensada (gabarito 377:
+    Light 1.690→3.380, Elektro 1.579→3.158; Copel 492031 conferida na imagem: 3.169→6.338).
+    Chave = última linha da descrição, sem espaços/hífens e sem o token TE/TUSD, + kWh. Com as duas parcelas, a chave
+    vale kWh × min(nº TE, nº TUSD) — linha repetida pelo extrator ('EnergiaInjetadaGDkWh-TUSD' sem espaços, Light
+    643740) ou truncada ('… TUSD 09/202', Elektro 541299; junta com a chave completa de mesmo kWh) não soma de novo.
+    Meses diferentes com o mesmo kWh têm chaves diferentes e continuam somando. linhas: iterável de (descricao, qtd_abs)."""
+    total, pares = 0.0, {}
+    for desc, qtd in linhas:
+        up = ((desc or "").upper().strip().splitlines() or [""])[-1]
+        m = _RE_PARCELA_TE_TUSD.search(up)
+        if not m:
+            total += qtd
+            continue
+        chave = (re.sub(r"[\s\-–]+", "", _RE_PARCELA_TE_TUSD.sub(" ", up)), round(qtd, 2))
+        cont = pares.setdefault(chave, {})
+        cont[m.group(1)] = cont.get(m.group(1), 0) + 1
+    # linha truncada: junta na chave mais longa de mesmo kWh que começa com ela
+    for ch in sorted(pares, key=lambda k: len(k[0])):
+        alvo = next((o for o in pares if o != ch and o[1] == ch[1] and len(o[0]) > len(ch[0]) and o[0].startswith(ch[0])), None)
+        if alvo:
+            for p, n in pares.pop(ch).items():
+                pares[alvo][p] = pares[alvo].get(p, 0) + n
+    for (_, q), cont in pares.items():
+        total += q * (min(cont.values()) if len(cont) > 1 else max(cont.values()))
+    return total
+
+
 def extrair_gd_correto(itens: list, texto: str) -> dict:
     """FG04 — corrige extração GD usando itens_fatura + texto.
 
@@ -4208,10 +4242,7 @@ def extrair_gd_correto(itens: list, texto: str) -> dict:
     out = {}
     if not isinstance(itens, list):
         itens = []
-    injet = 0.0
-    compen = 0.0
-    compen_muc = 0.0   # mesma UC — saldo próprio compensado
-    compen_ouc = 0.0   # outra UC — rateio recebido de geradora
+    lin_injet, lin_compen, lin_muc, lin_ouc, lin_scee = [], [], [], [], []  # (descricao, qtd) — somadas sem dobrar TE/TUSD
     tem_item_gd = False
     for it in itens:
         desc = (it.get("descricao") or "")
@@ -4224,15 +4255,35 @@ def extrair_gd_correto(itens: list, texto: str) -> dict:
         # Sinal estruturado eh_credito_gd VENCE o nome do desc — em fatura beneficiária,
         # itens com nome "Energia Atv Injetada" + eh_credito_gd=True são na verdade COMPENSAÇÃO
         # (crédito abatido do consumo). "INJETADA" só conta como injeção se eh_credito_gd != True.
+        # "CONSUMO NÃO COMPENSADO" (Equatorial GO) é consumo pago, nunca crédito — mesmo com eh_credito_gd=True.
+        if re.search(r"N[ÃA]O\s+COMPENSAD", desc_up):
+            continue
+        # "Energia SCEE s/ ICMS"/"CONSUMO SCEE" é o CONSUMO da energia compensada (valor +), não o crédito — o extrator
+        # marca eh_credito_gd=True nela; somada à linha "Energia compensada GD" (CEMIG) dobrava a compensada (gabarito
+        # 377: 723→1.446). Fica só de reserva, se a fatura não trouxer linha de crédito. "INJEÇÃO SCEE … GD I"
+        # (Equatorial GO, golden 18644914: 3.571) é o crédito.
+        eh_injecao = re.search(r"INJE[TÇC]", desc_up) is not None
+        if "SCEE" in desc_up and not eh_injecao:
+            lin_scee.append((desc, qtd))
+            continue
+        if "SCEE" in desc_up and eh_injecao:
+            lin_compen.append((desc, qtd)); tem_item_gd = True
+            continue
         if it.get("eh_credito_gd") is True or "COMPENSAD" in desc_up or "CRÉDITO DE ENERGIA" in desc_up:
-            compen += qtd; tem_item_gd = True
+            lin_compen.append((desc, qtd)); tem_item_gd = True
             # Separação mUC vs oUC (Energisa MT layout: 'mUC X/YYYY' / 'oUC X/YYYY')
             if re.search(r"\bmUC\b", desc):    # mesma UC (saldo próprio)
-                compen_muc += qtd
+                lin_muc.append((desc, qtd))
             elif re.search(r"\boUC\b", desc):  # outra UC (rateio geradora)
-                compen_ouc += qtd
-        elif "INJET" in desc_up:
-            injet += qtd; tem_item_gd = True
+                lin_ouc.append((desc, qtd))
+        elif eh_injecao:
+            lin_injet.append((desc, qtd)); tem_item_gd = True
+    if not lin_compen and lin_scee and any(q > 0 for _, q in lin_scee):
+        lin_compen = lin_scee; tem_item_gd = True  # só o consumo SCEE impresso = energia compensada
+    injet = somar_gd_sem_parcela_dobrada(lin_injet)
+    compen = somar_gd_sem_parcela_dobrada(lin_compen)
+    compen_muc = somar_gd_sem_parcela_dobrada(lin_muc)
+    compen_ouc = somar_gd_sem_parcela_dobrada(lin_ouc)
 
     if tem_item_gd:
         # Quando GD validado, sempre seta (mesmo 0) — sobrescreve copy-bug do extrator antigo
