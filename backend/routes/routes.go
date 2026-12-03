@@ -498,6 +498,7 @@ func SetupRouter(gdb *gorm.DB) *gin.Engine {
 			authRequired.GET("/faturas/link-sgeeasy", handlers.BuscarLinkFaturaSgeeasy)
 			authRequired.GET("/faturas/buscar-uc", handlers.BuscarDadosUCSgeeasy)
 			authRequired.GET("/requisicoes/uc-lookup", handlers.RequisicaoUCLookup)
+			authRequired.GET("/carteira/ucs", handlers.GetCarteiraUCs) // Auditoria de Faturas: UC+mês já em processo/requisição
 			authRequired.GET("/faturas/fde-analise/sgeeasy-gap", handlers.GetDesvioSgeeasyGap)
 			authRequired.GET("/faturas/fde-analise/convergencia", handlers.GetConvergenciaFDEAnalise)
 			authRequired.GET("/faturas/uc-historico-local", handlers.GetUCHistoricoLocal)

@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import apiClient from '../services/apiClient';
+import { useCarteira, dividirCarteira, casaBusca, BarraBusca, CelulaProcesso } from './carteira';
 import {
   ResponsiveContainer, ComposedChart, Bar, XAxis, YAxis, Tooltip, ReferenceLine, Cell, CartesianGrid,
 } from 'recharts';
@@ -50,6 +51,7 @@ const COLS = [
   { label: 'UC', key: 'uc', num: false },
   { label: 'Concessionária', key: 'concessionaria', num: false },
   { label: 'Mês', key: 'mes_referencia', num: false },
+  { label: 'Processo', key: null, num: false },
   { label: 'Consumo m³', key: 'consumo_m3', num: true },
   { label: 'Média m³', key: 'mediana_m3', num: true },
   { label: 'Excedente m³', key: 'excedente', num: true },
@@ -72,6 +74,8 @@ export default function AguaPanel({ admin = false }) {
   const [abertoConf, setAbertoConf] = useState(null); // id com a explicação da conferência aberta
   const [verFaturaId, setVerFaturaId] = useState(null); // id com a fatura aberta EMBUTIDA na linha (1 clique)
   const [todos, setTodos] = useState(false); // admin: mostrar também não-conferidos/falsos (?todos=1)
+  const [busca, setBusca] = useState('');
+  const carteira = useCarteira(); // UC + mês já em processo/requisição → sai do total de oportunidades
 
   async function carregar() {
     setLoading(true); setErro('');
@@ -127,7 +131,8 @@ export default function AguaPanel({ admin = false }) {
 
   const getVal = (r, key) => (key === 'excedente' ? Number(r.consumo_m3 || 0) - Number(r.mediana_m3 || 0) : r[key]);
   const sorted = useMemo(() => {
-    const arr = [...rows];
+    const arr = rows.filter((r) => casaBusca(busca, r.uc, r.concessionaria, r.cliente_nome, nomeEmpresa(r.cod_empresa),
+      ...carteira.procurar(r.uc, r.mes_referencia).processos.map((p) => p.codigo)));
     const { key, dir } = sort;
     if (!key) return arr;
     const isNum = COLS.find((c) => c.key === key)?.num;
@@ -138,7 +143,9 @@ export default function AguaPanel({ admin = false }) {
       return dir === 'asc' ? va.localeCompare(vb) : vb.localeCompare(va);
     });
     return arr;
-  }, [rows, sort]);
+  }, [rows, sort, busca, carteira]);
+  // total de oportunidades = resumo do servidor menos o que já está em carteira (UC + mês com processo/requisição)
+  const cart = useMemo(() => dividirCarteira(rows, carteira, (r) => r.uc, (r) => r.mes_referencia, (r) => r.ressarcimento_estimado), [rows, carteira]);
   const toggleSort = (key) => { if (!key) return; setSort((s) => (s.key === key ? { key, dir: s.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: 'asc' })); };
 
   return (
@@ -147,10 +154,12 @@ export default function AguaPanel({ admin = false }) {
       <div className="flex gap-3 flex-wrap">
         <Kpi label="Apontamentos (água)" valor={num(resumo?.apontamentos)} cor="#2b8fd6" />
         <Kpi label="UCs" valor={num(resumo?.ucs)} cor="#2b8fd6" />
-        <Kpi label="Ressarcimento estimado" valor={brl(resumo?.ressarcimento_estimado)} cor="#1f9d6b" />
+        <Kpi label="Ressarcimento estimado" valor={brl(Math.max(0, Number(resumo?.ressarcimento_estimado || 0) - cart.valorCart))} cor="#1f9d6b" />
+        {cart.nCart > 0 && <Kpi label={`Já em carteira (${num(cart.nCart)} com processo)`} valor={brl(cart.valorCart)} cor="var(--accent)" />}
       </div>
 
       <div className="flex gap-3 items-center text-xs flex-wrap">
+        <BarraBusca valor={busca} onChange={setBusca} />
         <label className="inline-flex items-center gap-1.5">
           <span className="opacity-70">Empresa:</span>
           <select className="cpv2-select" value={empresa} onChange={(e) => setEmpresa(e.target.value)}>
@@ -207,6 +216,7 @@ export default function AguaPanel({ admin = false }) {
                     <td className="px-3 py-2 text-center font-mono">{r.uc}</td>
                     <td className="px-3 py-2 text-center">{r.concessionaria}</td>
                     <td className="px-3 py-2 text-center whitespace-nowrap">{r.mes_referencia}</td>
+                    <td className="px-3 py-2 text-center"><CelulaProcesso carteira={carteira} uc={r.uc} mes={r.mes_referencia} /></td>
                     <td className="px-3 py-2 text-center tabular-nums font-semibold">{num(r.consumo_m3)}</td>
                     <td className="px-3 py-2 text-center tabular-nums opacity-70">{num(r.mediana_m3)}</td>
                     <td className="px-3 py-2 text-center tabular-nums" style={{ color: '#2b8fd6' }}>{num(r.consumo_m3 - r.mediana_m3)}</td>

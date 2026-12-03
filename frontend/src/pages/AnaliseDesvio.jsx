@@ -14,6 +14,7 @@ import AcerPanel from '../components/AcerPanel';
 import EnergiaPanel from '../components/EnergiaPanel';
 import CatalogoFichasModal from '../components/CatalogoFichasModal';
 import { fichaTooltip } from '../data/fichasCatalogo';
+import { useCarteira, CelulaProcesso } from '../components/carteira';
 import './controleProcessosV2.css'; // design system cpv2 (mesmo visual do Controle de Processos)
 // Reaproveita a linguagem visual do "Controle de Processos" (classes cpv2-*)
 // usadas pelo ModalFaturaMontada. Só importamos o css — não editamos nada nele.
@@ -2266,7 +2267,7 @@ function FiltrosBar({ filtros, setFiltros, ficha, setFicha, fichaCounts, mostrar
         <input value={filtros.empresa} onChange={upd('empresa')} placeholder="Empresa"
           className="px-2 py-1.5 text-xs rounded border border-[var(--cpv2-border)] bg-[var(--cpv2-surface-2)]"/>
         )}
-        <input value={filtros.busca} onChange={upd('busca')} placeholder="ID / UC / Cliente / Distribuidora"
+        <input value={filtros.busca} onChange={upd('busca')} placeholder="🔍 buscar unidade, concessionária ou cliente (desta aba)"
           className="px-2 py-1.5 text-xs rounded border border-[var(--cpv2-border)] bg-[var(--cpv2-surface-2)] col-span-2"/>
         <input value={filtros.desvioMin} onChange={upd('desvioMin')} placeholder="Desvio min %" type="number"
           className="px-2 py-1.5 text-xs rounded border border-[var(--cpv2-border)] bg-[var(--cpv2-surface-2)]"/>
@@ -2359,6 +2360,12 @@ export default function AnaliseDesvio() {
     empresa: '', busca: '', valorMin: '', valorMax: '', desvioMin: '', periodoIni: '', periodoFim: '',
     passibilidade: '',
   });
+  // 03/12/2026: carteira (UC + mês já em processo/requisição) e busca INDEPENDENTE por aba
+  const carteira = useCarteira();
+  const buscaPorAba = useRef({});
+  // ao trocar de aba, volta o texto que estava NAQUELA aba (as outras abas têm a própria barra)
+  useEffect(() => { setFiltros((f) => ({ ...f, busca: buscaPorAba.current[tab] ?? '' })); }, [tab]);
+  useEffect(() => { buscaPorAba.current[tab] = filtros.busca; }, [filtros.busca]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -2822,7 +2829,13 @@ export default function AnaliseDesvio() {
       // FATURA_APONTAMENTOS_AUDITADOS, via r.ressarcimento_estimado — com fallback
       // rs_kwh_total). Demais linhas: cálculo ao vivo calcRessEstimado (base energia
       // ativa × d/(1+d) × fator). NUNCA usar RS_Total_Fatura como base — infla.
-      const ressBruto = rows.reduce((s, r) => s + (Number(r.ressarcimento_estimado) > 0 ? Number(r.ressarcimento_estimado) : calcRessEstimado(r)), 0);
+      // 03/12/2026: UC + mês que já tem processo/requisição é CARTEIRA, não oportunidade — sai do total.
+      let ressBruto = 0; let ressCart = 0; let nCart = 0;
+      rows.forEach((r) => {
+        const v = Number(r.ressarcimento_estimado) > 0 ? Number(r.ressarcimento_estimado) : calcRessEstimado(r);
+        if (carteira.procurar(r.UC ?? r.uc ?? r.numero_instalacao, r.Mes_Ref ?? r.mes_referencia).noMes) { ressCart += v; nCart += 1; }
+        else ressBruto += v;
+      });
       // Ressarcimento 100% (valor cheio) em TODAS as abas — retenção de 42% removida
       // por decisão do usuário (Apontamentos, Auditados, Inconclusivos, Água e Acer = 100%).
       const ress = ressBruto;
@@ -2834,7 +2847,9 @@ export default function AnaliseDesvio() {
         total: rows.length,
         valor,
         ress,
-        ticket: rows.length ? ress / rows.length : 0,
+        ressCart,
+        nCart,
+        ticket: rows.length - nCart > 0 ? ress / (rows.length - nCart) : 0,
         desvioMedio: mediana,
         fichas: fichasFromRows(),
         totalFaturasAnalisadas: gTotFat,
@@ -2859,7 +2874,7 @@ export default function AnaliseDesvio() {
       total: rows.length, valor: 0, ress: 0, ticket: 0, desvioMedio: 0, fichas: {},
       totalFaturasAnalisadas: gTotFat, totalUCs: gTotUCs, conf,
     };
-  }, [rows, agg, clientPag, tab]);
+  }, [rows, agg, clientPag, tab, carteira]);
 
   const handleClickRow = useCallback((row, e) => {
     e.stopPropagation();
@@ -3078,6 +3093,7 @@ export default function AnaliseDesvio() {
         <Card label={`Faturas (${tabAtual?.label})`} value={resumo.total} cor={tabAtual?.cor}/>
         <Card label="Valor total das faturas" value={fmtCurrency(resumo.valor)} />
         <Card label="Ressarcimento estimado" value={fmtCurrency(resumo.ress)} cor="var(--success)"/>
+        {resumo.nCart > 0 && <Card label={`Já em carteira (${resumo.nCart} com processo)`} value={fmtCurrency(resumo.ressCart)} cor="var(--accent)"/>}
         {/* BI */}
         <Card label="Ticket médio" value={fmtCurrency(resumo.ticket)} cor="var(--success)"/>
         <Card label="Desvio % mediano" value={`${(resumo.desvioMedio || 0).toFixed(1)}%`} cor="var(--warning)"/>
@@ -3255,15 +3271,7 @@ export default function AnaliseDesvio() {
                         </td>
                       )}
                       <td className="px-3 py-2 text-center">
-                        {reqsUC.length > 0 ? (
-                          <button
-                            title={reqTooltip}
-                            onClick={(e) => { e.stopPropagation(); navigate('/Requisicoes'); }}
-                            className="font-mono text-xs text-[var(--accent)] hover:text-[var(--accent-2)] underline"
-                          >
-                            {reqsUC.map(rq => rq.numero_processo ?? rq.processo ?? `#${rq.id}`).join(', ')}
-                          </button>
-                        ) : <span className="opacity-30">—</span>}
+                        <CelulaProcesso carteira={carteira} uc={ucStr} mes={r.Mes_Ref ?? r.mes_referencia} />
                       </td>
                       <td className="px-3 py-2 text-right text-[var(--success)]" title={r._grupoN > 1 ? `Soma dos ${r._grupoN} meses da UC` : ''}>
                         {fmtCurrency(r._grupoN > 1 ? r._grupoRess : ress)}

@@ -3,6 +3,7 @@ import * as XLSX from 'xlsx';
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid, Cell, ReferenceLine } from 'recharts';
 import apiClient from '../services/apiClient';
 import { abrirDossie } from './dossieApontamento';
+import { useCarteira, dividirCarteira, casaBusca, BarraBusca, CelulaProcesso } from './carteira';
 
 // ⚡ Auditoria das faturas das USINAS (Thopen) — aba dentro de /analise-desvio.
 // Somente leitura: o backend aplica SÓ as regras marcadas no botão Regras (o motor F01–F05 só se marcado)
@@ -279,6 +280,7 @@ export default function UsinasPanel() {
   const [busca, setBusca] = useState('');
   const [detalhe, setDetalhe] = useState(null);
   const [regrasAberto, setRegrasAberto] = useState(false);
+  const carteira = useCarteira(); // UC + mês já em processo/requisição → sai do total de oportunidades
 
   const carregar = useCallback(async (refresh) => {
     setLoading(true);
@@ -307,10 +309,11 @@ export default function UsinasPanel() {
       if (nivel === 'oportunidade' && !op.length) return false;
       if (ficha !== 'todas' && !er.includes(ficha) && !al.includes(ficha) && !op.includes(ficha)) return false;
       if (dist !== 'todas' && a.distribuidora !== dist) return false;
-      return !q || `${a.usina} ${a.titular} ${a.uc}`.toLowerCase().includes(q);
+      return casaBusca(q, a.uc, a.uc_chave, a.distribuidora, a.usina, a.titular,
+        ...carteira.procurar(a.uc, a.mes_referencia).processos.map((p) => p.codigo));
     }).sort((x, y) => valorAp(y) - valorAp(x) || ((y.fichas || []).length - (x.fichas || []).length) || valorOport(y) - valorOport(x));
-  }, [aps, ficha, dist, nivel, busca]);
-  const soma = useMemo(() => linhas.reduce((s, a) => s + valorAp(a), 0), [linhas]);
+  }, [aps, ficha, dist, nivel, busca, carteira]);
+  const soma = useMemo(() => dividirCarteira(linhas, carteira, (a) => a.uc, (a) => a.mes_referencia, valorAp).valorOp, [linhas, carteira]);
   const somaOp = useMemo(() => linhas.reduce((s, a) => s + valorOport(a), 0), [linhas]);
 
   const exportar = () => {
@@ -318,6 +321,8 @@ export default function UsinasPanel() {
       'Regras (erro)': (a.fichas || []).join(','), 'Regras (alerta)': (a.alertas || []).join(','),
       'Regras (oportunidade)': (a.oportunidades || []).join(','),
       Distribuidora: a.distribuidora, Usina: a.usina, Titular: a.titular, UC: a.uc, 'Mês ref.': mesBR(a.mes_referencia),
+      Processo: carteira.procurar(a.uc, a.mes_referencia).processos.map((p) => p.codigo).join(', '),
+      'Em carteira (UC+mês)': carteira.procurar(a.uc, a.mes_referencia).noMes ? 'sim' : '',
       'Valor envolvido (erros)': valorAp(a) || null, 'Redução de custo (oportunidade)': valorOport(a) || null,
       'Total a pagar': a.total_a_pagar || null,
       'O que foi encontrado': [...(a.achados || []).map((x) => `${x.codigo} ${x.nivel}: ${x.detalhe}`), ...(a.detalhamento || [])].join(' | '),
@@ -337,7 +342,8 @@ export default function UsinasPanel() {
   const comAlgo = sel.filter((f) => pf[f] || pa[f] || po[f]);
   const nErro = aps.filter((a) => (a.fichas || []).length).length;
   const nAlerta = aps.filter((a) => !(a.fichas || []).length && (a.alertas || []).length).length;
-  const totalErros = aps.reduce((s, a) => s + valorAp(a), 0);
+  const cart = dividirCarteira(aps, carteira, (a) => a.uc, (a) => a.mes_referencia, valorAp);
+  const totalErros = cart.valorOp; // oportunidades: sem processo/requisição na UC + mês
   const nOport = aps.filter((a) => (a.oportunidades || []).length).length;
 
   return (
@@ -347,7 +353,9 @@ export default function UsinasPanel() {
         <Card titulo="Regras aplicadas" valor={num(sel.length)} sub="as marcadas no botão Regras" />
         <Card titulo="Faturas com erro" valor={num(nErro)} sub="a regra se confirmou com os números da fatura" cor="#dc2626" />
         <Card titulo="Faturas só com alerta" valor={num(nAlerta)} sub="indício — conferir na fatura" cor="#d97706" />
-        <Card titulo="Valor envolvido (erros)" valor={brl(totalErros)} sub="soma do que as regras com erro calcularam" />
+        <Card titulo="Valor envolvido (erros)" valor={brl(totalErros)} sub="oportunidades: sem processo/requisição na UC + mês" />
+        {cart.nCart > 0 && <Card titulo="Já em carteira" valor={brl(cart.valorCart)}
+          sub={`${num(cart.nCart)} faturas com processo/requisição — fora do total`} cor="var(--accent)" />}
         {nOport > 0 && <Card titulo="Oportunidade de redução de custo" valor={brl(dados.estimativa_oportunidade)}
           sub={`${num(nOport)} faturas · reativo, multas/juros, ultrapassagem — cobrança devida, mas evitável`} cor={VERDE} />}
       </div>
@@ -385,8 +393,7 @@ export default function UsinasPanel() {
             <option value="todas">todas</option>
             {dists.map((d) => <option key={d} value={d}>{d}</option>)}
           </select></label>
-        <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="buscar usina, titular ou UC"
-          className="px-2 py-1 rounded border border-[var(--cpv2-border)] bg-transparent min-w-[220px]" />
+        <BarraBusca valor={busca} onChange={setBusca} placeholder="buscar unidade, concessionária, usina ou titular" />
         <span className="opacity-70">{linhas.length} faturas · {brl(soma)} em erros{somaOp > 0 ? <> · <span style={{ color: VERDE }}>{brl(somaOp)} em oportunidade</span></> : null}</span>
         <button onClick={() => setRegrasAberto(true)} className="ml-auto px-3 py-1 rounded-md font-semibold text-white"
           style={{ background: '#d97706' }} title="Escolher as regras do catálogo aplicadas às faturas das usinas">
@@ -401,7 +408,7 @@ export default function UsinasPanel() {
           <thead className="bg-[var(--cpv2-surface)]">
             <tr className="text-left">
               <th className="p-2">Erro</th><th className="p-2">Alerta</th><th className="p-2">Oportunidade</th><th className="p-2">Distribuidora</th><th className="p-2">Usina</th>
-              <th className="p-2">UC</th><th className="p-2">Mês</th><th className="p-2">O que foi encontrado</th>
+              <th className="p-2">UC</th><th className="p-2">Mês</th><th className="p-2">Processo</th><th className="p-2">O que foi encontrado</th>
               <th className="p-2 text-right">Valor envolvido</th><th className="p-2 text-right">Redução de custo</th><th className="p-2">Fatura</th>
             </tr>
           </thead>
@@ -419,6 +426,7 @@ export default function UsinasPanel() {
                   <td className="p-2">{a.usina || a.titular}</td>
                   <td className="p-2">{a.uc}</td>
                   <td className="p-2">{mesBR(a.mes_referencia)}</td>
+                  <td className="p-2"><CelulaProcesso carteira={carteira} uc={a.uc} mes={a.mes_referencia} /></td>
                   <td className="p-2 max-w-[520px]" title={[...(a.achados || []).map((x) => `${x.codigo} (${x.nivel}): ${x.detalhe}`), ...(a.detalhamento || [])].join('\n')}>
                     <div className="line-clamp-2">{resumoAp(a)}</div></td>
                   <td className="p-2 text-right font-semibold">{v ? brl(v) : '—'}</td>
@@ -430,7 +438,7 @@ export default function UsinasPanel() {
                 </tr>
               );
             })}
-            {!linhas.length && <tr><td colSpan={11} className="p-4 text-center opacity-60">nenhum apontamento com esses filtros</td></tr>}
+            {!linhas.length && <tr><td colSpan={12} className="p-4 text-center opacity-60">nenhum apontamento com esses filtros</td></tr>}
           </tbody>
         </table>
       </div>

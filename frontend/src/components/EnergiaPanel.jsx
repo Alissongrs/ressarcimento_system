@@ -4,6 +4,7 @@ import apiClient from '../services/apiClient';
 import ModalFaturaMontada from './ModalFaturaMontada';
 import { RegrasModal } from './UsinasPanel';
 import { abrirDossie } from './dossieApontamento';
+import { useCarteira, dividirCarteira, casaBusca, BarraBusca, CelulaProcesso } from './carteira';
 
 // ⚡ Aba ENERGIA da Auditoria de Faturas no formato da aba Usinas (FATURA_DADOS_EXTRAIDOS).
 // Backend: GET /api/v1/energia/apontamentos — motor F01–F05 + regras do botão ⚙ Regras (conjunto "energia":
@@ -75,6 +76,7 @@ export default function EnergiaPanel({ base = 'energia' }) {
   const [modalFatura, setModalFatura] = useState(null);
   const [regrasAberto, setRegrasAberto] = useState(false);
   const [removidas, setRemovidas] = useState({}); // rejeitadas nesta sessão (o servidor já tirou do resultado)
+  const carteira = useCarteira(); // UC + mês já em processo/requisição → sai do total de oportunidades
 
   const carregar = useCallback((refresh) => {
     setErro('');
@@ -109,9 +111,10 @@ export default function EnergiaPanel({ base = 'energia' }) {
       return (empresa === 'todas' || (a.empresa || String(a.cod_empresa)) === empresa)
         && (dist === 'todas' || a.distribuidora === dist)
         && (!soReabertas || a.rejeitada)
-        && (!q || `${a.empresa} ${a.uc} ${a.distribuidora} ${a.id}`.toLowerCase().includes(q));
+        && casaBusca(q, a.uc, a.distribuidora, a.empresa, a.cod_empresa, a.id,
+          ...carteira.procurar(a.uc, a.mes_referencia).processos.map((p) => p.codigo));
     }).sort((x, y) => valorAp(y) - valorAp(x) || ((y.fichas || SEM).length - (x.fichas || SEM).length));
-  }, [aps, ficha, nivel, empresa, dist, soReabertas, busca]);
+  }, [aps, ficha, nivel, empresa, dist, soReabertas, busca, carteira]);
   const contagem = useMemo(() => {
     const pf = {}; const pa = {};
     let nErro = 0; let nAlerta = 0; let valor = 0; let reab = 0;
@@ -123,14 +126,17 @@ export default function EnergiaPanel({ base = 'energia' }) {
       valor += valorAp(a);
       if (a.rejeitada && fs.length) reab += 1;
     });
-    return { pf, pa, nErro, nAlerta, valor, reab };
-  }, [aps]);
-  const somaLinhas = useMemo(() => linhas.reduce((s, a) => s + valorAp(a), 0), [linhas]);
+    const cart = dividirCarteira(aps, carteira, (a) => a.uc, (a) => a.mes_referencia, valorAp);
+    return { pf, pa, nErro, nAlerta, valor: cart.valorOp, cart, reab };
+  }, [aps, carteira]);
+  const somaLinhas = useMemo(() => dividirCarteira(linhas, carteira, (a) => a.uc, (a) => a.mes_referencia, valorAp).valorOp, [linhas, carteira]);
 
   const exportar = () => {
     const ws = XLSX.utils.json_to_sheet(linhas.map((a) => ({
       'Regras (erro)': (a.fichas || SEM).join(','), 'Regras (alerta)': (a.alertas || SEM).join(','), Empresa: a.empresa,
       'Cód. empresa': a.cod_empresa, Distribuidora: a.distribuidora, UC: a.uc, 'Mês ref.': mesBR(a.mes_referencia),
+      Processo: carteira.procurar(a.uc, a.mes_referencia).processos.map((p) => p.codigo).join(', '),
+      'Em carteira (UC+mês)': carteira.procurar(a.uc, a.mes_referencia).noMes ? 'sim' : '',
       'Valor envolvido (erros)': valorAp(a) || null,
       'Rejeitada antes': a.rejeitada ? `${(a.rejeitada.regras || SEM).join(',')} (${a.rejeitada.usuario}, ${a.rejeitada.em})` : '',
       'O que foi encontrado': [...(a.achados || SEM).map((x) => `${x.codigo} ${x.nivel}: ${x.detalhe}`), ...(a.detalhamento || SEM)].join(' | '),
@@ -159,7 +165,9 @@ export default function EnergiaPanel({ base = 'energia' }) {
         <Card titulo="Regras aplicadas" valor={num(sel.length)} sub="as marcadas no botão Regras" />
         <Card titulo="Faturas com erro" valor={num(contagem.nErro)} sub="a regra se confirmou com os números da fatura" cor="#dc2626" />
         <Card titulo="Faturas só com alerta" valor={num(contagem.nAlerta)} sub="indício — conferir na fatura" cor="#d97706" />
-        <Card titulo="Valor envolvido (erros)" valor={brl(contagem.valor)} sub="soma do que as regras com erro calcularam" />
+        <Card titulo="Valor envolvido (erros)" valor={brl(contagem.valor)} sub="oportunidades: sem processo/requisição na UC + mês" />
+        {contagem.cart.nCart > 0 && <Card titulo="Já em carteira" valor={brl(contagem.cart.valorCart)}
+          sub={`${num(contagem.cart.nCart)} faturas com processo/requisição — fora do total`} cor="var(--accent)" />}
         {contagem.reab > 0 && <Card titulo="Reabertas" valor={num(contagem.reab)} sub="rejeitadas antes, com regra nova apontando" cor="#2b8fd6" />}
       </div>
 
@@ -206,8 +214,7 @@ export default function EnergiaPanel({ base = 'energia' }) {
           </select></label>
         <label className="inline-flex items-center gap-1.5 cursor-pointer">
           <input type="checkbox" checked={soReabertas} onChange={(e) => setSoReabertas(e.target.checked)} /> só reabertas</label>
-        <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="buscar empresa, UC ou id"
-          className="px-2 py-1 rounded border border-[var(--cpv2-border)] bg-transparent min-w-[200px]" />
+        <BarraBusca valor={busca} onChange={setBusca} />
         <span className="opacity-70">{num(linhas.length)} faturas · {brl(somaLinhas)}</span>
         <button onClick={() => setRegrasAberto(true)} className="ml-auto px-3 py-1 rounded-md font-semibold text-white"
           style={{ background: B.cor }} title={`Escolher as regras do catálogo aplicadas às ${B.titulo}`}>
@@ -221,7 +228,7 @@ export default function EnergiaPanel({ base = 'energia' }) {
           <thead className="bg-[var(--cpv2-surface)]">
             <tr className="text-left">
               <th className="p-2 w-6" /><th className="p-2">Erro</th><th className="p-2">Alerta</th><th className="p-2">Empresa</th>
-              <th className="p-2">Distribuidora</th><th className="p-2">UC</th><th className="p-2">Mês</th>
+              <th className="p-2">Distribuidora</th><th className="p-2">UC</th><th className="p-2">Mês</th><th className="p-2">Processo</th>
               <th className="p-2">O que foi encontrado</th><th className="p-2 text-right">Valor envolvido</th><th className="p-2">Fatura</th>
             </tr>
           </thead>
@@ -246,6 +253,7 @@ export default function EnergiaPanel({ base = 'energia' }) {
                     <td className="p-2">{a.distribuidora}</td>
                     <td className="p-2">{a.uc}</td>
                     <td className="p-2">{mesBR(a.mes_referencia)}</td>
+                    <td className="p-2"><CelulaProcesso carteira={carteira} uc={a.uc} mes={a.mes_referencia} /></td>
                     <td className="p-2 max-w-[520px]" title={det.join('\n')}><div className="line-clamp-2">{resumoAp(a)}</div></td>
                     <td className="p-2 text-right font-semibold">{v ? brl(v) : '—'}</td>
                     <td className="p-2 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
@@ -254,7 +262,7 @@ export default function EnergiaPanel({ base = 'energia' }) {
                         onClick={async () => { const m = await abrirDossie(base, a.id); if (m) setErro(m); }}>📑 Dossiê</button></td>
                   </tr>
                   {aberta === a.id && (
-                    <tr><td colSpan={10} className="p-2 bg-[color-mix(in_srgb,var(--fg)_4%,transparent)]">
+                    <tr><td colSpan={11} className="p-2 bg-[color-mix(in_srgb,var(--fg)_4%,transparent)]">
                       {(a.achados || SEM).map((x, k) => (
                         <div key={k} className="mb-1"><b style={{ color: x.nivel === 'ERRO' ? 'var(--danger)' : '#d97706' }}>{x.codigo} {x.nivel === 'ERRO' ? 'erro' : 'alerta'}</b>
                           {' — '}{x.detalhe}{x.valor ? ` · ${brl(x.valor)}` : ''}</div>
@@ -270,7 +278,7 @@ export default function EnergiaPanel({ base = 'energia' }) {
                 </React.Fragment>
               );
             })}
-            {!linhas.length && <tr><td colSpan={10} className="p-4 text-center opacity-60">nenhum apontamento com esses filtros</td></tr>}
+            {!linhas.length && <tr><td colSpan={11} className="p-4 text-center opacity-60">nenhum apontamento com esses filtros</td></tr>}
           </tbody>
         </table>
         {linhas.length > 1500 && <div className="text-xs opacity-60 p-2">mostrando 1.500 de {num(linhas.length)} — use os filtros ou o Excel</div>}
