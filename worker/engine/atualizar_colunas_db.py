@@ -256,7 +256,16 @@ def _cpf_cnpj_cliente(cli: dict, out_v2: dict):
     dig = re.sub(r"\D", "", str(lido or ""))
     if lido and "*" not in str(lido) and (dig == "0" * 14 or _cnpj_e_distribuidora(dig, out_v2)):
         return None  # 00.000.000/0000-00 (Enel SP escaneada) ou CNPJ da distribuidora não é o cliente
-    return lido or cli.get("cpf")
+    # 03/12/2026 (teste multi-empresa): pedaço sem asterisco não é documento — Elektro "********002475" chegava como
+    # "002475" e Equatorial GO "CNPJ/CPF: 410.061.518-34" como "410". Vale CPF (11) / CNPJ (14) inteiro ou o mascarado.
+    def _doc_ok(v):
+        return bool(v) and ("*" in str(v) or len(re.sub(r"\D", "", str(v))) in (11, 14))
+    for v in (lido, cli.get("cpf")):
+        if _doc_ok(v):
+            return v
+    _t = out_v2.get("_texto_plumber") or ""
+    _m = re.search(r"CNPJ\s*/\s*CPF\s*:?\s*(\d{3}\.\d{3}\.\d{3}-\d{2})\b", _t)  # CPF impresso no campo CNPJ/CPF
+    return _m.group(1) if _m else None
 
 
 def _coleta_campos_base(out_v2: dict) -> dict:
@@ -433,6 +442,12 @@ def _coleta_campos_base(out_v2: dict) -> dict:
     # Aceita apenas strings que parecem razão social (sufixo LTDA/S.A./etc.
     # ou pessoa física 2+ palavras). Rejeita labels do PDF mesmo com OCR ruim.
     razao_v2 = (cli.get("razao_social") or "").strip()
+    # 03/12/2026 Neoenergia (teste multi-empresa 448366): o nome vem colado com o rótulo seguinte do quadro
+    # ("GILSON OSMAR DENARDIN CÓDIGO DA INSTALAÇÃO") — corta no 1º rótulo antes de validar
+    if razao_v2 and not _eh_razao_valida(razao_v2):
+        _corte = re.split(r"\s+(?:C[ÓO]DIGO|CPF|CNPJ|ENDERE[ÇC]O|INSTALA[ÇC][ÃA]O|UNIDADE|INSC)\b", razao_v2, maxsplit=1, flags=re.I)[0].strip()
+        if _corte and _corte != razao_v2 and _eh_razao_valida(_corte):
+            razao_v2 = _corte
     razao_bloqueada = bool(razao_v2) and not _eh_razao_valida(razao_v2)
     if razao_bloqueada:
         razao_v2 = ""
@@ -458,6 +473,13 @@ def _coleta_campos_base(out_v2: dict) -> dict:
             pass
 
     # Se nada válido e tinha lixo, sentinel força NULL no SQL
+    # 03/12/2026: banco do boleto não é o cliente — no texto o nome vem seguido do código do banco
+    # ("BANCO  BRADESCO S/A - 237-2", golden B3_18868598) ou de "PAGÁVEL EM QUALQUER REDE BANCÁRIA"
+    if razao_v2:
+        _tb = re.sub(r"\s+", " ", out_v2.get("_texto_plumber") or "")
+        _nb = re.escape(re.sub(r"\s+", " ", razao_v2)).replace(r"\ ", r"\s*")
+        if re.search(_nb + r"\s*(?:-\s*)?(?:\d{3}-\d\b|PAG[AÁ]VEL)", _tb, re.I) and re.match(r"BANCO\b|CAIXA\b|ITA[UÚ]\b|SANTANDER|SICOOB|SICREDI", razao_v2, re.I):
+            razao_v2, razao_bloqueada = "", True
     razao_final = razao_v2 if razao_v2 else (_FORCE_NULL if razao_bloqueada else None)
 
     # ── ICMS: prioriza tributos_agregados_itens (coerente) sobre tributos_por_dist (às vezes invertido) ──
@@ -515,6 +537,23 @@ def _coleta_campos_base(out_v2: dict) -> dict:
             return None
     if not dia_ant: dia_ant = _ddmm_com_ano(pl.get("leitura_anterior"))
     if not dia_atu: dia_atu = _ddmm_com_ano(pl.get("leitura_atual"))
+    # 03/12/2026 (teste multi-empresa) CPFL Série C imprime "Leitura 28/03/2025 27/02/2025" (atual antes da anterior) e a
+    # Ampla A4 põe os rótulos juntos e as datas depois ("01/04/2026 30/04/2026 30"). Sem nada lido: duas datas seguidas,
+    # até 400 caracteres depois de "Leitura", a 20–40 dias uma da outra → a menor é a anterior, a maior a atual.
+    if not dia_ant and not dia_atu:
+        _tp = out_v2.get("_texto_plumber") or ""
+        for _ml in re.finditer(r"leitura", _tp, re.I):
+            # CPFL no pdfplumber: "28/03/202527/02/2025" (sem espaço entre as datas)
+            _mm = re.search(r"(\d{2})/(\d{2})/(\d{4})\s*(\d{2})/(\d{2})/(\d{4})", _tp[_ml.end():_ml.end() + 400])
+            if not _mm: continue
+            try:
+                _d1 = _dt.date(int(_mm.group(3)), int(_mm.group(2)), int(_mm.group(1)))
+                _d2 = _dt.date(int(_mm.group(6)), int(_mm.group(5)), int(_mm.group(4)))
+            except ValueError:
+                continue
+            if 20 <= abs((_d2 - _d1).days) <= 40:
+                dia_ant, dia_atu = min(_d1, _d2).isoformat(), max(_d1, _d2).isoformat()
+                break
     if dia_ant and dia_atu:
         try:
             da = _dt.date.fromisoformat(dia_ant)

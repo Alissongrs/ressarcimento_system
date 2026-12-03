@@ -1721,6 +1721,12 @@ def extrair_nome_cliente_pagador(texto: str) -> str:
         nome = m.group(1).strip().rstrip(".,-")
         if _eh_nome_valido(nome):
             return nome
+    # 03/12/2026 Neoenergia (teste multi-empresa 448366): "NOME DO CLIENTE:" com o nome na linha de baixo
+    m = re.search(r"(?m)NOME\s+DO\s+CLIENTE\s*:?[ \t]*\n[ \t]*([A-ZÁÉÍÓÚÇ&][A-ZÁÉÍÓÚÇÃÕÂÊÔ& /\.\-]{3,80}?)[ \t]*$", texto)
+    if m:
+        nome = m.group(1).strip().rstrip(".,-")
+        if _eh_nome_valido(nome):
+            return nome
 
     # Pattern 1: bloco PAGADOR do boleto
     # 'PAGADOR CPF/CNPJ\n{NOME} {CNPJ}\n{endereço}'
@@ -1748,12 +1754,16 @@ def extrair_nome_cliente_pagador(texto: str) -> str:
     # Pattern 3: termina em LTDA/S.A./EIRELI/etc. — alta confiança
     for m in re.finditer(
         r"\b([A-ZÁÉÍÓÚÇ&][A-ZÁÉÍÓÚÇ& /\.\-]{4,80}?\s+"
-        r"(?:LTDA|S\.?A\.?|EIRELI|ME|EPP|S/A|S\.A\.|COOPERATIVA|ASSOCIACAO|ASSOCIAÇÃO))\b",
+        r"(?:LTDA|S ?/? ?A\.?|S\.?A\.?|EIRELI|ME|EPP|S/A|S\.A\.|COOPERATIVA|ASSOCIACAO|ASSOCIAÇÃO))\b",
         texto, re.IGNORECASE
     ):
         nome = m.group(1).strip().rstrip(".,-").upper()
-        # 03/12/2026 Copel: "BANCO BRADESCO SA\n237-2" é o banco do BOLETO (nome seguido do código do banco), não o cliente
-        if re.match(r"\s*\n?\s*\d{3}-\d\b", texto[m.end():m.end() + 12]):
+        # 03/12/2026 Copel: "BANCO BRADESCO SA\n237-2" é o banco do BOLETO (nome seguido do código do banco), não o cliente;
+        # Neoenergia: "BANCO DO BRASIL S/A\nPAGÁVEL EM QUALQUER REDE BANCÁRIA" também
+        if re.match(r"\s*\n?\s*(\d{3}-\d\b|PAG[AÁ]VEL)", texto[m.end():m.end() + 20], re.I):
+            continue
+        # 03/12/2026: o sufixo "S A" pegava lixo de tabela ("MEDIDOR GRANDEZAS TA P R O IF S Á T R O IO S S A")
+        if sum(1 for _t in nome.split()[:-2] if len(_t) == 1) > 2 or re.search(r"MEDIDOR|GRANDEZA|LEITURA|CONSUMO|TARIFA", nome):
             continue
         if _eh_nome_valido(nome):
             return nome
@@ -4284,7 +4294,10 @@ def extrair_gd_correto(itens: list, texto: str) -> dict:
         if "SCEE" in desc_up and eh_injecao:
             lin_compen.append((desc, qtd)); tem_item_gd = True
             continue
-        if it.get("eh_credito_gd") is True or "COMPENSAD" in desc_up or "CRÉDITO DE ENERGIA" in desc_up:
+        # 03/12/2026 EDP SP (teste multi-empresa 111650): "TUSD - En. At. Inj. oUC oPT 01/2026" — "Inj." abreviado junto de
+        # oUC/mUC é crédito recebido (compensada), não injeção da própria unidade
+        _inj_uc = re.search(r"\bINJ\b", desc_up) is not None and re.search(r"\b[OM]UC\b", desc_up) is not None
+        if it.get("eh_credito_gd") is True or "COMPENSAD" in desc_up or "CRÉDITO DE ENERGIA" in desc_up or _inj_uc:
             lin_compen.append((desc, qtd)); tem_item_gd = True
             # Separação mUC vs oUC (Energisa MT layout: 'mUC X/YYYY' / 'oUC X/YYYY')
             if re.search(r"\bmUC\b", desc):    # mesma UC (saldo próprio)
@@ -4293,6 +4306,27 @@ def extrair_gd_correto(itens: list, texto: str) -> dict:
                 lin_ouc.append((desc, qtd))
         elif eh_injecao:
             lin_injet.append((desc, qtd)); tem_item_gd = True
+    # 03/12/2026 (teste multi-empresa, Light 404029): linha marcada como crédito GD SEM quantidade em kWh
+    # ("Desconto Comp. Fio HFP", desconto em R$) não é energia — gravava compensada 0 inventada
+    # linha-lixo do parser (descrição grudada nos números da tabela: "... FEV/25 kWh 4.225,3364") não é item
+    _lixo = lambda d: re.search(r"\d{1,3}(?:\.\d{3})*,\d{2,4}", d or "") is not None
+    lin_compen = [(d, q) for d, q in lin_compen if q > 0 and not _lixo(d)]
+    # EDP antiga: "TUSD - En. At. Inj. oUC oPT 12/2025 / kWh / 1067,0352-" fica fora dos itens — lê do texto (cada mês soma)
+    #   (os itens às vezes trazem só 1 dos meses — GD_18643587: 1.067 de 1.363; vale o texto quando soma mais)
+    if texto:
+        _lt = []
+        for _m in re.finditer(r"(TUSD|TE)\s*-\s*En\.?\s*At\.?\s*Inj\.?\s*([om]UC\s+[om]PT\s+\d{2}/\d{4})\s*kWh\s*([\d.]+,\d+)-", texto, re.I):
+            try: _lt.append((_m.group(1) + " INJ " + _m.group(2), float(_m.group(3).replace(".", "").replace(",", "."))))
+            except ValueError: pass
+        _lt = list(dict.fromkeys(_lt))  # o texto junta plumber + markdown + bbox: a mesma linha vem repetida
+        if _lt and somar_gd_sem_parcela_dobrada(_lt) > somar_gd_sem_parcela_dobrada(lin_compen) + 0.5:
+            lin_compen = _lt
+            lin_ouc = [x for x in _lt if "OUC" in x[0].upper()]
+            lin_muc = [x for x in _lt if "MUC" in x[0].upper()]
+    lin_muc = [(d, q) for d, q in lin_muc if q > 0]
+    lin_ouc = [(d, q) for d, q in lin_ouc if q > 0]
+    lin_injet = [(d, q) for d, q in lin_injet if q > 0]
+    tem_item_gd = bool(lin_compen or lin_injet or lin_scee)
     if not lin_compen and lin_scee and any(q > 0 for _, q in lin_scee):
         lin_compen = lin_scee; tem_item_gd = True  # só o consumo SCEE impresso = energia compensada
     injet = somar_gd_sem_parcela_dobrada(lin_injet)
@@ -4314,6 +4348,8 @@ def extrair_gd_correto(itens: list, texto: str) -> dict:
         compen_texto = _num_txt(r"Total\s+de\s+cr[eé]\s?di\s?tos\s+utilizados\s+na\s+unidade\s*:?\s*([\d.]+(?:,\d+)?)\s*kWh")
         if compen_texto is None:
             compen_texto = _num_txt(r"Energia\s+compensada\s+total\s*[=:]\s*([\d.]+(?:,\d+)?)")
+        if compen_texto is None:  # Equatorial PI: "CONSUMO COMPENSADO pela mini/microgeração ( 4 kWh)"
+            compen_texto = _num_txt(r"CONSUMO\s+COMPENSADO\s+pela\s+mini/?\s*micro\s*gera\S*\s*\(\s*([\d.]+(?:,\d+)?)\s*kWh")
         if compen_texto is not None:
             lin_compen = []; tem_item_gd = True
     if texto and not lin_injet:

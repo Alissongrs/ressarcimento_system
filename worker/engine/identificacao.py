@@ -732,6 +732,14 @@ def identificar(pdf_bytes: bytes) -> dict:
             _alt = _por_rotulo(itens, "uc", modos=("abaixo", "direita"))
             if _alt and _dgc(_alt[0]) and _dgc(_alt[0]) != _dgc(r[0]):
                 r = (_alt[0], "rotulo:instalação|abaixo (destaque era o código do cliente)")
+        # 03/12/2026 Enel SP antiga/Eletropaulo (teste multi-empresa 463379): o rótulo "Nº do cliente: 10014143" só
+        # aparece na página 2; o destaque pegou esse número. Destaque = nº do cliente impresso em qualquer página e há
+        # outro candidato no cabeçalho → vale o outro (a instalação, 203664272)
+        if str(r[1]).startswith("destaque"):
+            _mc = re.search(r"\bn[o.º°]*\s*do\s+cliente\s*:?\s*(\d{5,})", n)
+            _outros = [u for u in (cab.get("_uc_candidatos") or []) if _dgc(u) != _dgc(r[0])]
+            if _mc and _dgc(_mc.group(1)) == _dgc(r[0]) and len(_outros) == 1:
+                r = (_outros[0], "destaque: o outro candidato (o maior era o nº do cliente)")
     if r is None:
         r = _por_rotulo(itens, "uc", modos=("abaixo", "direita"))
     # 27/11/2026 CPFL 620736: o quadro "Número da UC" (1.250.676.035-57) não sai nos itens do liteparse e o destaque

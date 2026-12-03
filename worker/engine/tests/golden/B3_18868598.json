@@ -92,7 +92,7 @@
   "medicao_grandezas_json": "[{\"medidor\": \"15497532\", \"grandeza\": \"energia_ativa\", \"grandeza_txt\": \"enrg atv\", \"posto\": \"unico\", \"sub\": null, \"posto_txt\": \"unico\", \"leit_ant\": 7999.0, \"leit_atu\": 8083.0, \"constante\": 40.0, \"consumo\": 3360.0, \"calc\": 3360.0, \"ok\": true, \"regra\": \"(atual−anterior)×K\"}]",
   "mes_referencia": "2026-05-01",
   "modalidade_tarifaria": "Convencional",
-  "nome_cliente": "BANCO BRADESCO S/A",
+  "nome_cliente": "__SET_NULL__",
   "numero_fatura": "066607580",
   "numero_instalacao": "100202972522",
   "numero_medidor": "15497532",
