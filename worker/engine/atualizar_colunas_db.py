@@ -346,12 +346,21 @@ def _coleta_campos_base(out_v2: dict) -> dict:
                                        "COFINS", "PIS", "PASEP", "ICMS", "REPERCUSSAO",
                                        "REPERCUSS", "EXCED", "KVARH")) or re.search(r"\bREAT\b", desc_up):
             continue  # "ENERGIA REAT EXCED TE PONTA" (Copel): reativa excedente, não consumo ativo
+        # 07/12/2026 (passo 5, EDP SP 376583): "Energia ACL Fora Ponta 193.512,48" é a energia COMPRADA no mercado livre
+        # (soma de todos os postos), não o consumo fora ponta da distribuidora — gravava fp 193.512 e kWh total 212.356
+        if re.search(r"\bACL\b", desc_up):
+            continue
         # Copel: "ENERGIA ELET CONSUMO PTA" / "... F PTA" (posto abreviado)
         if re.search(r"\bCONSUMO\b.*\bF\.? ?PTA\b", desc_up):
             _add_consumo("fp", qtd)
             continue
         if re.search(r"\bCONSUMO\b.*\bPTA\b", desc_up):
             _add_consumo("p", qtd)
+            continue
+        # 07/12/2026 (passo 5, CPFL 446440): "CDE Escassez Hídrica F Ponta" — "F PONTA" é FORA ponta abreviado; caía no
+        # balde da ponta (22.311,98 + 2.654,88 = 24.966,86 gravado como consumo ponta)
+        if re.search(r"\bF\.?\s?PONTA\b|\bF\.?\s?PTA\b", desc_up):
+            _add_consumo("fp", qtd)
             continue
         # Identifica posto: ponta vs fora ponta
         if " - PONTA" in desc_up or " PONTA" in desc_up.split(" - ", 1)[-1] or "CONSUMO P " in desc_up + " " or desc_up.endswith(" P") or " PONTA TE" in desc_up or " PONTA TUSD" in desc_up:

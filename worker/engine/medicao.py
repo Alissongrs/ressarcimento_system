@@ -156,9 +156,16 @@ def classificar_posto(s: str) -> tuple[str, str | None]:
 
 def classificar_grandeza(s: str) -> str:
     n = normalizar(s)
+    # 07/12/2026 (passo 5, Elektro 365056/378916): "0601 CONSUMO PONTA TE kWh" é LINHA DE ITEM da fatura (código de
+    # 4 dígitos + descrição) — as colunas são quantidade, tarifa e R$, não leitura × K. Lida como medidor, virava
+    # "leitura 0 → 477, K 0,458 (tarifa), consumo 218,64 (R$)" e o consumo ponta saía 1.099,59 no lugar de 477.
+    if re.match(r"^\d{4}\s+\S", n):
+        return "item_fatura"
     if "perda" in n:
         return "perda"
-    if "injet" in n:
+    # Equatorial PI 468706: "ener. inje. f. ponta consumo ativo gerado fp" — registrador de energia INJETADA/gerada
+    # (98.711 kWh) somado como consumo fora ponta
+    if "injet" in n or re.search(r"\binje\b|\binjec|\bgerad[oa]\b", n):
         return "energia_injetada"  # GD: não é consumo
     if "compens" in n:
         return "energia_compensada"
@@ -1747,6 +1754,12 @@ def aplicar_medicao(v2_out: dict, pdf_bytes: bytes) -> dict:
                     continue
                 p_it, _ = classificar_posto(d)
                 if (p_it if p_it in ("p", "fp") else "fp") != posto:
+                    continue
+                # 07/12/2026 (passo 5, EDP SP 376583): "Energia ACL Fora Ponta 193.512,48" = ponta + fora ponta +
+                # reservado EXATOS (17.171,60 + 135.028,53 + 41.312,36) — é o TOTAL, não fp × perda. A razão sobre
+                # fp + reservado (1,097) caía na faixa e o motor inventava perda de 9,7 % em todos os postos.
+                _tot_postos = sum(v for v in (cons_p, cons_fp, cons_res) if v)
+                if _tot_postos and abs(float(q) - _tot_postos) <= max(0.5, 0.0005 * float(q)):
                     continue
                 z = float(q) / base
                 if 1.005 <= z <= 1.10:

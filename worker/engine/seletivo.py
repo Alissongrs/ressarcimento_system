@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from datetime import datetime
 from pathlib import Path
 
@@ -185,6 +186,56 @@ def _fecha(ant, atu, k: float, cons) -> bool:
     return calc > 0 and 0.94 <= cons / calc <= 1.07
 
 
+# 07/12/2026 (passo 5, regra genérica): consumo e kWh total só TROCAM para um valor IMPRESSO na fatura — ou, no kWh
+# total, para a soma de postos impressos. Etapas antigas somavam posto velho da FDE com o novo (CEEE RS 386231:
+# ponta 29.456 dobrada + fora ponta 150.353 = 179.809, impresso 165.081; Elektro 378916: 11.795 nunca impresso).
+CONSUMO_IMPRESSO = ("consumo_ativo_fponta_kwh", "consumo_ativo_ponta_kwh", "consumo_ativo_reservado_kwh", "kwh_total",
+                    # mesma regra para valor e tributos (EDP SP 376583: COFINS impressa 1.632,63 trocava por 1.628,59)
+                    "valor_total_fatura", "icms_valor", "icms_base_calculo", "pis_valor", "cofins_valor")
+
+
+def _formas_impressas(v) -> list[str]:
+    try:
+        f = float(v)
+    except (TypeError, ValueError):
+        return []
+    out = set()
+    for d in (0, 1, 2, 3, 4):
+        t = f"{f:,.{d}f}"
+        out.add(t.replace(",", "X").replace(".", ",").replace("X", "."))
+        out.add(t.replace(",", "").replace(".", ","))
+    if f == int(f):
+        out.add(str(int(f)))
+    return [x for x in out if len(re.sub(r"\D", "", x)) >= 2]
+
+
+def _impresso(v, texto: str) -> bool:
+    return bool(texto) and any(x in texto for x in _formas_impressas(v))
+
+
+def filtrar_consumo_impresso(ficou: dict, voltou: dict, antes: dict, depois: dict, texto: str) -> None:
+    """Move para "voltou" a troca de consumo/kWh total cujo valor novo não está impresso (nem é soma de postos impressos)."""
+    if not texto:
+        return
+    t = re.sub(r"\s+", " ", texto)
+    for c in CONSUMO_IMPRESSO:
+        if c not in ficou or _vazio(ficou[c]) or _zero(ficou[c]):
+            continue
+        if _impresso(ficou[c], t):
+            continue
+        if c == "kwh_total":
+            postos = [ficou.get(k, depois.get(k)) for k in CONSUMO_IMPRESSO[:3]]
+            postos = [x for x in postos if not _vazio(x) and not _zero(x)]
+            try:
+                soma = sum(float(x) for x in postos)
+            except (TypeError, ValueError):
+                soma = None
+            if postos and soma is not None and abs(soma - float(ficou[c])) <= max(1.0, 0.001 * soma) \
+                    and all(_impresso(x, t) for x in postos):
+                continue
+        voltou[c] = antes.get(c)
+        ficou.pop(c)
+
 def aplicar(cur, conn, uid: str | None, antes: dict | None, log=None, limpar: bool = True) -> dict:
     """Compara com a foto e restaura o que não pode mudar. Nunca levanta exceção (a fatura já foi gravada)."""
     if not antes or not uid:
@@ -192,12 +243,12 @@ def aplicar(cur, conn, uid: str | None, antes: dict | None, log=None, limpar: bo
     try:
         cols = [c for c in antes if c != "id"]
         cur.execute(f"SELECT {', '.join('`' + c + '`' for c in cols)}, confianca_json, revisar_campos, "
-                    f"CHAR_LENGTH(TRIM(COALESCE(texto_plumber, ''))) AS _txt FROM {TBL()} WHERE uid=%s LIMIT 1", (uid,))
+                    f"CHAR_LENGTH(TRIM(COALESCE(texto_plumber, ''))) AS _txt, texto_plumber AS _texto FROM {TBL()} WHERE uid=%s LIMIT 1", (uid,))
         r = cur.fetchone()
         if not r:
             return {}
         if not isinstance(r, dict):
-            r = dict(zip(cols + ["confianca_json", "revisar_campos", "_txt"], r))
+            r = dict(zip(cols + ["confianca_json", "revisar_campos", "_txt", "_texto"], r))
         try:
             conf = json.loads(r.get("confianca_json") or "{}")
         except ValueError:
@@ -209,6 +260,7 @@ def aplicar(cur, conn, uid: str | None, antes: dict | None, log=None, limpar: bo
             _flags = []
         origem_nv = {f.get("campo") for f in _flags if isinstance(f, dict) and "NAO_VALIDADO" in str(f.get("status"))}
         ficou, voltou = decidir(antes, depois, conf, limpar and int(r.get("_txt") or 0) > 0, origem_nv)
+        filtrar_consumo_impresso(ficou, voltou, antes, depois, r.get("_texto") or "")
         if voltou:
             sets = ", ".join(f"`{c}`=%s" for c in voltou)
             cur.execute(f"UPDATE {TBL()} SET {sets} WHERE uid=%s", (*voltou.values(), uid))
