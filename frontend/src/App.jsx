@@ -164,9 +164,12 @@ function TopNav({ role, unread, mailUnread, onOpenAlertCalendar, onLogout, user 
     { to: '/whatsapp', label: 'WhatsApp', Icon: MessageCircle },
   ];
   const adminItems = []; // Admin Editor removido do menu (feature aposentada)
-  // Solicitante: menu enxuto — só o Assistente (ele consulta tudo pelo chat e
-  // repassa ao cliente). Os itens de gestão ficam ocultos.
-  const solicitanteItems = [{ to: '/', label: 'Assistente', Icon: Sparkles }];
+  // Solicitante: menu enxuto — o Assistente (consulta tudo pelo chat e repassa ao
+  // cliente) e a abertura de requisição. Os itens de gestão ficam ocultos.
+  const solicitanteItems = [
+    { to: '/', label: 'Assistente', Icon: Sparkles },
+    { to: '/novo', label: 'Abrir nova requisição', Icon: FilePlus },
+  ];
   const items = role === 'solicitante'
     ? solicitanteItems
     : role === 'admin' ? baseItems.concat(adminItems) : baseItems.filter((i) => !i.adminOnly);
