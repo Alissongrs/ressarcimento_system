@@ -3,7 +3,7 @@
  * Responde perguntas sobre processos de ressarcimento em tempo real.
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 import {
   AudioLines,
@@ -415,6 +415,7 @@ function MessageCharts({ context, expanded }) {
 // ─── Componente principal ──────────────────────────────────────────────────
 export default function GlobalChatWidget() {
   const { pathname } = useLocation();
+  const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const { user } = useAuth() || {};
   const [minimized, setMinimized] = useState(false);
@@ -1360,7 +1361,12 @@ export default function GlobalChatWidget() {
     if (it?.intencao === 'abrir_requisicao') {
       addMsg('user', question);
       setInput('');
-      addMsg('assistant', '📝 Requisição se abre pelo formulário: menu **Nova Requisição** (endereço **/novo**). Pelo chat eu consulto e faço relatórios, mas não abro requisição.');
+      setMessages((prev) => [...prev, {
+        id: Date.now() + Math.random(),
+        role: 'assistant',
+        content: '📝 Requisição se abre pelo formulário. Pelo chat eu consulto e faço relatórios, mas não abro requisição.',
+        acao: { to: '/novo', label: 'Abrir nova requisição' },
+      }]);
       return;
     }
     const ehRelatorioIA = it?.intencao === 'relatorio';
@@ -2328,6 +2334,18 @@ export default function GlobalChatWidget() {
                     }}
                     dangerouslySetInnerHTML={{ __html: sanitizeChat(renderMarkdown(msg.content)) }}
                   />
+                  {msg.role === 'assistant' && msg.acao && (
+                    <button
+                      type="button"
+                      onClick={() => navigate(msg.acao.to)}
+                      style={{
+                        alignSelf: 'flex-start', padding: '6px 12px', borderRadius: 8, fontSize: 12.5, fontWeight: 600,
+                        cursor: 'pointer', color: '#fff', background: 'var(--accent)', border: 'none',
+                      }}
+                    >
+                      {msg.acao.label}
+                    </button>
+                  )}
                   {msg.role === 'assistant' && msg.context && (
                     <ChartToggle msgId={msg.id} context={msg.context} expanded={expanded} />
                   )}
