@@ -270,6 +270,7 @@ func SetupRouter(gdb *gorm.DB) *gin.Engine {
 			// Solicitacoes ao sistema (chat #sistema -> fila -> gestor aprova -> executor)
 			authRequired.POST("/solicitacoes", handlers.CriarSolicitacao)
 			authRequired.POST("/solicitacoes/interpretar", handlers.InterpretarSolicitacao)
+			authRequired.POST("/chat/interpretar", handlers.InterpretarChat) // camada OpenAI: intenção + pedido reescrito c/ contexto (não grava)
 			authRequired.GET("/solicitacoes/sou-aprovador", handlers.SouAprovador)
 			authRequired.GET("/solicitacoes", handlers.ListarSolicitacoes)
 			authRequired.PUT("/solicitacoes/:id/aprovar", handlers.AprovarSolicitacao)

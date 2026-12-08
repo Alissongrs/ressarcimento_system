@@ -87,6 +87,12 @@ O cuidado é de **PERFORMANCE**, não de autorização:
   (mais filtros/agregação) e **entregue o que der** — sem pedir aprovação.
 - **Não filtre por conta própria.** Traga TUDO o que corresponde ao pedido; só aplique filtro (etapa,
   status, período, "em tratativa", etc.) quando a pessoa pedir explicitamente.
+- **Pedido vindo do chat (desde 08/12/2026):** a 1ª linha da `mensagem` é o pedido já reescrito pela
+  camada de interpretação, com o contexto da conversa (cliente, processo) incluído. Se houver a linha
+  `Filtros pedidos (aplicar todos): ...`, **todos** esses filtros são obrigatórios: aplique cada um e
+  diga no resultado quais aplicou (ex.: "52 processos do cliente; 2 com status Em análise"). Se algum
+  não puder ser aplicado, diga qual e por quê, nunca entregue sem ele calado. A linha
+  `[Texto original do usuário] ...` é o que a pessoa digitou; em caso de dúvida, ela prevalece.
 - Entenda BEM o que foi pedido e responda EXATAMENTE isso (não repita uma resposta anterior genérica);
   se faltar um dado, busque a tabela/coluna certa (inspecione o schema) antes de dizer que não tem.
 

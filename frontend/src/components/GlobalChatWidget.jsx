@@ -1326,22 +1326,59 @@ export default function GlobalChatWidget() {
     //    (alterar/relatório/histórico/mover), vira pedido (prévia + aprovação); se for
     //    pergunta, segue para o chat de Q&A abaixo. "#sistema" ainda força comando.
     const forcadoSistema = /^[#@]sistema\b/i.test(question);
-    const pedido = question.replace(/^[#@]sistema[\s,:]*/i, '').trim(); // "#sistema" ou "@sistema"
+    let pedido = question.replace(/^[#@]sistema[\s,:]*/i, '').trim(); // "#sistema" ou "@sistema"
     if (forcadoSistema && !pedido) {
       addMsg('user', question);
       setInput('');
       addMsg('assistant', 'Escreva o que você quer. Ex.: `atualizar o crédito dobro do processo 18789 para 40000`.');
       return;
     }
+    // ── Camada de interpretação (OpenAI, POST /chat/interpretar) ──
+    // Lê a frase + as últimas mensagens: entende pedido curto que depende da conversa
+    // ("e em excel?"), deixa os filtros explícitos e reconhece "abrir requisição". Para
+    // RELATÓRIO o pedido enviado é o reescrito (a pessoa vê antes do "sim"); ALTERAÇÃO segue
+    // com o texto original (o executor por regras já confere antes → depois); pergunta vai
+    // ao Q&A como antes. Se a IA falhar, segue o fluxo antigo.
+    let it = null;
+    if (pedido) {
+      try {
+        const historico = messages
+          .filter((m) => m.role === 'user' || m.role === 'assistant')
+          .slice(-10)
+          .map((m) => ({ role: m.role, content: String(m.content || '').slice(0, 600) }));
+        const { data: r } = await api.post('/chat/interpretar', { mensagem: pedido, historico, modo: 'equipe' }, { timeout: 20000 });
+        if (r?.ok) it = r;
+      } catch { it = null; }
+    }
+    if (it?.precisa_esclarecer && !forcadoSistema) {
+      addMsg('user', question);
+      setInput('');
+      const ops = (it.opcoes || []).map((o) => `- ${o}`).join('\n');
+      addMsg('assistant', `${it.pergunta}${ops ? `\n\n${ops}` : ''}`);
+      return;
+    }
+    if (it?.intencao === 'abrir_requisicao') {
+      addMsg('user', question);
+      setInput('');
+      addMsg('assistant', '📝 Requisição se abre pelo formulário: menu **Nova Requisição** (endereço **/novo**). Pelo chat eu consulto e faço relatórios, mas não abro requisição.');
+      return;
+    }
+    const ehRelatorioIA = it?.intencao === 'relatorio';
+    if (ehRelatorioIA) {
+      let s = String(it.pedido_reescrito || pedido).trim();
+      if (it.filtros?.length) s += `\nFiltros pedidos (aplicar todos): ${it.filtros.join('; ')}`;
+      if (s.split('\n')[0].trim().toLowerCase() !== pedido.trim().toLowerCase()) s += `\n[Texto original do usuário] ${pedido}`;
+      pedido = s;
+    }
     if (pedido) {
       let data = null;
       try {
         ({ data } = await api.post('/solicitacoes/interpretar', { mensagem: pedido }));
       } catch { data = null; }
-      if (data && (data.comando || forcadoSistema)) {
+      if (data && (data.comando || forcadoSistema || ehRelatorioIA)) {
         addMsg('user', question);
         setInput('');
-        const consulta = !!data.leitura; // consulta/relatório = sem aprovação
+        const consulta = !!data.leitura || (ehRelatorioIA && !data.comando); // consulta/relatório = sem aprovação
         let cab = consulta
           ? `🔎 **Consulta ao sistema** (não precisa de aprovação):\n\n"${pedido}"\n`
           : `📋 **Pedido ao sistema** (vai para aprovação):\n\n"${pedido}"\n`;

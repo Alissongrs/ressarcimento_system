@@ -67,6 +67,18 @@ func swaggerRotaPost_api_v1_solicitacoes() {}
 // @Router /api/v1/solicitacoes/interpretar [post]
 func swaggerRotaPost_api_v1_solicitacoes_interpretar() {}
 
+// @Summary Grava
+// @Description Qualquer usuário autenticado. Handler: grava.
+// @Tags Chat
+// @Accept json
+// @Produce json
+// @Param body body object false "Corpo da requisição (JSON)"
+// @Security BearerAuth
+// @Success 200 {object} map[string]interface{}
+// @Failure 401 {object} map[string]string
+// @Router /api/v1/chat/interpretar [post]
+func swaggerRotaPost_api_v1_chat_interpretar() {}
+
 // @Summary Sou aprovador
 // @Description Qualquer usuário autenticado. Handler: handlers.SouAprovador.
 // @Tags Solicitações

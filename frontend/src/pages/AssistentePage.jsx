@@ -270,7 +270,46 @@ const AssistentePage = () => {
     return { intent: 'pedido', arg: text.trim() };
   };
 
-  const submit = (raw) => {
+  // ── Camada de interpretação (OpenAI, POST /chat/interpretar) ──
+  // Lê a frase + as últimas mensagens e devolve a intenção e o pedido reescrito COMPLETO
+  // (com cliente/processo vindos da conversa e filtros explícitos). Antes, palavras-chave
+  // decidiam tudo e o worker recebia só a última frase ("me retorna em excel" sem cliente;
+  // "criar" virava relatório). Se a IA falhar, cai no detect() antigo.
+  const resumoCard = (m) => {
+    const d = m.data || {};
+    if (m.type === 'cliente') return `[resumo do cliente ${d.cliente || ''}: ${d.total_processos ?? '?'} processos, ${d.deferidos ?? '?'} deferidos, ${d.em_analise ?? '?'} em análise]`;
+    if (m.type === 'processo') return `[dados do processo ${d.numero || d.id_processo || d.consulta || ''}${d.cliente ? ` do cliente ${d.cliente}` : ''}]`;
+    if (m.type === 'tempo') return `[tempo médio de deferimento da concessionária ${d.concessionaria || ''}]`;
+    if (m.type === 'lista') return `[lista de processos${d.cliente ? ` do cliente ${d.cliente}` : ''}]`;
+    if (m.type === 'pedido') return `[pedido de relatório #${d.id || ''}${d.status ? ` (${d.status})` : ''}]`;
+    if (m.type === 'opcoes') return `[opções: ${(d.opcoes || []).join(' / ')}]`;
+    if (m.type === 'acao') return `[botão ${d.label || ''}]`;
+    return '';
+  };
+  const historicoParaIA = () => msgs
+    .filter((m) => m.type !== 'chips')
+    .slice(-10)
+    .map((m) => ({
+      role: m.role === 'me' ? 'user' : 'assistant',
+      content: m.type === 'text' ? String(m.text || '') : resumoCard(m),
+    }))
+    .filter((h) => h.content.trim());
+  // Texto que vai para o worker: o pedido reescrito + filtros explícitos + a frase original.
+  const montarPedido = (it, original) => {
+    let s = String(it.pedido_reescrito || original).trim();
+    if (it.filtros?.length) s += `\nFiltros pedidos (aplicar todos): ${it.filtros.join('; ')}`;
+    if (s.split('\n')[0].trim().toLowerCase() !== original.trim().toLowerCase()) s += `\n[Texto original do usuário] ${original}`;
+    return s;
+  };
+  const interpretar = async (text) => {
+    try {
+      const { data } = await api.post('/chat/interpretar', { mensagem: text, historico: historicoParaIA(), modo: 'assistente' }, { timeout: 20000 });
+      return data?.ok ? data : null;
+    } catch { return null; }
+  };
+  const botaoNovaRequisicao = { role: 'bot', type: 'acao', data: { to: '/novo', label: 'Abrir nova requisição' } };
+
+  const submit = async (raw) => {
     const text = String(raw ?? input).trim();
     if (!text || busy) return;
     push({ role: 'me', type: 'text', text });
@@ -282,6 +321,46 @@ const AssistentePage = () => {
       run(intent, text);
       return;
     }
+
+    setBusy(true);
+    const it = await interpretar(text);
+    setBusy(false);
+    if (it) {
+      if (it.precisa_esclarecer) {
+        push({ role: 'bot', type: 'text', text: it.pergunta });
+        if (it.opcoes?.length) push({ role: 'bot', type: 'opcoes', data: { opcoes: it.opcoes } });
+        return;
+      }
+      switch (it.intencao) {
+        case 'abrir_requisicao':
+          push({ role: 'bot', type: 'text', text: 'Para abrir uma requisição, use o formulário de **abertura de requisição**. Você também encontra o botão **Abrir nova requisição** no menu de cima.' });
+          push(botaoNovaRequisicao);
+          return;
+        case 'saudacao':
+          push({ role: 'bot', type: 'text', text: `Oi, ${firstName}! Em que posso ajudar?` });
+          push({ role: 'bot', type: 'chips' });
+          return;
+        case 'alteracao':
+          push({ role: 'bot', type: 'text', text: 'Pelo seu perfil eu consigo **consultar** processos e requisições, mas não alterar dados. Para um caso novo, abra uma requisição; para corrigir um processo, fale com o analista responsável.' });
+          push(botaoNovaRequisicao);
+          return;
+        case 'consulta_processo':
+          if (it.numero) { run('processo', it.numero); return; }
+          break;
+        case 'tempo_medio':
+          if (it.concessionaria) { run('tempo', it.concessionaria); return; }
+          break;
+        case 'resumo_cliente':
+          if (it.cliente && it.formato !== 'excel' && !(it.filtros || []).length) { run('cliente', it.cliente); return; }
+          break;
+        default:
+          break;
+      }
+      // relatório, pergunta livre ou faltou um dado para a consulta rápida → pedido ao sistema
+      run('pedido', montarPedido(it, text));
+      return;
+    }
+
     const { intent, arg } = detect(text);
     if (!intent) {
       push({ role: 'bot', type: 'text', text: 'Não entendi 🤔. Escolha uma opção:' });
@@ -329,7 +408,7 @@ const AssistentePage = () => {
 
       <div className="asst-msgs" ref={scrollRef}>
         {msgs.map((m) => (
-          <Bubble key={m.id} m={m} onChip={onChip} navigate={navigate} />
+          <Bubble key={m.id} m={m} onChip={onChip} onOpcao={(t) => submit(t)} navigate={navigate} />
         ))}
         {busy && (
           <div className="asst-row">
@@ -364,7 +443,7 @@ const AssistentePage = () => {
   );
 };
 
-function Bubble({ m, onChip, navigate }) {
+function Bubble({ m, onChip, onOpcao, navigate }) {
   if (m.role === 'me') {
     return (
       <div className="asst-row me">
@@ -383,6 +462,18 @@ function Bubble({ m, onChip, navigate }) {
             <button type="button" className="asst-chip" onClick={() => onChip('tempo')}><Clock size={14} /> Tempo médio de deferimento</button>
             <button type="button" className="asst-chip" onClick={() => onChip('cliente')}><Mail size={14} /> Relatório de um cliente</button>
             <button type="button" className="asst-chip" onClick={() => onChip('lista')}><Download size={14} /> Lista de processos em Excel</button>
+          </div>
+        )}
+        {m.type === 'opcoes' && (
+          <div className="asst-chips">
+            {(m.data?.opcoes || []).map((o) => (
+              <button key={o} type="button" className="asst-chip" onClick={() => onOpcao(o)}>{o}</button>
+            ))}
+          </div>
+        )}
+        {m.type === 'acao' && (
+          <div className="asst-chips">
+            <button type="button" className="asst-chip" onClick={() => navigate(m.data?.to || '/novo')}><Plus size={14} /> {m.data?.label || 'Abrir nova requisição'}</button>
           </div>
         )}
         {m.type === 'processo' && <ProcessoCard d={m.data} navigate={navigate} />}

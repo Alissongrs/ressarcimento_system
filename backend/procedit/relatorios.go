@@ -134,7 +134,7 @@ var relatorios = []reportDef{
 		// lista de processos de UM cliente (nome cadastrado citado na frase, resolvido no run),
 		// opcionalmente só os deferidos e/ou de um ano. Mesma regra do assistente do solicitante.
 		match: func(n string) bool {
-			if !reProcessosPlural.MatchString(n) || strings.Contains(n, "aneel") {
+			if !reProcessosPlural.MatchString(n) || strings.Contains(n, "aneel") || RelatorioClienteNaoCobre(n) {
 				return false
 			}
 			return reListaExcel.MatchString(n)
@@ -144,23 +144,40 @@ var relatorios = []reportDef{
 			if m := reAno4.FindStringSubmatch(n); m != nil {
 				p["ano"] = m[1]
 			}
-			if reDeferido.MatchString(n) {
+			// "indeferidos" contém "defer": checar antes, senão virava "só deferidos"
+			if reIndeferido.MatchString(n) {
+				p["indeferidos"] = "1"
+			} else if reDeferido.MatchString(n) {
 				p["deferidos"] = "1"
 			}
 			if reTratativa.MatchString(n) {
 				p["tratativa"] = "1"
 			}
+			if st := statusProcessoDoTexto(n); len(st) > 0 {
+				p["status"] = strings.Join(st, "|")
+			}
 			return p
 		},
 		preview: func(p map[string]string) string {
 			f := "todos os processos"
-			if p["deferidos"] == "1" {
+			if p["indeferidos"] == "1" {
+				f = "processos indeferidos"
+				if p["ano"] != "" {
+					f += " criados em " + p["ano"]
+				}
+			} else if p["deferidos"] == "1" {
 				f = "processos com deferimento"
 				if p["ano"] != "" {
 					f += " em " + p["ano"]
 				}
 			} else if p["ano"] != "" {
 				f += " criados em " + p["ano"]
+			}
+			if p["status"] != "" {
+				f += " com status " + strings.ReplaceAll(p["status"], "|", " ou ")
+			}
+			if p["tratativa"] == "1" {
+				f += " em tratativa"
 			}
 			return "Relatório (somente leitura): " + f + " do cliente citado no pedido — nº, UC, cliente, concessionária, irregularidade, etapa, instância, data e valor do deferimento, com total."
 		},
@@ -172,8 +189,9 @@ var (
 	reProcessosPlural = regexp.MustCompile(`\bprocessos\b`)
 	reListaExcel      = regexp.MustCompile(`excel|planilha|\blista\b|listar|relatorio|xlsx`)
 	reDeferido        = regexp.MustCompile(`defer|procedente|procedencia`)
+	reIndeferido      = regexp.MustCompile(`indefer|improcedente|improcedencia`)
 	// "em tratativa" = ainda não foi para o financeiro e não encerrou (pedido Alloha 21/10)
-	reTratativa = regexp.MustCompile(`tratativa|em andamento|nao (foram )?enviad|sem envio|nao foram para o financeiro|em aberto|abertos|pendentes? de envio`) // reAno4 está mais abaixo
+	reTratativa = regexp.MustCompile(`tratativa|em andamento|nao (foram )?enviad|sem envio|nao foram para o financeiro|em aberto|\babertos\b|pendentes? de envio`) // reAno4 está mais abaixo
 )
 
 // clienteNaFrase: o nome de cliente cadastrado (FT_PROCESSOS/FT_REQUISICOES) que aparece na
@@ -245,7 +263,15 @@ func runProcessosCliente(db *sql.DB, p map[string]string) ([]string, [][]string,
 	where := "LOWER(v.cliente) LIKE ?"
 	args := []interface{}{"%" + chave + "%"}
 	filtro := "todos os processos"
-	if p["deferidos"] == "1" {
+	if p["indeferidos"] == "1" {
+		filtro = "processos indeferidos"
+		where += " AND v.status_aprovacao = 'Indeferido'"
+		if p["ano"] != "" {
+			where += " AND YEAR(v.data_criacao) = ?"
+			args = append(args, p["ano"])
+			filtro += " criados em " + p["ano"]
+		}
+	} else if p["deferidos"] == "1" {
 		filtro = "processos com deferimento"
 		sub := "SELECT id_processo FROM FT_DEFERIMENTOS WHERE data_procedencia IS NOT NULL"
 		if p["ano"] != "" {
@@ -264,6 +290,13 @@ func runProcessosCliente(db *sql.DB, p map[string]string) ([]string, [][]string,
 	if p["tratativa"] == "1" {
 		where += " AND v.data_envio_financeiro IS NULL AND v.data_encerramento IS NULL"
 		filtro += " em tratativa (ainda não enviados ao financeiro)"
+	}
+	if st := strings.Split(p["status"], "|"); p["status"] != "" {
+		where += " AND v.status_processo IN (?" + strings.Repeat(",?", len(st)-1) + ")"
+		for _, x := range st {
+			args = append(args, x)
+		}
+		filtro += " com status " + strings.Join(st, " ou ")
 	}
 	rows, err := db.Query("SELECT v.* FROM VW_RESUMO_MENSAL v WHERE "+where+" ORDER BY v.id_requisicao", args...)
 	if err != nil {
@@ -1028,4 +1061,34 @@ func mascararSolicitante(tabs []Tabela, resumo string) ([]Tabela, string) {
 		out = append(out, nt)
 	}
 	return out, strings.TrimSpace(reResumoProibidoSolic.ReplaceAllString(resumo, ""))
+}
+
+// statusProcessoDoTexto: status do processo citados no pedido (texto já normalizado, sem
+// acento) → valores de VW_RESUMO_MENSAL.status_processo. Vazio = sem filtro de status.
+// "pendente de envio" é o filtro "em tratativa", não o status Pendente.
+func statusProcessoDoTexto(n string) []string {
+	out := []string{}
+	for _, e := range []struct {
+		re  *regexp.Regexp
+		val string
+	}{
+		{regexp.MustCompile(`\bem analise\b`), "Em análise"},
+		{regexp.MustCompile(`aguardando retorno`), "Aguardando retorno"},
+		{regexp.MustCompile(`\bpendentes?\b(?: de envio)?`), "Pendente"},
+		{regexp.MustCompile(`em elaboracao`), "Em elaboração"},
+		{regexp.MustCompile(`suspens`), "Suspenso"},
+		{regexp.MustCompile(`encerrad`), "Encerrado"},
+	} {
+		if m := e.re.FindString(n); m != "" && !strings.HasSuffix(m, "de envio") {
+			out = append(out, e.val)
+		}
+	}
+	return out
+}
+
+// RelatorioClienteNaoCobre: o pedido traz filtro que o relatório automático do cliente não
+// aplica (etapa, instância) → não usar o relatório automático; vai para o worker, que monta
+// a consulta com o filtro. Antes o filtro era ignorado sem aviso.
+func RelatorioClienteNaoCobre(n string) bool {
+	return regexp.MustCompile(`\betapas?\b|instancia`).MatchString(n)
 }

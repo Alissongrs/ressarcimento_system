@@ -1075,7 +1075,7 @@ func Montar(db *sql.DB, msg string) (*Acao, string, bool, string) {
 		// Precisa do banco p/ saber se o nome é de cliente, por isso fica aqui e não no interpretar.
 		n := norm(msg)
 		if rePedidoRelat.MatchString(n) && !reMovVerbo.MatchString(n) && !reCmdVerbo.MatchString(n) &&
-			!strings.Contains(n, "aneel") && clienteNaFrase(db, msg) != "" {
+			!strings.Contains(n, "aneel") && !RelatorioClienteNaoCobre(n) && clienteNaFrase(db, msg) != "" {
 			pr := relatorioByChave("processos_cliente").params(n)
 			a := &Acao{Op: "relatorio", Relatorio: "processos_cliente", Params: pr, Rotulo: "relatório"}
 			return a, PreviewRelatorio("processos_cliente", pr), true, ""
