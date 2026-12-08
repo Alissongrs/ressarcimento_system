@@ -413,6 +413,14 @@ function MessageCharts({ context, expanded }) {
 }
 
 // ─── Componente principal ──────────────────────────────────────────────────
+// Palavras que não trazem assunto: "me manda isso em excel", "pode gerar a planilha?".
+const PALAVRAS_SO_EXCEL = new Set(('me mim manda mande mandar envia envie enviar traga traz trazer retorna retorne retornar '
+  + 'gera gere gerar exporta exporte exportar baixa baixe baixar passa passe passar coloca coloque colocar faz faca fazer '
+  + 'em no na num numa de da do pra para por favor pf pode podes poderia consegue voce vc isso isto essa esse esta este ai '
+  + 'a o as os uma um resposta tabela lista arquivo formato excel planilha xlsx sim ok quero queria gostaria tambem agora '
+  + 'tudo toda todo e com joga jogue jogar bota bote botar transforma transforme transformar converte converta converter '
+  + 'salva salve salvar resultado resultados dados informacao informacoes acima anterior').split(' '));
+
 export default function GlobalChatWidget() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
@@ -1102,9 +1110,15 @@ export default function GlobalChatWidget() {
     }
     // "traga em excel" / "manda em planilha" logo após uma resposta → o próprio front gera o .xlsx
     // da última resposta (antes a IA do chat respondia que "não consegue gerar Excel").
+    // Só quando a frase é APENAS "manda em excel" (nenhum assunto/filtro novo). Pedido com assunto
+    // ("excel dos processos do Einstein em análise", "só os que estão em análise") segue para a
+    // interpretação e vira relatório — antes o atalho exportava a resposta anterior no lugar.
+    const palavrasExcel = question.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
+      .replace(/[^a-z\s]/g, ' ').split(/\s+/).filter((w) => w && !PALAVRAS_SO_EXCEL.has(w));
     if (question.length <= 80 && /\b(excel|planilha|xlsx)\b/i.test(question)
-        && !/^[#@]sistema\b/i.test(question) && !/\b(processo|cliente|relat[óo]rio d[aoe]|uc)\s+\S/i.test(question)) {
-      const ultima = [...messages].reverse().find((m) => m.role === 'assistant' && String(m.content || '').length > 80);
+        && !/^[#@]sistema\b/i.test(question) && palavrasExcel.length === 0) {
+      const ultima = [...messages].reverse().find((m) => m.role === 'assistant'
+        && String(m.content || '').length > 80 && !String(m.content).startsWith('📥 Pronto! Baixei'));
       if (ultima) {
         addMsg('user', question);
         setInput('');
