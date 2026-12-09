@@ -1119,6 +1119,28 @@ export default function GlobalChatWidget() {
         && !/^[#@]sistema\b/i.test(question) && palavrasExcel.length === 0) {
       const ultima = [...messages].reverse().find((m) => m.role === 'assistant'
         && String(m.content || '').length > 80 && !String(m.content).startsWith('📥 Pronto! Baixei'));
+      // Se a resposta anterior é o aviso de um pedido (relatório do sistema), o "isso" é o
+      // relatório daquele pedido: baixa o Excel dele, não o texto do aviso.
+      const pedidoAnt = String(ultima?.content || '').match(/pedido #(\d+)/i);
+      if (pedidoAnt) {
+        const pid = pedidoAnt[1];
+        addMsg('user', question);
+        setInput('');
+        try {
+          const resp = await api.get(`/solicitacoes/${pid}/export`, { params: { formato: 'excel' }, responseType: 'blob' });
+          const url = URL.createObjectURL(resp.data);
+          const el = document.createElement('a');
+          el.href = url; el.download = `relatorio_sure_${pid}.xlsx`;
+          document.body.appendChild(el); el.click(); el.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 2000);
+          addMsg('assistant', `📥 Baixei o Excel do relatório do pedido #${pid}. Confira a pasta de Downloads.`);
+        } catch (e) {
+          let det = e?.message || '';
+          try { det = JSON.parse(await e?.response?.data?.text?.())?.error || det; } catch { /* corpo não-JSON */ }
+          addMsg('error', `Não consegui baixar o Excel do pedido #${pid}${det ? `: ${det}` : ''}. Se ele ainda não ficou pronto, abra a aba #${pid} acima quando terminar.`);
+        }
+        return;
+      }
       if (ultima) {
         addMsg('user', question);
         setInput('');
