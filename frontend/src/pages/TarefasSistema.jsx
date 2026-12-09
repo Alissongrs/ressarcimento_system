@@ -8,6 +8,8 @@ import { ClipboardCheck, Play, RefreshCw, Server } from 'lucide-react';
 import api from '../services/apiClient.js';
 import BaixarExtensao from '../components/BaixarExtensao.jsx';
 import CartaoDivergencias from './tarefas/CartaoDivergencias.jsx';
+import CartaoPedidosParados from './tarefas/CartaoPedidosParados.jsx';
+import CartaoInterpretacoesChat from './tarefas/CartaoInterpretacoesChat.jsx';
 import CartaoRotinas from './tarefas/CartaoRotinas.jsx';
 
 const card = { borderColor: 'var(--border)', background: 'var(--card)' };
@@ -365,6 +367,8 @@ export default function TarefasSistema() {
             {dados.tarefas.map((t) => (
               <CartaoTarefa key={t.job} t={t} atual={execucoes.find((e) => e.job === t.job)} onRodar={rodar} />
             ))}
+            <CartaoPedidosParados />
+            <CartaoInterpretacoesChat />
             <CartaoDivergencias />
             <CartaoRotinas />
           </div>

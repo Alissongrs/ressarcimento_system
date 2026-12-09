@@ -11,6 +11,7 @@ import * as XLSX from 'xlsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { consultarProcesso, relatorioCliente, tempoMedioConcessionaria, listaProcessos } from '../services/assistenteService';
 import api from '../services/apiClient';
+import { montarPedidoIA } from '../lib/chatRoteamento.js';
 
 const DISPLAY = "'Space Grotesk', 'Inter', sans-serif";
 
@@ -295,12 +296,7 @@ const AssistentePage = () => {
     }))
     .filter((h) => h.content.trim());
   // Texto que vai para o worker: o pedido reescrito + filtros explícitos + a frase original.
-  const montarPedido = (it, original) => {
-    let s = String(it.pedido_reescrito || original).trim();
-    if (it.filtros?.length) s += `\nFiltros pedidos (aplicar todos): ${it.filtros.join('; ')}`;
-    if (s.split('\n')[0].trim().toLowerCase() !== original.trim().toLowerCase()) s += `\n[Texto original do usuário] ${original}`;
-    return s;
-  };
+  const montarPedido = montarPedidoIA; // src/lib/chatRoteamento.js (coberto por teste)
   const interpretar = async (text) => {
     try {
       const { data } = await api.post('/chat/interpretar', { mensagem: text, historico: historicoParaIA(), modo: 'assistente' }, { timeout: 20000 });

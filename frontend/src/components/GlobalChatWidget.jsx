@@ -4,6 +4,7 @@
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { ehSoPedidoDeExcel, montarPedidoIA, pedidoDaResposta, respostaParaExportar } from '../lib/chatRoteamento.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import {
   AudioLines,
@@ -413,13 +414,6 @@ function MessageCharts({ context, expanded }) {
 }
 
 // ─── Componente principal ──────────────────────────────────────────────────
-// Palavras que não trazem assunto: "me manda isso em excel", "pode gerar a planilha?".
-const PALAVRAS_SO_EXCEL = new Set(('me mim manda mande mandar envia envie enviar traga traz trazer retorna retorne retornar '
-  + 'gera gere gerar exporta exporte exportar baixa baixe baixar passa passe passar coloca coloque colocar faz faca fazer '
-  + 'em no na num numa de da do pra para por favor pf pode podes poderia consegue voce vc isso isto essa esse esta este ai '
-  + 'a o as os uma um resposta tabela lista arquivo formato excel planilha xlsx sim ok quero queria gostaria tambem agora '
-  + 'tudo toda todo e com joga jogue jogar bota bote botar transforma transforme transformar converte converta converter '
-  + 'salva salve salvar resultado resultados dados informacao informacoes acima anterior').split(' '));
 
 export default function GlobalChatWidget() {
   const { pathname } = useLocation();
@@ -1113,17 +1107,13 @@ export default function GlobalChatWidget() {
     // Só quando a frase é APENAS "manda em excel" (nenhum assunto/filtro novo). Pedido com assunto
     // ("excel dos processos do Einstein em análise", "só os que estão em análise") segue para a
     // interpretação e vira relatório — antes o atalho exportava a resposta anterior no lugar.
-    const palavrasExcel = question.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
-      .replace(/[^a-z\s]/g, ' ').split(/\s+/).filter((w) => w && !PALAVRAS_SO_EXCEL.has(w));
-    if (question.length <= 80 && /\b(excel|planilha|xlsx)\b/i.test(question)
-        && !/^[#@]sistema\b/i.test(question) && palavrasExcel.length === 0) {
-      const ultima = [...messages].reverse().find((m) => m.role === 'assistant'
-        && String(m.content || '').length > 80 && !String(m.content).startsWith('📥 Pronto! Baixei'));
+    // (regras em src/lib/chatRoteamento.js, cobertas por chatRoteamento.test.js)
+    if (ehSoPedidoDeExcel(question)) {
+      const ultima = respostaParaExportar(messages);
       // Se a resposta anterior é o aviso de um pedido (relatório do sistema), o "isso" é o
       // relatório daquele pedido: baixa o Excel dele, não o texto do aviso.
-      const pedidoAnt = String(ultima?.content || '').match(/pedido #(\d+)/i);
-      if (pedidoAnt) {
-        const pid = pedidoAnt[1];
+      const pid = pedidoDaResposta(ultima?.content);
+      if (pid) {
         addMsg('user', question);
         setInput('');
         try {
@@ -1406,12 +1396,7 @@ export default function GlobalChatWidget() {
       return;
     }
     const ehRelatorioIA = it?.intencao === 'relatorio';
-    if (ehRelatorioIA) {
-      let s = String(it.pedido_reescrito || pedido).trim();
-      if (it.filtros?.length) s += `\nFiltros pedidos (aplicar todos): ${it.filtros.join('; ')}`;
-      if (s.split('\n')[0].trim().toLowerCase() !== pedido.trim().toLowerCase()) s += `\n[Texto original do usuário] ${pedido}`;
-      pedido = s;
-    }
+    if (ehRelatorioIA) pedido = montarPedidoIA(it, pedido);
     if (pedido) {
       let data = null;
       try {
