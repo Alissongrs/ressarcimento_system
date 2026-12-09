@@ -5,6 +5,8 @@ import ModalFaturaMontada from './ModalFaturaMontada';
 import { RegrasModal } from './UsinasPanel';
 import { abrirDossie } from './dossieApontamento';
 import { useCarteira, dividirCarteira, casaBusca, BarraBusca, CelulaProcesso } from './carteira';
+import Paginacao from './Paginacao';
+import { paginar } from '../lib/paginacao';
 
 // ⚡ Aba ENERGIA da Auditoria de Faturas no formato da aba Usinas (FATURA_DADOS_EXTRAIDOS).
 // Backend: GET /api/v1/energia/apontamentos — motor F01–F05 + regras do botão ⚙ Regras (conjunto "energia":
@@ -129,6 +131,10 @@ export default function EnergiaPanel({ base = 'energia' }) {
     const cart = dividirCarteira(aps, carteira, (a) => a.uc, (a) => a.mes_referencia, valorAp);
     return { pf, pa, nErro, nAlerta, valor: cart.valorOp, cart, reab };
   }, [aps, carteira]);
+  // 30 por página; busca/filtros já rodaram sobre TODOS os apontamentos (linhas). Filtro novo → página 1.
+  const [pagina, setPagina] = useState(1);
+  useEffect(() => { setPagina(1); }, [ficha, nivel, empresa, dist, soReabertas, busca]);
+  const pag = paginar(linhas, pagina);
   const somaLinhas = useMemo(() => dividirCarteira(linhas, carteira, (a) => a.uc, (a) => a.mes_referencia, valorAp).valorOp, [linhas, carteira]);
 
   const exportar = () => {
@@ -233,7 +239,7 @@ export default function EnergiaPanel({ base = 'energia' }) {
             </tr>
           </thead>
           <tbody>
-            {linhas.slice(0, 1500).map((a) => {
+            {pag.itens.map((a) => {
               const fs = a.fichas || SEM;
               const v = valorAp(a);
               const det = [...(a.achados || SEM).map((x) => `${x.codigo} (${x.nivel}): ${x.detalhe}`), ...(a.detalhamento || SEM)];
@@ -281,8 +287,8 @@ export default function EnergiaPanel({ base = 'energia' }) {
             {!linhas.length && <tr><td colSpan={11} className="p-4 text-center opacity-60">nenhum apontamento com esses filtros</td></tr>}
           </tbody>
         </table>
-        {linhas.length > 1500 && <div className="text-xs opacity-60 p-2">mostrando 1.500 de {num(linhas.length)} — use os filtros ou o Excel</div>}
       </div>
+      <Paginacao pag={pag} onPagina={setPagina} rotulo="faturas" />
 
       {modalFatura && (
         <ModalFaturaMontada row={modalFatura} onClose={() => setModalFatura(null)}

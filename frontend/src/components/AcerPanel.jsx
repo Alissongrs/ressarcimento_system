@@ -5,6 +5,8 @@ import {
 } from 'recharts';
 import ModalFaturaMontada from './ModalFaturaMontada';
 import { RegrasModal } from './UsinasPanel';
+import Paginacao from './Paginacao';
+import { paginar } from '../lib/paginacao';
 
 // 🅰️ Aba ACER (empresa 2028) — dentro de /analise-desvio.
 // Fonte: FATURA_ACER_DADOS_EXTRAIDOS (normalizador JSON). Mesmo motor F01–F05 do resto,
@@ -142,7 +144,7 @@ export default function AcerPanel() {
   useEffect(() => {
     let vivo = true;
     setLoading(true); setErro('');
-    const params = { limit: 800 };
+    const params = { limit: 1000 }; // teto do servidor; a tela mostra 30 por página (09/12/2026)
     if (ficha) params.ficha = ficha;
     if (dist.trim()) params.dist = dist.trim();
     Promise.all([
@@ -172,6 +174,10 @@ export default function AcerPanel() {
     });
     return arr;
   }, [rows, sort, feitas]);
+  // 30 por página, depois do filtro e da ordenação (que valem para todas as linhas). Filtro novo → página 1.
+  const [pagina, setPagina] = useState(1);
+  useEffect(() => { setPagina(1); }, [ficha, dist, sort]);
+  const pag = paginar(sorted, pagina);
   const toggleSort = (key) => { if (!key) return; setSort((s) => (s.key === key ? { key, dir: s.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: 'desc' })); };
 
   const pf = resumo?.por_ficha || {};
@@ -249,7 +255,7 @@ export default function AcerPanel() {
               {rows.length === 0 && (
                 <tr><td colSpan={COLS.length} className="px-3 py-8 text-center opacity-50">Nenhum apontamento da Acer com esse filtro.</td></tr>
               )}
-              {sorted.map((r) => {
+              {pag.itens.map((r) => {
                 const link = pdfLink(r.link_fatura);
                 return (
                   <tr key={r.id} className="border-t border-[var(--cpv2-border)] hover:bg-[var(--cpv2-surface-2)] cursor-pointer"
@@ -274,6 +280,7 @@ export default function AcerPanel() {
               })}
             </tbody>
           </table>
+          <Paginacao pag={pag} onPagina={setPagina} rotulo="apontamentos" />
         </div>
       )}
       {!loading && rows.length > 0 && (

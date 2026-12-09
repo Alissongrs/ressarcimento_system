@@ -2376,7 +2376,7 @@ export default function AnaliseDesvio() {
   // Paginação server-side real (08/07/2026): 100 linhas por página, server
   // recebe ?limit=100&offset=(page-1)*100 a cada mudança de página.
   // "Anterior/Próxima" refazem o fetch; total de páginas vem do KPI (agg.total).
-  const [limitAtual, setLimitAtual] = useState(100);
+  const [limitAtual, setLimitAtual] = useState(30);
   const [rawCount, setRawCount] = useState(0);
   // ⭐ Ao clicar num apontamento, abre o ModalFaturaMontada (dialog centralizado)
   // com a fatura completa + gráfico + tabela de meses. Substitui a antiga
@@ -2401,8 +2401,16 @@ export default function AnaliseDesvio() {
   // ⭐ Paginação server-side: PAGE_SIZE alinhado com limitAtual (100) — cada
   // página buscada é a página exibida (sem paginação client-side em cima).
   // Mudar `page` dispara refetch com offset = (page-1)*PAGE_SIZE.
-  const PAGE_SIZE = 100;
+  // 09/12/2026: 30 por página (antes 100). Abas que carregam tudo (carregaTudo) fatiam no navegador.
+  const PAGE_SIZE = 30;
   const [page, setPage] = useState(1);
+  // Busca/valor/período filtram no navegador: com algum deles ativo a aba carrega TUDO e só então
+  // pagina, para a busca achar o caso em qualquer página (não só na página atual do servidor).
+  const filtroLocal = !!(String(filtros.busca || '').trim() || filtros.valorMin || filtros.valorMax
+    || filtros.periodoIni || filtros.periodoFim);
+  const carregaTudo = clientPag || filtroLocal;
+  // página pedida ao servidor: quando carrega tudo, trocar de página NÃO busca de novo
+  const pageServidor = carregaTudo ? 1 : page;
 
   // Resumo agregado GLOBAL (não paginado) vindo do servidor — total/valor/ressarcimento
   // de TODOS os apontamentos do escopo (todas as empresas ou só a selecionada).
@@ -2606,8 +2614,8 @@ export default function AnaliseDesvio() {
       const params = {
         // Apontamentos (aprovados) traz tudo e pagina no client (pra mesclar sgeeasy);
         // demais abas mantêm paginação server-side.
-        limit: clientPag ? 5000 : limitAtual,
-        offset: clientPag ? 0 : (page - 1) * limitAtual,
+        limit: carregaTudo ? 5000 : limitAtual,
+        offset: carregaTudo ? 0 : (pageServidor - 1) * limitAtual,
         empresa: empresaFinal,
         // Apontamentos (clientPag): status vazio traz CONFIRMADO+INCONCLUSIVO (todos os
         // apontados não-rejeitados). Demais abas filtram pelo status da aba.
@@ -2701,7 +2709,7 @@ export default function AnaliseDesvio() {
     } finally {
       setLoading(false);
     }
-  }, [tab, ficha, filtros, empresaSelecionada, limitAtual, segmento, fichaSel, page]);
+  }, [tab, ficha, filtros, empresaSelecionada, limitAtual, segmento, fichaSel, pageServidor, carregaTudo, clientPag]);
 
   useEffect(() => { reload(); }, [reload]);
 
@@ -2783,11 +2791,11 @@ export default function AnaliseDesvio() {
   // fatiamento client-side — sortedRows já é a página atual ordenada.
   // Apontamentos (clientPag): tudo já veio; fatiamento e total no client.
   // Demais abas: paginação server-side (sortedRows já é a página do server).
-  const totalGlobal = clientPag ? displayRows.length : (Number(agg?.total) || rows.length || 0);
+  const totalGlobal = carregaTudo ? displayRows.length : (Number(agg?.total) || rows.length || 0);
   const totalPaginasLocal = Math.max(1, Math.ceil(totalGlobal / PAGE_SIZE));
   const pageSafe = Math.min(page, totalPaginasLocal);
   const servidorTemMais = pageSafe < totalPaginasLocal;
-  const pagedRows = clientPag
+  const pagedRows = carregaTudo
     ? displayRows.slice((pageSafe - 1) * PAGE_SIZE, pageSafe * PAGE_SIZE)
     : sortedRows; // já é a página do server
   const irProxima = () => {
@@ -3298,7 +3306,7 @@ export default function AnaliseDesvio() {
             ← Anterior
           </button>
           <span className="cpv2-pager__info">
-            Página {pageSafe} de {totalPaginasLocal} · exibindo {sortedRows.length} de {totalGlobal.toLocaleString('pt-BR')} caso(s)
+            Página {pageSafe} de {totalPaginasLocal} · exibindo {pagedRows.length} de {totalGlobal.toLocaleString('pt-BR')} caso(s)
             {loading ? ' · carregando…' : ''}
           </span>
           <button

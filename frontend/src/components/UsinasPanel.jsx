@@ -4,6 +4,8 @@ import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGri
 import apiClient from '../services/apiClient';
 import { abrirDossie } from './dossieApontamento';
 import { useCarteira, dividirCarteira, casaBusca, BarraBusca, CelulaProcesso } from './carteira';
+import Paginacao from './Paginacao';
+import { paginar } from '../lib/paginacao';
 
 // ⚡ Auditoria das faturas das USINAS (Thopen) — aba dentro de /analise-desvio.
 // Somente leitura: o backend aplica SÓ as regras marcadas no botão Regras (o motor F01–F05 só se marcado)
@@ -313,6 +315,10 @@ export default function UsinasPanel() {
         ...carteira.procurar(a.uc, a.mes_referencia).processos.map((p) => p.codigo));
     }).sort((x, y) => valorAp(y) - valorAp(x) || ((y.fichas || []).length - (x.fichas || []).length) || valorOport(y) - valorOport(x));
   }, [aps, ficha, dist, nivel, busca, carteira]);
+  // 30 por página; busca/filtros já rodaram sobre TODOS os apontamentos (linhas). Filtro novo → página 1.
+  const [pagina, setPagina] = useState(1);
+  useEffect(() => { setPagina(1); }, [ficha, dist, nivel, busca]);
+  const pag = paginar(linhas, pagina);
   const soma = useMemo(() => dividirCarteira(linhas, carteira, (a) => a.uc, (a) => a.mes_referencia, valorAp).valorOp, [linhas, carteira]);
   const somaOp = useMemo(() => linhas.reduce((s, a) => s + valorOport(a), 0), [linhas]);
 
@@ -413,7 +419,7 @@ export default function UsinasPanel() {
             </tr>
           </thead>
           <tbody>
-            {linhas.map((a) => {
+            {pag.itens.map((a) => {
               const v = valorAp(a);
               const vo = valorOport(a);
               return (
@@ -442,6 +448,7 @@ export default function UsinasPanel() {
           </tbody>
         </table>
       </div>
+      <Paginacao pag={pag} onPagina={setPagina} rotulo="apontamentos" />
       {detalhe && <DetalheUC ap={detalhe} onClose={() => setDetalhe(null)} />}
       {regrasAberto && <RegrasModal onClose={() => setRegrasAberto(false)}
         onSalvo={() => { setRegrasAberto(false); carregar(true); }} />}

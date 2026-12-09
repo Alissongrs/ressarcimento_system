@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import apiClient from '../services/apiClient';
 import { useCarteira, dividirCarteira, casaBusca, BarraBusca, CelulaProcesso } from './carteira';
+import Paginacao from './Paginacao';
+import { paginar } from '../lib/paginacao';
 import {
   ResponsiveContainer, ComposedChart, Bar, XAxis, YAxis, Tooltip, ReferenceLine, Cell, CartesianGrid,
 } from 'recharts';
@@ -84,7 +86,8 @@ export default function AguaPanel({ admin = false }) {
       if (admin && todos) params.todos = 1;
       const [r1, r2] = await Promise.all([
         apiClient.get('/api/v1/faturas/agua-analise/resumo', { params }),
-        apiClient.get('/api/v1/faturas/agua-analise', { params: { ...params, limit: 500 } }),
+        // 09/12/2026: traz até o teto do servidor (2000) para a busca achar em todas as páginas; a tela mostra 30 por vez
+        apiClient.get('/api/v1/faturas/agua-analise', { params: { ...params, limit: 2000 } }),
       ]);
       setResumo(r1.data);
       setRows(r2.data?.faturas || []);
@@ -144,6 +147,10 @@ export default function AguaPanel({ admin = false }) {
     });
     return arr;
   }, [rows, sort, busca, carteira]);
+  // 30 por página, depois da busca e da ordenação (que valem para todas as linhas). Filtro novo → página 1.
+  const [pagina, setPagina] = useState(1);
+  useEffect(() => { setPagina(1); }, [busca, sort, empresa, todos]);
+  const pag = paginar(sorted, pagina);
   // total de oportunidades = resumo do servidor menos o que já está em carteira (UC + mês com processo/requisição)
   const cart = useMemo(() => dividirCarteira(rows, carteira, (r) => r.uc, (r) => r.mes_referencia, (r) => r.ressarcimento_estimado), [rows, carteira]);
   const toggleSort = (key) => { if (!key) return; setSort((s) => (s.key === key ? { key, dir: s.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: 'asc' })); };
@@ -206,7 +213,7 @@ export default function AguaPanel({ admin = false }) {
               {rows.length === 0 && (
                 <tr><td colSpan={COLS.length} className="px-3 py-8 text-center opacity-50">Nenhum apontamento de água.</td></tr>
               )}
-              {sorted.map((r) => (
+              {pag.itens.map((r) => (
                 <React.Fragment key={r.id}>
                   <tr className="border-t border-[var(--cpv2-border)] hover:bg-[var(--cpv2-surface-2)]">
                     <td className="px-3 py-2 text-center whitespace-nowrap">
@@ -290,6 +297,7 @@ export default function AguaPanel({ admin = false }) {
               ))}
             </tbody>
           </table>
+          <Paginacao pag={pag} onPagina={setPagina} rotulo="faturas" />
         </div>
       )}
 
