@@ -2334,6 +2334,10 @@ export default function AnaliseDesvio() {
   const [tab, setTab] = useState('auditados');
   // aba Energia: visão no formato da aba Usinas (padrão) ou a lista detalhada anterior
   const [energiaVisao, setEnergiaVisao] = useState('nova');
+  // 09/12/2026: abas com painel próprio (Água, Acer, Usinas, Energia visão nova) carregam os próprios
+  // dados. Antes a tela clássica buscava junto até 5.000 faturas + motor + resumo + empresas e descartava.
+  const painelProprio = tab === 'agua' || tab === 'acer' || tab === 'usinas'
+    || (tab === 'auditados' && energiaVisao === 'nova');
   const [catalogoFichas, setCatalogoFichas] = useState(false); // painel de referência das 61 fichas
   const tabInicialSet = useRef(false);
   // Quando o usuário resolve (token do localStorage), o Alisson começa em Apontamentos.
@@ -2425,7 +2429,11 @@ export default function AnaliseDesvio() {
   // Mapa UC → requisições persistentes (criadas pelo fluxo completo)
   const [reqMap, setReqMap] = useState({});
 
+  // requisições por UC: só a tabela clássica usa; carrega uma vez, quando ela aparece
+  const reqMapCarregado = useRef(false);
   useEffect(() => {
+    if (painelProprio || reqMapCarregado.current) return;
+    reqMapCarregado.current = true;
     apiClient.get('/api/v1/requisicoes', { params: { limit: 5000 } })
       .then(r => {
         const data = Array.isArray(r.data) ? r.data : (r.data?.rows ?? []);
@@ -2438,8 +2446,8 @@ export default function AnaliseDesvio() {
         });
         setReqMap(map);
       })
-      .catch(() => {});
-  }, []);
+      .catch(() => { reqMapCarregado.current = false; });
+  }, [painelProprio]);
 
   const toggleSort = useCallback((col) => {
     setSort(s => s.col === col
@@ -2520,6 +2528,7 @@ export default function AnaliseDesvio() {
   // Sub-abas aparecem/somem conforme o backend retorna empresas com faturas
   // no status selecionado. Reseta a sub-aba quando muda a tab principal.
   useEffect(() => {
+    if (painelProprio) return; // a lista de empresas só aparece na tabela clássica
     // FRC_MODE também usa a lista dinâmica — as empresas com fatura na FDE
     // são as mesmas que existem no sgeeasy pra este cliente. Se preferir a
     // lista canônica do sgeeasy, criar endpoint /desvio/frc/empresas depois.
@@ -2540,7 +2549,7 @@ export default function AnaliseDesvio() {
       })
       .catch(() => setEmpresasDisponiveis([]));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tab]);
+  }, [tab, painelProprio]);
 
   // Carrega rows ao mudar tab/ficha/filtros — fonte: FATURA_DADOS_EXTRAIDOS via /fde-analise
   const reload = useCallback(async () => {
@@ -2711,13 +2720,15 @@ export default function AnaliseDesvio() {
     }
   }, [tab, ficha, filtros, empresaSelecionada, limitAtual, segmento, fichaSel, pageServidor, carregaTudo, clientPag]);
 
-  useEffect(() => { reload(); }, [reload]);
+  // abas com painel próprio não usam esta carga (ver painelProprio)
+  useEffect(() => { if (!painelProprio) reload(); }, [reload, painelProprio]);
 
   // Busca o resumo agregado GLOBAL do escopo (independe da paginação): "Todas" →
   // soma de todas as empresas; empresa selecionada → só dela. Reaproveita o cache
   // do motor no backend, então é barato.
   useEffect(() => {
     if (FRC_MODE) { setAgg(null); return; }
+    if (painelProprio) return; // resumo só aparece na tabela clássica
     const empresaFinal =
       empresaSelecionada !== 'todos' ? empresaSelecionada : (filtros.empresa || undefined);
     let cancel = false;
@@ -2734,7 +2745,7 @@ export default function AnaliseDesvio() {
       .then((r) => { if (!cancel) setAgg(r.data || null); })
       .catch(() => { if (!cancel) setAgg(null); });
     return () => { cancel = true; };
-  }, [tab, empresaSelecionada, filtros.empresa, segmento, fichaSel]);
+  }, [tab, empresaSelecionada, filtros.empresa, segmento, fichaSel, painelProprio]);
 
   // Volta pra página 1 só quando muda filtro/ordenação (NÃO quando o limit sobe
   // pra carregar mais — senão perderíamos a página funda que o usuário navegou).
