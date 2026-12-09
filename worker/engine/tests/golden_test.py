@@ -24,6 +24,10 @@ import sys
 import time
 from pathlib import Path
 
+# Sem SEFAZ e sem o cache SEFAZ desta máquina: o resultado tem de ser igual aqui e no CI (09/12/2026).
+os.environ["SKIP_SEFAZ"] = "1"
+os.environ["SURE_SEFAZ_CONFIRMA"] = "0"
+
 AQUI = Path(__file__).resolve().parent
 ENGINE = AQUI.parent
 PASTA_FATURAS = AQUI / "faturas"

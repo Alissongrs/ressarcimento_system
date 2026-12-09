@@ -221,10 +221,21 @@ def _coleta_campos(out_v2: dict) -> dict:
     return cols
 
 
+def _emissor_pela_chave(out_v2: dict) -> str:
+    """CNPJ do emitente pela chave de acesso NF3e/NF-e (dígitos 7-20). Vazio se a chave não tem 44 dígitos."""
+    ch = re.sub(r"\D", "", str((out_v2.get("nota_fiscal") or {}).get("chave_acesso") or ""))
+    return ch[6:20] if len(ch) == 44 else ""
+
+
 def _cnpj_e_distribuidora(digitos: str, out_v2: dict) -> bool:
-    """CNPJ da própria distribuidora (emissor da fatura ou raiz do catálogo distribuidoras.json)."""
+    """CNPJ da própria distribuidora (emissor da fatura, emitente da chave NF3e ou raiz do catálogo distribuidoras.json)."""
     emissor = re.sub(r"\D", "", str(((out_v2.get("distribuidora") or {}).get("cnpj_emissor")) or ""))
     if emissor and digitos[:8] == emissor[:8]:
+        return True
+    # 09/12/2026: o emitente da chave também conta — 9.643 das 13.004 linhas com o CNPJ da distribuidora no
+    # cliente (levantamento 07/12) eram exatamente o emitente da chave, e o cnpj_emissor nem sempre vem preenchido.
+    em_chave = _emissor_pela_chave(out_v2)
+    if em_chave and digitos[:8] == em_chave[:8]:
         return True
     try:
         import identificacao
@@ -266,6 +277,43 @@ def _cpf_cnpj_cliente(cli: dict, out_v2: dict):
     _t = out_v2.get("_texto_plumber") or ""
     _m = re.search(r"CNPJ\s*/\s*CPF\s*:?\s*(\d{3}\.\d{3}\.\d{3}-\d{2})\b", _t)  # CPF impresso no campo CNPJ/CPF
     return _m.group(1) if _m else None
+
+
+def _distribuidora_conferida(out_v2: dict):
+    """09/12/2026: o nome da distribuidora é conferido contra o emitente da chave NF3e (ou o cnpj_emissor).
+    Só troca quando o nome lido aponta para OUTRA distribuidora do catálogo (ex.: fatura emitida pela CEEE, CNPJ
+    08.467.115, gravada como "Equatorial Pará" — 2.093 linhas no levantamento de 08/12). Nome que não bate com
+    nenhuma entrada do catálogo (razão social por extenso, filial) fica como está; sem nome, usa o do catálogo."""
+    dist = out_v2.get("distribuidora") or {}
+    nome = dist.get("razao_social")
+    em = _emissor_pela_chave(out_v2) or re.sub(r"\D", "", str(dist.get("cnpj_emissor") or ""))
+    if len(em) != 14:
+        return nome
+    try:
+        import identificacao
+        cat = identificacao.catalogo()
+        norm = identificacao.normalizar
+    except Exception:  # noqa: BLE001
+        return nome
+    certo = cat.get(em[:8])
+    if not certo:
+        return nome
+    if not nome:
+        return certo["nome"]
+    n = norm(nome)
+
+    def _bate(c: dict) -> bool:
+        termos = [c["nome"], c.get("sigla") or ""] + list(c.get("aliases") or [])
+        return any(t and len(t) > 4 and norm(t) in n for t in termos)
+
+    if _bate(certo):
+        return nome
+    for c in cat.values():
+        if c["nome"] != certo["nome"] and _bate(c):
+            out_v2["_distribuidora_corrigida_chave"] = {"lido": nome, "emitente": em, "gravado": certo["nome"]}
+            log.warning(f"  [distribuidora] nome lido '{nome}' é de outra distribuidora; emitente {em} → '{certo['nome']}'")
+            return certo["nome"]
+    return nome
 
 
 def _coleta_campos_base(out_v2: dict) -> dict:
@@ -748,7 +796,7 @@ def _coleta_campos_base(out_v2: dict) -> dict:
         "historico_consumo_json": json.dumps(hist, ensure_ascii=False, default=str) if hist else None,
         "itens_cobrados":        json.dumps(out_v2.get("itens_fatura") or [], ensure_ascii=False, default=str),
         # Distribuidora — Fix A (estava faltando o nome textual)
-        "distribuidora":         (out_v2.get("distribuidora") or {}).get("razao_social"),
+        "distribuidora":         _distribuidora_conferida(out_v2),  # 09/12: conferido contra o emitente da chave
         "cnpj_distribuidora_filial": (out_v2.get("distribuidora") or {}).get("cnpj_emissor"),
         "uf_distribuidora":      (out_v2.get("distribuidora") or {}).get("uf_emissor"),
         # Subtotais — Fix A (fallback totais_tabela_itens)

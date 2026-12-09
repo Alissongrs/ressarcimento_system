@@ -522,6 +522,10 @@ def consultar_nf3e(chave: str, force_refresh: bool = False, retry: int = 2,
     # Usa só o cache local (SQLite, rápido) se houver; senão devolve marcador. Enriquecimento
     # SEFAZ vira batch separado não-bloqueante.
     if os.environ.get("SKIP_SEFAZ"):
+        # 09/12/2026: testes/gabarito (SURE_SEFAZ_CONFIRMA=0) não leem o cache desta máquina — o golden
+        # ML_18641001 dava "reprovado" aqui (cache com a nota) e "revisao" no CI (sem cache).
+        if os.environ.get("SURE_SEFAZ_CONFIRMA") == "0":
+            return {"chave_acesso": chave, "_erro": "skip_sefaz", "uf": "??"}
         _c = cache_get(chave.strip()) if chave else None
         return _c if _c else {"chave_acesso": chave, "_erro": "skip_sefaz", "uf": "??"}
 
