@@ -4,9 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"log"
 	"net/http"
 	"regexp"
+	"ressarcimento-backend/leituras"
 	"strconv"
 	"strings"
 	"time"
@@ -452,7 +452,7 @@ func buildStagesBreakdown(ctxData map[string]any) string {
 		}
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em buildStagesBreakdown: %v", err)
+		leituras.Registrar("buildStagesBreakdown", err)
 	}
 	if len(list) == 0 {
 		return ""
@@ -501,7 +501,7 @@ func buildTempoPorEtapa(ctxData map[string]any) string {
 		}
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em buildTempoPorEtapa: %v", err)
+		leituras.Registrar("buildTempoPorEtapa", err)
 	}
 	if len(list) == 0 {
 		return ""
@@ -560,7 +560,7 @@ func buildStuck(ctxData map[string]any, limit int) string {
 		}
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em buildStuck: %v", err)
+		leituras.Registrar("buildStuck", err)
 	}
 	if len(list) == 0 {
 		return "## Processos Travados\nNenhum processo travado há +30 dias no momento.\n"
@@ -607,7 +607,7 @@ func buildRecent(ctxData map[string]any, limit int) string {
 		}
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em buildRecent: %v", err)
+		leituras.Registrar("buildRecent", err)
 	}
 	if len(list) == 0 {
 		return ""
@@ -651,7 +651,7 @@ func buildDeadlines(ctxData map[string]any, limit int) string {
 		}
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em buildDeadlines: %v", err)
+		leituras.Registrar("buildDeadlines", err)
 	}
 	if len(list) == 0 {
 		return "## Prazos Vencidos / Próximos\nNenhum alerta vencido ou vencendo nos próximos 3 dias.\n"
@@ -702,7 +702,7 @@ func buildTopConcessionarias(ctxData map[string]any, limit int) string {
 		}
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em buildTopConcessionarias: %v", err)
+		leituras.Registrar("buildTopConcessionarias", err)
 	}
 	if len(list) == 0 {
 		return ""
@@ -749,7 +749,7 @@ func buildTopClientes(ctxData map[string]any, limit int) string {
 		}
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em buildTopClientes: %v", err)
+		leituras.Registrar("buildTopClientes", err)
 	}
 	if len(list) == 0 {
 		return ""
@@ -862,7 +862,7 @@ func fetchProcessoDetail(pid int) string {
 			}
 		}
 		if err := rows.Err(); err != nil {
-			log.Printf("[banco] leitura interrompida em fetchProcessoDetail: %v", err)
+			leituras.Registrar("fetchProcessoDetail", err)
 		}
 	}
 	return sb.String()
@@ -901,7 +901,7 @@ func fetchProcessosByUC(uc string) string {
 		}
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em fetchProcessosByUC: %v", err)
+		leituras.Registrar("fetchProcessosByUC", err)
 	}
 	if count == 0 {
 		return fmt.Sprintf("## UC %s\nNenhum processo encontrado para esta UC.\n", uc)
@@ -942,7 +942,7 @@ func fetchProcessosByConcessionaria(name string) string {
 		}
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em fetchProcessosByConcessionaria: %v", err)
+		leituras.Registrar("fetchProcessosByConcessionaria", err)
 	}
 	if len(list) == 0 {
 		return fmt.Sprintf("## Concessionária: %s\nNenhum processo ativo encontrado.\n", name)
@@ -989,7 +989,7 @@ func fetchProcessosByCliente(name string) string {
 		}
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em fetchProcessosByCliente: %v", err)
+		leituras.Registrar("fetchProcessosByCliente", err)
 	}
 	if len(list) == 0 {
 		return fmt.Sprintf("## Cliente: %s\nNenhum processo encontrado.\n", name)

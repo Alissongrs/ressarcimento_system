@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"net/http"
+	"ressarcimento-backend/leituras"
 
 	"github.com/gin-gonic/gin"
 	"ressarcimento-backend/database"
@@ -40,6 +41,9 @@ func ListInstanciasDeferimento(c *gin.Context) {
 		if err := rows.Scan(&it.ID, &it.Nome); err == nil {
 			out = append(out, it)
 		}
+	}
+	if err := rows.Err(); err != nil {
+		leituras.Registrar("ListInstanciasDeferimento", err)
 	}
 	if out == nil {
 		out = []item{}

@@ -11,10 +11,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"log"
 	"net/http"
 	"net/url"
 	"regexp"
+	"ressarcimento-backend/leituras"
 	"strings"
 	"time"
 
@@ -208,7 +208,7 @@ func carregarDossieAgua(sqlDB *sql.DB, id string) (*aguaDossieDados, error) {
 			}
 		}
 		if err := rows.Err(); err != nil {
-			log.Printf("[banco] leitura interrompida em carregarDossieAgua: %v", err)
+			leituras.Registrar("carregarDossieAgua", err)
 		}
 	}
 	return d, nil

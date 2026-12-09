@@ -4,9 +4,9 @@ import (
 	"database/sql"
 	"fmt"
 	"io"
-	"log"
 	"net/http"
 	"path/filepath"
+	"ressarcimento-backend/leituras"
 	"strconv"
 
 	"github.com/gin-gonic/gin"
@@ -73,7 +73,7 @@ ORDER BY a.data_upload DESC`
 		items = append(items, item)
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em GetAnexos: %v", err)
+		leituras.Registrar("GetAnexos", err)
 	}
 
 	c.JSON(http.StatusOK, gin.H{"items": items})

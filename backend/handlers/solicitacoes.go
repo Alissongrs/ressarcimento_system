@@ -7,11 +7,11 @@ import (
 	"fmt"
 	"html"
 	"io"
-	"log"
 	"net/http"
 	"os"
 	"path/filepath"
 	"regexp"
+	"ressarcimento-backend/leituras"
 	"strings"
 
 	"github.com/gin-gonic/gin"
@@ -330,7 +330,7 @@ func ListarSolicitacoes(c *gin.Context) {
 		})
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em ListarSolicitacoes: %v", err)
+		leituras.Registrar("ListarSolicitacoes", err)
 	}
 	c.JSON(http.StatusOK, gin.H{"data": out})
 }
@@ -526,7 +526,7 @@ func GetProtocolo(c *gin.Context) {
 			})
 		}
 		if err := rows.Err(); err != nil {
-			log.Printf("[banco] leitura interrompida em GetProtocolo: %v", err)
+			leituras.Registrar("GetProtocolo", err)
 		}
 	}
 
@@ -576,7 +576,7 @@ func ReverterSolicitacao(c *gin.Context) {
 		changes = append(changes, ch)
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em ReverterSolicitacao: %v", err)
+		leituras.Registrar("ReverterSolicitacao", err)
 	}
 	rows.Close()
 

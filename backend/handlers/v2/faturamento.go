@@ -2,8 +2,8 @@ package v2
 
 import (
 	"database/sql"
-	"log"
 	"net/http"
+	"ressarcimento-backend/leituras"
 
 	"github.com/gin-gonic/gin"
 )
@@ -86,7 +86,7 @@ ORDER BY COALESCE(data_emissao, created_at) DESC, id_faturamento DESC`
 		itemPorId[idFat] = item
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em GetFaturamentos: %v", err)
+		leituras.Registrar("GetFaturamentos", err)
 	}
 
 	// Buscar itens de devolução em lote (1 query, IN(...))
@@ -159,7 +159,7 @@ ORDER BY fi.id_faturamento, fi.id_faturamento_item`
 			}
 		}
 		if err := itRows.Err(); err != nil {
-			log.Printf("[banco] leitura interrompida em GetFaturamentos: %v", err)
+			leituras.Registrar("GetFaturamentos", err)
 		}
 	}
 
@@ -177,7 +177,7 @@ ORDER BY fi.id_faturamento, fi.id_faturamento_item`
 			}
 		}
 		if err := fRows.Err(); err != nil {
-			log.Printf("[banco] leitura interrompida em GetFaturamentos: %v", err)
+			leituras.Registrar("GetFaturamentos", err)
 		}
 	}
 

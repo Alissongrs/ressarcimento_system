@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"ressarcimento-backend/leituras"
 	"strconv"
 	"strings"
 )
@@ -126,7 +127,7 @@ func BackfillSnapshotIfEnabled(db *sql.DB) {
 			}
 		}
 		if err := rows.Err(); err != nil {
-			log.Printf("[banco] leitura interrompida em func literal: %v", err)
+			leituras.Registrar("func literal", err)
 		}
 		if len(ids) == 0 {
 			log.Println("[snapshot] backfill: no missing snapshot rows")

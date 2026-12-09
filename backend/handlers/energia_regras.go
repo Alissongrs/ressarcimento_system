@@ -17,10 +17,10 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"log"
 	"math"
 	"net/http"
 	"regexp"
+	"ressarcimento-backend/leituras"
 	"sort"
 	"strconv"
 	"strings"
@@ -365,7 +365,7 @@ func lerContinuidade(db *sql.DB, base string, fats map[string]*uFat) {
 		}
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em lerContinuidade: %v", err)
+		leituras.Registrar("lerContinuidade", err)
 	}
 }
 
@@ -634,7 +634,7 @@ func CalcularEnergia(db *sql.DB, sel map[string]bool) (*energiaResultado, error)
 			}
 		}
 		if err := er.Err(); err != nil {
-			log.Printf("[banco] leitura interrompida em CalcularEnergia: %v", err)
+			leituras.Registrar("CalcularEnergia", err)
 		}
 		er.Close()
 	}
@@ -670,7 +670,7 @@ func CalcularEnergia(db *sql.DB, sel map[string]bool) (*energiaResultado, error)
 			}
 		}
 		if err := rows.Err(); err != nil {
-			log.Printf("[banco] leitura interrompida em CalcularEnergia: %v", err)
+			leituras.Registrar("CalcularEnergia", err)
 		}
 		rows.Close()
 	}

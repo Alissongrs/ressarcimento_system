@@ -3,7 +3,9 @@
 // depois de um relatório exportou o aviso "seu pedido #84" no lugar do relatório.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ehSoPedidoDeExcel, montarPedidoIA, pedidoDaResposta, respostaParaExportar } from './chatRoteamento.js';
+import {
+  RE_NOVA_TAREFA, atalhoDaFrase, ehLembrete, ehSincronizarEmails, ehSoPedidoDeExcel, montarPedidoIA, pedidoDaResposta, respostaParaExportar,
+} from './chatRoteamento.js';
 
 test('"isso em excel" sem assunto usa a resposta anterior', () => {
   for (const f of [
@@ -74,4 +76,40 @@ test('pedido para a fila leva o pedido reescrito, os filtros e o texto original'
   assert.equal(montarPedidoIA({}, 'excel dos processos da claro'), 'excel dos processos da claro');
   // vários filtros, separados por ;
   assert.match(montarPedidoIA({ pedido_reescrito: 'x', filtros: ['status Pendente', 'ano 2026'] }, 'y'), /aplicar todos\): status Pendente; ano 2026/);
+});
+
+test('ordem dos atalhos do chat da equipe', () => {
+  const casos = [
+    ['me manda em excel', 'excel'],
+    ['#rotinas', 'listar_rotinas'],
+    ['#rotina vincular os e-mails às 14:00', 'rotina'],
+    ['me lembra amanhã às 9h de ligar para a Light', 'lembrete'],
+    ['lembrete para a Luana segunda sobre os prazos', 'lembrete'],
+    ['sincroniza os e-mails de hoje', 'sincronizar_emails'],
+    ['por favor, vincular os emails aos processos', 'sincronizar_emails'],
+    ['#sistema me lembra amanhã às 9h', null], // #sistema força pedido ao sistema
+    ['quantos processos o Albert Einstein tem?', null],
+    ['me manda em excel os processos do Albert Einstein em análise', null], // relatório → interpretação
+    ['', null],
+  ];
+  for (const [frase, esperado] of casos) assert.equal(atalhoDaFrase(frase), esperado, frase);
+});
+
+test('com pedido esperando sim/não, a resposta vem antes de qualquer atalho', () => {
+  const p = { confirmacaoPendente: true };
+  assert.equal(atalhoDaFrase('sim, em excel', p), null); // antes exportava a resposta anterior
+  assert.equal(atalhoDaFrase('não, manda em planilha', p), null);
+  assert.equal(atalhoDaFrase('me lembra amanhã às 9h de ligar', p), null); // lembrete espera o pedido
+  assert.equal(atalhoDaFrase('me manda em excel', p), 'excel'); // não é sim/não: atalho vale
+  assert.equal(atalhoDaFrase('#rotinas', p), 'listar_rotinas');
+  assert.equal(atalhoDaFrase('sim, em excel'), 'excel'); // sem pedido pendente: é só "isso em excel"
+});
+
+test('predicados dos atalhos', () => {
+  assert.equal(ehLembrete('me lembre de ligar'), false); // sem quando
+  assert.equal(ehLembrete('me lembre hoje às 15h de ligar'), true);
+  assert.equal(ehSincronizarEmails('vincula os processos'), false);
+  assert.ok(RE_NOVA_TAREFA.test('Sure, nova tarefa: mover o processo 123'));
+  assert.ok(RE_NOVA_TAREFA.test('novo pedido'));
+  assert.equal(RE_NOVA_TAREFA.test('nova tarefinha'), false);
 });

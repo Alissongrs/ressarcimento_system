@@ -19,6 +19,7 @@ import (
 	"html"
 	"log"
 	"regexp"
+	"ressarcimento-backend/leituras"
 	"strings"
 	"time"
 
@@ -131,7 +132,7 @@ func avisarAdmins(db *gorm.DB, msg string) {
 		}
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em avisarAdmins: %v", err)
+		leituras.Registrar("avisarAdmins", err)
 	}
 	rows.Close()
 	for _, id := range ids {
@@ -347,7 +348,7 @@ func ListarExecucoes(db *gorm.DB, idRotina int64, limite int) ([]Execucao, error
 		out = append(out, e)
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em ListarExecucoes: %v", err)
+		leituras.Registrar("ListarExecucoes", err)
 	}
 	return out, nil
 }
@@ -640,7 +641,7 @@ func SincronizarEmails(db *gorm.DB, de, ate time.Time) ResultadoSync {
 		}
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em SincronizarEmails: %v", err)
+		leituras.Registrar("SincronizarEmails", err)
 	}
 	rows.Close()
 	for _, e := range lista {
@@ -734,7 +735,7 @@ func DespacharLembretes() {
 		}
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em DespacharLembretes: %v", err)
+		leituras.Registrar("DespacharLembretes", err)
 	}
 	rows.Close()
 	for _, x := range l {
@@ -786,7 +787,7 @@ func HistoricoUsuario(db *gorm.DB, idUsuario int64, limite int) ([]Evento, error
 		out = append(out, e)
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em HistoricoUsuario: %v", err)
+		leituras.Registrar("HistoricoUsuario", err)
 	}
 	return out, nil
 }

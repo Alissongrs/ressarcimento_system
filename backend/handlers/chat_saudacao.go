@@ -4,10 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"log"
 	"math/rand"
 	"net/http"
 	"os"
+	"ressarcimento-backend/leituras"
 	"sort"
 	"strconv"
 	"strings"
@@ -173,7 +173,7 @@ SELECT COALESCE(p.concessionaria,'?'), COUNT(*), MAX(c.dias_sem_retorno)
 			}
 		}
 		if err := rows.Err(); err != nil {
-			log.Printf("[banco] leitura interrompida em resumoPrazosSR: %v", err)
+			leituras.Registrar("resumoPrazosSR", err)
 		}
 	}
 	return sb.String()

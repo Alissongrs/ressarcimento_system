@@ -21,8 +21,8 @@ package v2
 
 import (
 	"database/sql"
-	"log"
 	"net/http"
+	"ressarcimento-backend/leituras"
 	"strconv"
 	"strings"
 
@@ -110,7 +110,7 @@ SELECT COALESCE(e.nome,''),
 			}
 		}
 		if err := rows.Err(); err != nil {
-			log.Printf("[banco] leitura interrompida em AssistenteProcesso: %v", err)
+			leituras.Registrar("AssistenteProcesso", err)
 		}
 	}
 
@@ -277,7 +277,7 @@ SELECT f.forma_devolucao, COUNT(*)
 			}
 		}
 		if err := frows.Err(); err != nil {
-			log.Printf("[banco] leitura interrompida em AssistenteCliente: %v", err)
+			leituras.Registrar("AssistenteCliente", err)
 		}
 	}
 

@@ -2,8 +2,8 @@ package v2
 
 import (
 	"database/sql"
-	"log"
 	"net/http"
+	"ressarcimento-backend/leituras"
 
 	"github.com/gin-gonic/gin"
 )
@@ -256,7 +256,7 @@ ORDER BY p.id_processo`
 		})
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em ExportAuditoria: %v", err)
+		leituras.Registrar("ExportAuditoria", err)
 	}
 
 	// --- Devoluções (aba Financeiro): uma linha por devolução do FT_FLUXO_RESSARCIMENTO ---
@@ -332,7 +332,7 @@ ORDER BY f.id_processo, f.data_devolucao`
 		})
 	}
 	if err := devRows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em ExportAuditoria: %v", err)
+		leituras.Registrar("ExportAuditoria", err)
 	}
 
 	c.JSON(http.StatusOK, gin.H{"items": items, "devolucoes": devolucoes, "total": len(items)})

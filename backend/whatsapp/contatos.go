@@ -8,6 +8,7 @@ package whatsapp
 import (
 	"context"
 	"log"
+	"ressarcimento-backend/leituras"
 	"strings"
 	"time"
 
@@ -79,7 +80,7 @@ func AtualizarNomesContatos() (int, error) {
 		}
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em AtualizarNomesContatos: %v", err)
+		leituras.Registrar("AtualizarNomesContatos", err)
 	}
 	rows.Close()
 	n := 0

@@ -8,8 +8,8 @@ package v2
 //   POST /api/v2/rotinas/saude/aviso/testar    → { ok, canais }
 
 import (
-	"log"
 	"net/http"
+	"ressarcimento-backend/leituras"
 	"strconv"
 	"time"
 
@@ -53,7 +53,7 @@ func RotinasSaude(c *gin.Context) {
 			}
 		}
 		if err := rows.Err(); err != nil {
-			log.Printf("[banco] leitura interrompida em RotinasSaude: %v", err)
+			leituras.Registrar("RotinasSaude", err)
 		}
 		rows.Close()
 	}

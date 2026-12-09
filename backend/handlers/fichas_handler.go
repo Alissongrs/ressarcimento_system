@@ -2,8 +2,8 @@ package handlers
 
 import (
 	"fmt"
-	"log"
 	"net/http"
+	"ressarcimento-backend/leituras"
 	"strconv"
 	"strings"
 	"time"
@@ -411,7 +411,7 @@ func queryFichaSQL(c *gin.Context, ficha string) {
 		result = append(result, row)
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em queryFichaSQL: %v", err)
+		leituras.Registrar("queryFichaSQL", err)
 	}
 	if result == nil {
 		result = []map[string]any{}
@@ -483,7 +483,7 @@ func GetAnotacoesCampo(c *gin.Context) {
 		}
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em GetAnotacoesCampo: %v", err)
+		leituras.Registrar("GetAnotacoesCampo", err)
 	}
 	if items == nil {
 		items = []Item{}
@@ -699,7 +699,7 @@ func GetUCFaturas(c *gin.Context) {
 		result = append(result, row)
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em GetUCFaturas: %v", err)
+		leituras.Registrar("GetUCFaturas", err)
 	}
 	if result == nil {
 		result = []map[string]any{}
@@ -854,7 +854,7 @@ func GetUCsResumo(c *gin.Context) {
 		}
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em GetUCsResumo: %v", err)
+		leituras.Registrar("GetUCsResumo", err)
 	}
 	if ucs == nil {
 		ucs = []UCResumo{}
@@ -1010,7 +1010,7 @@ func GetUCConsumoChart(c *gin.Context) {
 		raw = append(raw, p)
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em GetUCConsumoChart: %v", err)
+		leituras.Registrar("GetUCConsumoChart", err)
 	}
 
 	media := 0.0
@@ -1193,7 +1193,7 @@ func GetProcessoVinculado(c *gin.Context) {
 		}
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em GetProcessoVinculado: %v", err)
+		leituras.Registrar("GetProcessoVinculado", err)
 	}
 	if processos == nil {
 		processos = []processoVinculadoItem{}
@@ -1219,7 +1219,7 @@ func GetProcessoVinculado(c *gin.Context) {
 					}
 				}
 				if err := fatRows.Err(); err != nil {
-					log.Printf("[banco] leitura interrompida em GetProcessoVinculado: %v", err)
+					leituras.Registrar("GetProcessoVinculado", err)
 				}
 			}
 		}
@@ -1426,7 +1426,7 @@ func GetFaturasAnalisadas(c *gin.Context) {
 		}
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em GetFaturasAnalisadas: %v", err)
+		leituras.Registrar("GetFaturasAnalisadas", err)
 	}
 	if result == nil {
 		result = []FaturaAnalisada{}
@@ -1644,7 +1644,7 @@ func ResetFaturaIA(c *gin.Context) {
 			}
 		}
 		if err := rows.Err(); err != nil {
-			log.Printf("[banco] leitura interrompida em ResetFaturaIA: %v", err)
+			leituras.Registrar("ResetFaturaIA", err)
 		}
 	case len(body.IDs) > 0:
 		ids = body.IDs
@@ -1767,7 +1767,7 @@ func GetResumoClientes(c *gin.Context) {
 		}
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em GetResumoClientes: %v", err)
+		leituras.Registrar("GetResumoClientes", err)
 	}
 	if clientes == nil {
 		clientes = []ClienteResumo{}
@@ -1861,7 +1861,7 @@ func GetClienteIAFaturas(c *gin.Context) {
 		}
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em GetClienteIAFaturas: %v", err)
+		leituras.Registrar("GetClienteIAFaturas", err)
 	}
 	if faturas == nil {
 		faturas = []FaturaIA{}
@@ -1898,7 +1898,7 @@ func ListUCsEmProcesso(c *gin.Context) {
 		}
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em ListUCsEmProcesso: %v", err)
+		leituras.Registrar("ListUCsEmProcesso", err)
 	}
 	if ucs == nil {
 		ucs = []string{}

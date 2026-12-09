@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"net/http"
+	"ressarcimento-backend/leituras"
 	"strconv"
 
 	"ressarcimento-backend/database"
@@ -80,6 +81,9 @@ func HistoricoRecent(c *gin.Context) {
 		); err == nil {
 			out = append(out, it)
 		}
+	}
+	if err := rows.Err(); err != nil {
+		leituras.Registrar("HistoricoRecent", err)
 	}
 	if out == nil {
 		out = []HistoricoItemDTO{}

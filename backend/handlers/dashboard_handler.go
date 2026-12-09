@@ -3,6 +3,7 @@ package handlers
 import (
 	"database/sql"
 	"net/http"
+	"ressarcimento-backend/leituras"
 	"sort"
 	"strconv"
 	"strings"
@@ -290,6 +291,9 @@ func (h *DashboardHandler) MovimentacoesUltimas24h(c *gin.Context) {
 		}
 
 		out = append(out, it)
+	}
+	if err := rows.Err(); err != nil {
+		leituras.Registrar("MovimentacoesUltimas24h", err)
 	}
 
 	if out == nil {

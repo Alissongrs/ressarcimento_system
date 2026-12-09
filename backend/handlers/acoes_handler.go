@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"net/http"
+	"ressarcimento-backend/leituras"
 	"strconv"
 	"strings"
 	"sync"
@@ -171,6 +172,9 @@ LIMIT 100`
 				DataBase:       dataBase.Format(time.RFC3339),
 			})
 		}
+		if err := rows.Err(); err != nil {
+			leituras.Registrar("func literal", err)
+		}
 	}()
 
 	// ─── Categoria 2: Sem movimentação ───────────────────────────────────────
@@ -229,6 +233,9 @@ LIMIT 50`
 				UltimaMovimento: ultimaMov.Format(time.RFC3339),
 			})
 		}
+		if err := rows.Err(); err != nil {
+			leituras.Registrar("func literal", err)
+		}
 	}()
 
 	// ─── Categoria 3: Aguardando resposta ────────────────────────────────────
@@ -286,6 +293,9 @@ LIMIT 50`
 				UltimaMovimento: ultimaMov.Format(time.RFC3339),
 			})
 		}
+		if err := rows.Err(); err != nil {
+			leituras.Registrar("func literal", err)
+		}
 	}()
 
 	// ─── Categoria 4: Emails não lidos (apenas se userID disponível) ─────────
@@ -333,6 +343,9 @@ LIMIT 20`
 				Cliente:     strings.TrimSpace(cliente),
 				CountEmails: countEmails,
 			})
+		}
+		if err := rows.Err(); err != nil {
+			leituras.Registrar("func literal", err)
 		}
 	}()
 

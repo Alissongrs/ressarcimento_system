@@ -3,7 +3,7 @@ package handlers
 import (
 	"database/sql"
 	"fmt"
-	"log"
+	"ressarcimento-backend/leituras"
 	"sort"
 	"strings"
 )
@@ -179,7 +179,7 @@ func RelatorioAuditoria(sqlDB *sql.DB, iniISO, fimISO string) (*RelAuditoria, er
 			}
 		}
 		if err := rows.Err(); err != nil {
-			log.Printf("[banco] leitura interrompida em RelatorioAuditoria: %v", err)
+			leituras.Registrar("RelatorioAuditoria", err)
 		}
 		rows.Close()
 	}
@@ -282,7 +282,7 @@ func RelatorioAuditoria(sqlDB *sql.DB, iniISO, fimISO string) (*RelAuditoria, er
 		}
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em RelatorioAuditoria: %v", err)
+		leituras.Registrar("RelatorioAuditoria", err)
 	}
 
 	return &RelAuditoria{

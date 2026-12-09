@@ -21,6 +21,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"ressarcimento-backend/leituras"
 	"strings"
 	"time"
 )
@@ -345,7 +346,7 @@ func ChecarDivergenciasStatus() {
 		}
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em ChecarDivergenciasStatus: %v", err)
+		leituras.Registrar("ChecarDivergenciasStatus", err)
 	}
 	rows.Close()
 	msg := fmt.Sprintf("%d processo(s) com status diferente do histórico. Confira em Tarefas do sistema → Status × histórico.", len(lista))

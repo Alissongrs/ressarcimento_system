@@ -18,11 +18,11 @@ package handlers
 import (
 	"database/sql"
 	"fmt"
-	"log"
 	"math"
 	"net/http"
 	"os"
 	"regexp"
+	"ressarcimento-backend/leituras"
 	"sort"
 	"strconv"
 	"strings"
@@ -273,7 +273,7 @@ func avaliarRegrasAgua(db *sql.DB, desde time.Time, empresas []int64) (*aguaRegr
 		}
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em avaliarRegrasAgua: %v", err)
+		leituras.Registrar("avaliarRegrasAgua", err)
 	}
 	rows.Close()
 	// rejeitados com chave (desde 03/11/2026): não voltam nunca
@@ -289,7 +289,7 @@ func avaliarRegrasAgua(db *sql.DB, desde time.Time, empresas []int64) (*aguaRegr
 			}
 		}
 		if err := rr.Err(); err != nil {
-			log.Printf("[banco] leitura interrompida em avaliarRegrasAgua: %v", err)
+			leituras.Registrar("avaliarRegrasAgua", err)
 		}
 		rr.Close()
 	}

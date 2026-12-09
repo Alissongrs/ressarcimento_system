@@ -15,8 +15,8 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"log"
 	"net/http"
+	"ressarcimento-backend/leituras"
 	"sort"
 	"strings"
 	"sync"
@@ -146,7 +146,7 @@ func carregarCarteira() ([]carteiraItem, error) {
 			}
 		}
 		if err := fr.Err(); err != nil {
-			log.Printf("[banco] leitura interrompida em carregarCarteira: %v", err)
+			leituras.Registrar("carregarCarteira", err)
 		}
 	}
 	out := make([]carteiraItem, 0, len(ordem))

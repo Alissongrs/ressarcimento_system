@@ -8,8 +8,8 @@ package handlers
 
 import (
 	"fmt"
-	"log"
 	"regexp"
+	"ressarcimento-backend/leituras"
 	"strings"
 
 	"ressarcimento-backend/database"
@@ -86,7 +86,7 @@ func fetchFaturasByUC(uc string) string {
 			n++
 		}
 		if err := rows.Err(); err != nil {
-			log.Printf("[banco] leitura interrompida em fetchFaturasByUC: %v", err)
+			leituras.Registrar("fetchFaturasByUC", err)
 		}
 		rows.Close()
 		if n > 0 {
@@ -126,7 +126,7 @@ func fetchFaturasByUC(uc string) string {
 			n++
 		}
 		if err := rows.Err(); err != nil {
-			log.Printf("[banco] leitura interrompida em fetchFaturasByUC: %v", err)
+			leituras.Registrar("fetchFaturasByUC", err)
 		}
 		rows.Close()
 	}

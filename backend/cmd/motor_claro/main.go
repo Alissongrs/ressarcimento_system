@@ -19,6 +19,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"ressarcimento-backend/leituras"
 	"strings"
 	"time"
 
@@ -127,7 +128,7 @@ func main() {
 		}
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em main: %v", err)
+		leituras.Registrar("main", err)
 	}
 	rows.Close()
 	log.Printf("[motor_claro] %d distribuidoras", len(dists))
@@ -198,7 +199,7 @@ func main() {
 				}
 			}
 			if err := mr.Err(); err != nil {
-				log.Printf("[banco] leitura interrompida em main: %v", err)
+				leituras.Registrar("main", err)
 			}
 			mr.Close()
 		}

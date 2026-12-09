@@ -5,8 +5,8 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"log"
 	"net/http"
+	"ressarcimento-backend/leituras"
 	"strconv"
 	"strings"
 	"time"
@@ -180,7 +180,7 @@ func CompararMedidoresUCHandler(c *gin.Context) {
 		}
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em CompararMedidoresUCHandler: %v", err)
+		leituras.Registrar("CompararMedidoresUCHandler", err)
 	}
 	rows.Close()
 
@@ -668,7 +668,7 @@ func CompararLeiturasUCHandler(c *gin.Context) {
 		}
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em CompararLeiturasUCHandler: %v", err)
+		leituras.Registrar("CompararLeiturasUCHandler", err)
 	}
 	rows.Close()
 

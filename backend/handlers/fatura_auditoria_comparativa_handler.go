@@ -18,10 +18,10 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"log"
 	"math"
 	"net/http"
 	"regexp"
+	"ressarcimento-backend/leituras"
 	"strings"
 	"unicode"
 
@@ -597,7 +597,7 @@ func carregarSerieHistorico(codigoUC string) []map[string]any {
 		}
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em carregarSerieHistorico: %v", err)
+		leituras.Registrar("carregarSerieHistorico", err)
 	}
 	// devolve em ordem cronológica (mais antigo → mais recente)
 	for i, j := 0, len(out)-1; i < j; i, j = i+1, j-1 {

@@ -10,6 +10,7 @@ import (
 	"database/sql"
 	"fmt"
 	"log"
+	"ressarcimento-backend/leituras"
 	"sync"
 	"time"
 
@@ -122,7 +123,7 @@ func rodarBusca(c *whatsmeow.Client, soChat string) {
 		}
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em rodarBusca: %v", err)
+		leituras.Registrar("rodarBusca", err)
 	}
 	rows.Close()
 	progMu.Lock()

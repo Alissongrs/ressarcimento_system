@@ -9,8 +9,8 @@ package handlers
 import (
 	"database/sql"
 	"encoding/json"
-	"log"
 	"regexp"
+	"ressarcimento-backend/leituras"
 	"strconv"
 	"strings"
 )
@@ -68,7 +68,7 @@ func carregarProcessosCobertos(sqlDB *sql.DB) (map[string]map[string]bool, error
 		}
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em carregarProcessosCobertos: %v", err)
+		leituras.Registrar("carregarProcessosCobertos", err)
 	}
 	return out, nil
 }
@@ -362,7 +362,7 @@ func filtrarPorProcessosExistentes(sqlDB *sql.DB, res map[int64]ResultadoDesvio)
 		}
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em filtrarPorProcessosExistentes: %v", err)
+		leituras.Registrar("filtrarPorProcessosExistentes", err)
 	}
 	return out
 }

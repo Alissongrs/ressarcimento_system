@@ -10,7 +10,7 @@ package empresas
 import (
 	"context"
 	"database/sql"
-	"log"
+	"ressarcimento-backend/leituras"
 	"strings"
 	"sync"
 	"time"
@@ -81,7 +81,7 @@ func carregar(ctx context.Context, db *sql.DB) []empresa {
 		l = append(l, e)
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em carregar: %v", err)
+		leituras.Registrar("carregar", err)
 	}
 	cache, cacheEm = l, time.Now()
 	return cache

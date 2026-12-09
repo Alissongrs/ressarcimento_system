@@ -8,9 +8,9 @@ package handlers
 import (
 	"database/sql"
 	"encoding/json"
-	"log"
 	"net/http"
 	"regexp"
+	"ressarcimento-backend/leituras"
 	"strconv"
 	"strings"
 
@@ -98,7 +98,7 @@ func ListarTarefasVPS(c *gin.Context) {
 		hist = append(hist, e)
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em ListarTarefasVPS: %v", err)
+		leituras.Registrar("ListarTarefasVPS", err)
 	}
 	c.JSON(http.StatusOK, gin.H{"tarefas": tarefasVPS, "execucoes": hist})
 }

@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"fmt"
 	"log"
+	"ressarcimento-backend/leituras"
 
 	"github.com/joho/godotenv"
 	"ressarcimento-backend/database"
@@ -79,7 +80,7 @@ func dump(db *sql.DB) {
 		}
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em dump: %v", err)
+		leituras.Registrar("dump", err)
 	}
 }
 

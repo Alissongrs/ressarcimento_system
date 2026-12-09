@@ -45,3 +45,40 @@ export function montarPedidoIA(it, original) {
   if (s.split('\n')[0].trim().toLowerCase() !== orig.toLowerCase()) s += `\n[Texto original do usuário] ${orig}`;
   return s;
 }
+
+// ── Atalhos do chat da equipe, na ORDEM em que valem (09/12/2026) ──────────────────────────────────────
+// Antes cada atalho era um "if" solto no GlobalChatWidget e a ordem só existia ali. Agora a ordem está aqui
+// e o teste cobre os conflitos. Defeito corrigido: com um pedido esperando "sim/não", "sim, em excel" caía
+// no atalho do Excel (exportava a resposta anterior) em vez de confirmar o pedido.
+
+// "nova tarefa / novo pedido / nova solicitação" (opcionalmente com "sure," antes) = #sistema
+export const RE_NOVA_TAREFA = /^\s*(?:(?:oi|ol[aá]|ei)?[,\s]*sure[,\s]+)?(nova\s+tarefa|novo\s+pedido|nova\s+solicita[cç][aã]o)(?![a-zà-ú])[\s:,.\-–—]*/i;
+
+// ehLembrete: "me lembra amanhã às 9h de…", "lembrete para a Luana segunda…" (pede quando).
+export function ehLembrete(frase) {
+  const q = String(frase || '');
+  return /\blembrete\b|\blembr(e|ar)\b|\bme lembr/i.test(q)
+    && /\b(para|pra|me)\b/i.test(q)
+    && /amanh|hoje|\bàs?\b|\bas\b|\d{1,2}\s*[:h]|\d{1,2}\/\d{1,2}|segunda|ter[cç]a|quarta|quinta|sexta|s[aá]bado|domingo/i.test(q);
+}
+
+// ehSincronizarEmails: "sincroniza os e-mails", "por favor, vincular os emails…".
+export function ehSincronizarEmails(frase) {
+  return /^\s*(por favor,?\s*)?(sincroniz|vincul)\w*\b.*e-?mails?/i.test(String(frase || ''));
+}
+
+// atalhoDaFrase: o primeiro atalho que vale para a frase, ou null (segue para pedido/interpretação/Q&A).
+//   confirmacaoPendente: há pedido ou reversão esperando "sim/não".
+export function atalhoDaFrase(frase, { confirmacaoPendente = false } = {}) {
+  const q = String(frase || '').trim();
+  if (!q) return null;
+  if (confirmacaoPendente && /^\s*(sim|n[ãa]o)\b/i.test(q)) return null; // resposta ao pedido vem primeiro
+  if (ehSoPedidoDeExcel(q)) return 'excel';
+  if (/^#rotinas\b/i.test(q)) return 'listar_rotinas';
+  if (/^#rotina\b/i.test(q)) return 'rotina';
+  if (!confirmacaoPendente && !/^[#@]sistema\b/i.test(q)) {
+    if (ehLembrete(q)) return 'lembrete';
+    if (ehSincronizarEmails(q)) return 'sincronizar_emails';
+  }
+  return null;
+}

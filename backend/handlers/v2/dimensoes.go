@@ -3,6 +3,7 @@ package v2
 import (
 	"database/sql"
 	"net/http"
+	"ressarcimento-backend/leituras"
 
 	"github.com/gin-gonic/gin"
 )
@@ -68,6 +69,9 @@ func GetDimensoes(c *gin.Context) {
 		}
 		etapas = append(etapas, e)
 	}
+	if err := rows.Err(); err != nil {
+		leituras.Registrar("GetDimensoes", err)
+	}
 	rows.Close()
 	out["etapas"] = etapas
 
@@ -110,6 +114,9 @@ func GetDimensoes(c *gin.Context) {
 		}
 		prios = append(prios, p)
 	}
+	if err := rows.Err(); err != nil {
+		leituras.Registrar("GetDimensoes", err)
+	}
 	rows.Close()
 	out["prioridades"] = prios
 
@@ -137,6 +144,9 @@ func GetDimensoes(c *gin.Context) {
 		f.RequerDadosBancarios = requer == 1
 		formas = append(formas, f)
 	}
+	if err := rows.Err(); err != nil {
+		leituras.Registrar("GetDimensoes", err)
+	}
 	rows.Close()
 	out["formas_devolucao"] = formas
 
@@ -161,6 +171,9 @@ func GetDimensoes(c *gin.Context) {
 		}
 		dists = append(dists, d)
 	}
+	if err := rows.Err(); err != nil {
+		leituras.Registrar("GetDimensoes", err)
+	}
 	rows.Close()
 	out["distribuidoras"] = dists
 
@@ -178,6 +191,9 @@ func GetDimensoes(c *gin.Context) {
 			if err := rows.Scan(&ci.Nome); err == nil {
 				clientes = append(clientes, ci)
 			}
+		}
+		if err := rows.Err(); err != nil {
+			leituras.Registrar("GetDimensoes", err)
 		}
 		rows.Close()
 	}
@@ -211,6 +227,9 @@ func GetDimensoes(c *gin.Context) {
 			return
 		}
 		subs = append(subs, s)
+	}
+	if err := rows.Err(); err != nil {
+		leituras.Registrar("GetDimensoes", err)
 	}
 	rows.Close()
 	out["subtipos_irregularidade"] = subs
@@ -272,6 +291,9 @@ SELECT id_empresa_percentual, cod_empresa, COALESCE(nome_empresa, '') AS nome_em
 				e.Vigencias = append(e.Vigencias, v)
 			}
 		}
+		if err := rows.Err(); err != nil {
+			leituras.Registrar("GetDimensoes", err)
+		}
 		rows.Close()
 	}
 	percEmpresas := make([]empPercOut, 0, len(mapEmp))
@@ -301,6 +323,9 @@ SELECT id_empresa_percentual, cod_empresa, COALESCE(nome_empresa, '') AS nome_em
 			return
 		}
 		canais = append(canais, ch)
+	}
+	if err := rows.Err(); err != nil {
+		leituras.Registrar("GetDimensoes", err)
 	}
 	rows.Close()
 	out["canais_comunicacao"] = canais

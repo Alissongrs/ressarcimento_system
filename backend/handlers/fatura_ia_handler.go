@@ -15,9 +15,9 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"log"
 	"net/http"
 	"os"
+	"ressarcimento-backend/leituras"
 	"strconv"
 	"strings"
 	"time"
@@ -71,6 +71,9 @@ func carregarFaturaCompactaT(id, fonte string) (map[string]interface{}, error) {
 	defer rows.Close()
 	cols, _ := rows.Columns()
 	if !rows.Next() {
+		if err := rows.Err(); err != nil {
+			return nil, err // leitura interrompida, não "não achou"
+		}
 		return nil, sql.ErrNoRows
 	}
 	vals := make([]interface{}, len(cols))
@@ -372,7 +375,7 @@ func GetChatFatura(c *gin.Context) {
 				msgs = append(msgs, gin.H{"role": role, "content": content, "created_at": criado.String})
 			}
 			if err := rows.Err(); err != nil {
-				log.Printf("[banco] leitura interrompida em GetChatFatura: %v", err)
+				leituras.Registrar("GetChatFatura", err)
 			}
 		}
 	}
@@ -413,7 +416,7 @@ func ChatFatura(c *gin.Context) {
 			hist = append(hist, map[string]string{"role": role, "content": content})
 		}
 		if err := rows.Err(); err != nil {
-			log.Printf("[banco] leitura interrompida em ChatFatura: %v", err)
+			leituras.Registrar("ChatFatura", err)
 		}
 	}
 

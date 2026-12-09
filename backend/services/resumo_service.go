@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"ressarcimento-backend/leituras"
 	"strings"
 	"sync"
 	"time"
@@ -158,6 +159,11 @@ func (s *ResumoService) buildPrompt(ctx context.Context, processoID int64) (syst
 		var it item
 		_ = rows.Scan(&it.Data, &it.Etapa, &it.Sub, &it.Coment, &it.Tipo)
 		arr = append(arr, it)
+	}
+	if rows != nil {
+		if err := rows.Err(); err != nil {
+			leituras.Registrar("historico do processo (resumo)", err)
+		}
 	}
 
 	payload := map[string]any{
@@ -341,6 +347,9 @@ func (s *ResumoService) buildBatchPrompt(ctx context.Context, ids []int64) (syst
 			arr = append(arr, it)
 		}
 		if rows != nil {
+			if err := rows.Err(); err != nil {
+				leituras.Registrar("historico do processo (resumo)", err)
+			}
 			rows.Close()
 		}
 		items[pid] = map[string]any{

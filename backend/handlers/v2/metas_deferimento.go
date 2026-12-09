@@ -2,8 +2,8 @@ package v2
 
 import (
 	"database/sql"
-	"log"
 	"net/http"
+	"ressarcimento-backend/leituras"
 	"strconv"
 	"time"
 
@@ -119,7 +119,7 @@ SELECT YEAR(e.dt)  AS ano,
 		hist = append(hist, m)
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em GetMetasDeferimento: %v", err)
+		leituras.Registrar("GetMetasDeferimento", err)
 	}
 
 	now := time.Now()
@@ -222,7 +222,7 @@ SELECT COALESCE(NULLIF(TRIM(p.cliente), ''), '(sem cliente)') AS empresa,
 		totRepasse += e.Repasse
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em GetMetasDeferimentoDetalhe: %v", err)
+		leituras.Registrar("GetMetasDeferimentoDetalhe", err)
 	}
 
 	c.JSON(http.StatusOK, gin.H{

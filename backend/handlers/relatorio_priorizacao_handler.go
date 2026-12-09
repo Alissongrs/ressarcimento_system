@@ -16,6 +16,7 @@ import (
 	"math"
 	"net/http"
 	"regexp"
+	"ressarcimento-backend/leituras"
 	"sort"
 	"strconv"
 	"strings"
@@ -238,7 +239,7 @@ func carregarPriorizacao(db *sql.DB, encerrados bool) (*priorizacaoDados, error)
 			}
 		}
 		if err := r.Err(); err != nil {
-			log.Printf("[banco] leitura interrompida em carregarPriorizacao: %v", err)
+			leituras.Registrar("carregarPriorizacao", err)
 		}
 		r.Close()
 	} else {
@@ -272,7 +273,7 @@ func carregarPriorizacao(db *sql.DB, encerrados bool) (*priorizacaoDados, error)
 			}
 		}
 		if err := r.Err(); err != nil {
-			log.Printf("[banco] leitura interrompida em carregarPriorizacao: %v", err)
+			leituras.Registrar("carregarPriorizacao", err)
 		}
 		r.Close()
 	} else {
@@ -295,7 +296,7 @@ func carregarPriorizacao(db *sql.DB, encerrados bool) (*priorizacaoDados, error)
 			}
 		}
 		if err := r.Err(); err != nil {
-			log.Printf("[banco] leitura interrompida em carregarPriorizacao: %v", err)
+			leituras.Registrar("carregarPriorizacao", err)
 		}
 		r.Close()
 	}
@@ -311,7 +312,7 @@ func carregarPriorizacao(db *sql.DB, encerrados bool) (*priorizacaoDados, error)
 			}
 		}
 		if err := r.Err(); err != nil {
-			log.Printf("[banco] leitura interrompida em carregarPriorizacao: %v", err)
+			leituras.Registrar("carregarPriorizacao", err)
 		}
 		r.Close()
 	}

@@ -4,6 +4,7 @@ import (
 	"log"
 	"net/http"
 	"ressarcimento-backend/database"
+	"ressarcimento-backend/leituras"
 	"ressarcimento-backend/models" // Usaremos o model de Departamento
 
 	"github.com/gin-gonic/gin"
@@ -40,6 +41,9 @@ func GetDepartamentos(c *gin.Context) {
 			continue
 		}
 		departamentos = append(departamentos, d)
+	}
+	if err := rows.Err(); err != nil {
+		leituras.Registrar("GetDepartamentos", err)
 	}
 
 	if len(departamentos) == 0 {

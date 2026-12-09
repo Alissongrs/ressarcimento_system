@@ -3,12 +3,12 @@ package handlers
 import (
 	"database/sql"
 	"fmt"
-	"log"
 	"math"
 	"net/http"
 	"os"
 	"path/filepath"
 	"ressarcimento-backend/database"
+	"ressarcimento-backend/leituras"
 	"ressarcimento-backend/models"
 	"strconv"
 	"strings"
@@ -135,7 +135,7 @@ func GetFaturas(c *gin.Context) {
 				}
 			}
 			if err := rows.Err(); err != nil {
-				log.Printf("[banco] leitura interrompida em GetFaturas: %v", err)
+				leituras.Registrar("GetFaturas", err)
 			}
 			type Item struct {
 				IDFatura     int64   `json:"id_fatura"`
@@ -263,7 +263,7 @@ func GetFaturas(c *gin.Context) {
 			}
 		}
 		if err := rows.Err(); err != nil {
-			log.Printf("[banco] leitura interrompida em GetFaturas: %v", err)
+			leituras.Registrar("GetFaturas", err)
 		}
 
 		type Item struct {
@@ -409,7 +409,7 @@ func GetFaturas(c *gin.Context) {
 		faturas = append(faturas, f)
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em GetFaturas: %v", err)
+		leituras.Registrar("GetFaturas", err)
 	}
 
 	c.JSON(http.StatusOK, gin.H{
@@ -448,7 +448,7 @@ func GetEmpresasParaFiltro(c *gin.Context) {
 				empresas = append(empresas, e)
 			}
 			if err := rows.Err(); err != nil {
-				log.Printf("[banco] leitura interrompida em GetEmpresasParaFiltro: %v", err)
+				leituras.Registrar("GetEmpresasParaFiltro", err)
 			}
 			if len(empresas) > 0 {
 				c.JSON(http.StatusOK, empresas)
@@ -470,7 +470,7 @@ func GetEmpresasParaFiltro(c *gin.Context) {
 				empresas = append(empresas, e)
 			}
 			if err := rows.Err(); err != nil {
-				log.Printf("[banco] leitura interrompida em GetEmpresasParaFiltro: %v", err)
+				leituras.Registrar("GetEmpresasParaFiltro", err)
 			}
 			if len(empresas) > 0 {
 				c.JSON(http.StatusOK, empresas)
@@ -522,6 +522,9 @@ func GetConcessionariasParaFiltro(c *gin.Context) {
 				Sigla:      sigla,
 			})
 		}
+		if err := rows.Err(); err != nil {
+			leituras.Registrar("GetConcessionariasParaFiltro", err)
+		}
 		c.JSON(http.StatusOK, concessionarias)
 		return
 	}
@@ -550,6 +553,9 @@ func GetConcessionariasParaFiltro(c *gin.Context) {
 			CodConcess: 0,
 			Sigla:      sigla,
 		})
+	}
+	if err := fbRows.Err(); err != nil {
+		leituras.Registrar("GetConcessionariasParaFiltro", err)
 	}
 	c.JSON(http.StatusOK, concessionarias)
 }
@@ -590,7 +596,7 @@ func GetTensaoParaFiltro(c *gin.Context) {
 		}
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em GetTensaoParaFiltro: %v", err)
+		leituras.Registrar("GetTensaoParaFiltro", err)
 	}
 	c.JSON(http.StatusOK, tensoes)
 }
@@ -649,7 +655,7 @@ func GetFaturasAnos(c *gin.Context) {
 		}
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em GetFaturasAnos: %v", err)
+		leituras.Registrar("GetFaturasAnos", err)
 	}
 	c.JSON(http.StatusOK, gin.H{"anos": out})
 }

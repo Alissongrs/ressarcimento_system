@@ -7,6 +7,7 @@ import (
 	"log"
 	"os"
 	"regexp"
+	"ressarcimento-backend/leituras"
 	"sort"
 	"strconv"
 	"strings"
@@ -201,7 +202,7 @@ func main() {
 		}
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em main: %v", err)
+		leituras.Registrar("main", err)
 	}
 
 	out := map[string]any{
@@ -229,7 +230,7 @@ func columns(db *sql.DB) map[string]bool {
 		}
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em columns: %v", err)
+		leituras.Registrar("columns", err)
 	}
 	return out
 }

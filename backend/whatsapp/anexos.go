@@ -19,6 +19,7 @@ import (
 	"mime"
 	"os"
 	"path/filepath"
+	"ressarcimento-backend/leituras"
 	"strings"
 	"time"
 
@@ -344,7 +345,7 @@ func RetentarAnexos() (int, int) {
 		n++
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em RetentarAnexos: %v", err)
+		leituras.Registrar("RetentarAnexos", err)
 	}
 	return n, pedidas
 }
@@ -376,7 +377,7 @@ func pedirCopiasSemProto(db *sql.DB) int {
 		}
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em pedirCopiasSemProto: %v", err)
+		leituras.Registrar("pedirCopiasSemProto", err)
 	}
 	rows.Close()
 	go func() {

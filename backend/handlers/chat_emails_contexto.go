@@ -2,8 +2,8 @@ package handlers
 
 import (
 	"fmt"
-	"log"
 	"regexp"
+	"ressarcimento-backend/leituras"
 	"strconv"
 	"strings"
 	"time"
@@ -128,7 +128,7 @@ func buildEmailsContext(question string) string {
 			n++
 		}
 		if err := rows.Err(); err != nil {
-			log.Printf("[banco] leitura interrompida em func literal: %v", err)
+			leituras.Registrar("func literal", err)
 		}
 	}
 	listar("recebido", 60)

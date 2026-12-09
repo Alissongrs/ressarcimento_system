@@ -2,8 +2,8 @@ package v2
 
 import (
 	"database/sql"
-	"log"
 	"net/http"
+	"ressarcimento-backend/leituras"
 	"strconv"
 
 	"github.com/gin-gonic/gin"
@@ -83,7 +83,7 @@ SELECT v.id_empresa_percentual, v.cod_empresa,
 		items = append(items, it)
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em ListEmpresasPercentualVigentes: %v", err)
+		leituras.Registrar("ListEmpresasPercentualVigentes", err)
 	}
 	c.JSON(http.StatusOK, gin.H{"items": items})
 }
@@ -168,7 +168,7 @@ SELECT id_empresa_percentual,
 		vigencias = append(vigencias, v)
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em GetEmpresaPercentualHistorico: %v", err)
+		leituras.Registrar("GetEmpresaPercentualHistorico", err)
 	}
 
 	c.JSON(http.StatusOK, gin.H{

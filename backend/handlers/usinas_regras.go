@@ -18,10 +18,10 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"log"
 	"math"
 	"net/http"
 	"regexp"
+	"ressarcimento-backend/leituras"
 	"sort"
 	"strconv"
 	"strings"
@@ -103,7 +103,7 @@ func selecaoRegras(db *sql.DB, conjunto string) (map[string]bool, bool) {
 			}
 		}
 		if err := rows.Err(); err != nil {
-			log.Printf("[banco] leitura interrompida em selecaoRegras: %v", err)
+			leituras.Registrar("selecaoRegras", err)
 		}
 		rows.Close()
 		var n int
@@ -129,7 +129,7 @@ func catalogoRegras(db *sql.DB) []fichaRegra {
 			}
 		}
 		if err := rows.Err(); err != nil {
-			log.Printf("[banco] leitura interrompida em catalogoRegras: %v", err)
+			leituras.Registrar("catalogoRegras", err)
 		}
 		rows.Close()
 	}
@@ -378,7 +378,7 @@ func carregarFaturasUsinasOnde(db *sql.DB, onde string, args ...any) (map[string
 		}
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em carregarFaturasUsinasOnde: %v", err)
+		leituras.Registrar("carregarFaturasUsinasOnde", err)
 	}
 	rows.Close()
 	ir, err := db.Query(`SELECT i.id_fatura, COALESCE(i.descricao,''), COALESCE(i.componente,''), COALESCE(i.posto,''),
@@ -396,7 +396,7 @@ func carregarFaturasUsinasOnde(db *sql.DB, onde string, args ...any) (map[string
 		}
 	}
 	if err := ir.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em carregarFaturasUsinasOnde: %v", err)
+		leituras.Registrar("carregarFaturasUsinasOnde", err)
 	}
 	ir.Close()
 	mr, err := db.Query(`SELECT m.id_fatura, COALESCE(m.grandeza,''), COALESCE(m.posto,''), COALESCE(m.medidor,''),
@@ -415,7 +415,7 @@ func carregarFaturasUsinasOnde(db *sql.DB, onde string, args ...any) (map[string
 		}
 	}
 	if err := mr.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em carregarFaturasUsinasOnde: %v", err)
+		leituras.Registrar("carregarFaturasUsinasOnde", err)
 	}
 	mr.Close()
 	gr, err := db.Query(`SELECT g.id_fatura, COALESCE(g.tipo,''), COALESCE(g.posto,''), g.kwh, COALESCE(g.ref_expiracao,''),
@@ -433,7 +433,7 @@ func carregarFaturasUsinasOnde(db *sql.DB, onde string, args ...any) (map[string
 		}
 	}
 	if err := gr.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em carregarFaturasUsinasOnde: %v", err)
+		leituras.Registrar("carregarFaturasUsinasOnde", err)
 	}
 	gr.Close()
 	for _, f := range fats {

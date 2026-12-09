@@ -5,10 +5,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"log"
 	"net/http"
 	"os"
 	"ressarcimento-backend/database"
+	"ressarcimento-backend/leituras"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -237,7 +237,7 @@ func PrecalcularScoresHandler(c *gin.Context) {
 		}
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em PrecalcularScoresHandler: %v", err)
+		leituras.Registrar("PrecalcularScoresHandler", err)
 	}
 	rows.Close()
 

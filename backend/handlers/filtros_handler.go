@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"net/http"
+	"ressarcimento-backend/leituras"
 	"strings"
 
 	"ressarcimento-backend/database"
@@ -39,6 +40,9 @@ func GetEtapasParaFiltro(c *gin.Context) {
 			}
 		}
 	}
+	if err := rows.Err(); err != nil {
+		leituras.Registrar("GetEtapasParaFiltro", err)
+	}
 	c.JSON(http.StatusOK, out)
 }
 
@@ -71,6 +75,9 @@ func GetSubEtapasParaFiltro(c *gin.Context) {
 				out = append(out, se)
 			}
 		}
+	}
+	if err := rows.Err(); err != nil {
+		leituras.Registrar("GetSubEtapasParaFiltro", err)
 	}
 	c.JSON(http.StatusOK, out)
 }

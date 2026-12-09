@@ -2,9 +2,9 @@ package handlers
 
 import (
 	"database/sql"
-	"log"
 	"net/http"
 	"os"
+	"ressarcimento-backend/leituras"
 	"strconv"
 	"strings"
 	"sync"
@@ -218,7 +218,7 @@ SELECT cc.sessao,
 		}
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em ListarConversas: %v", err)
+		leituras.Registrar("ListarConversas", err)
 	}
 	c.JSON(http.StatusOK, gin.H{"conversas": out, "dias": chatConvDias()})
 }
@@ -268,7 +268,7 @@ func MensagensConversa(c *gin.Context) {
 		}
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em MensagensConversa: %v", err)
+		leituras.Registrar("MensagensConversa", err)
 	}
 	c.JSON(http.StatusOK, gin.H{"mensagens": out})
 }

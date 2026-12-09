@@ -7,6 +7,7 @@ import (
 	"log"
 	"net/http"
 	"ressarcimento-backend/database"
+	"ressarcimento-backend/leituras"
 	"ressarcimento-backend/utils"
 	"strconv"
 	"strings"
@@ -89,6 +90,9 @@ func SalvarFluxoRessarcimento(c *gin.Context) {
 		if err := rows.Scan(&idFluxo); err == nil {
 			existing[idFluxo] = true
 		}
+	}
+	if err := rows.Err(); err != nil {
+		leituras.Registrar("SalvarFluxoRessarcimento", err)
 	}
 
 	for _, item := range request.Itens {
@@ -283,6 +287,9 @@ func BuscarFluxoRessarcimento(c *gin.Context) {
 		item.Valor = utils.FormatBrazilianCurrency(valorDec)
 		item.CreatedAt = createdAt.Format("2006-01-02 15:04:05")
 		itens = append(itens, item)
+	}
+	if err := rows.Err(); err != nil {
+		leituras.Registrar("BuscarFluxoRessarcimento", err)
 	}
 
 	// Se Não há itens, retorna array vazio

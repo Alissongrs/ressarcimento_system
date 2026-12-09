@@ -7,6 +7,7 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"ressarcimento-backend/leituras"
 	"strconv"
 	"strings"
 
@@ -287,6 +288,9 @@ func AdminPlanilhaList(c *gin.Context) {
 			out = append(out, it)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		leituras.Registrar("AdminPlanilhaList", err)
+	}
 
 	// Fallback: se não retornou linhas (variaÃ§ão de dados/ambiente), tentar baseado em FT_REQUISICOES
 	if len(out) == 0 {
@@ -375,6 +379,9 @@ func AdminPlanilhaList(c *gin.Context) {
 				); err == nil {
 					out = append(out, it)
 				}
+			}
+			if err := rows2.Err(); err != nil {
+				leituras.Registrar("AdminPlanilhaList", err)
 			}
 		}
 	}
@@ -586,6 +593,9 @@ func AdminPlanilhaRecalcularColuna(c *gin.Context) {
 		if err := rows.Scan(&pid); err == nil && pid > 0 {
 			ids = append(ids, pid)
 		}
+	}
+	if err := rows.Err(); err != nil {
+		leituras.Registrar("AdminPlanilhaRecalcularColuna", err)
 	}
 
 	tx := db.Begin()
@@ -1069,6 +1079,9 @@ func AdminPlanilhaExport(c *gin.Context) {
 			fmt.Sprintf("%.2f", valorFat),
 		}
 		_ = w.Write(line)
+	}
+	if err := rows.Err(); err != nil {
+		leituras.Registrar("AdminPlanilhaExport", err)
 	}
 	w.Flush()
 }

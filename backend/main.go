@@ -160,7 +160,13 @@ func startScheduler() {
 	s.Every(1).Day().At("06:30").Do(saude.Executar("divergencias_status", services.ChecarDivergenciasStatus))
 	// Tarefa 5b2: pedidos do chat parados há mais de 24h, com erro ou reprovados — todo dia 07:00 avisa os
 	// administradores na tela (Tarefas do sistema → Pedidos do chat lista um a um)
-	s.Every(1).Day().At("07:00").Do(saude.Executar("pedidos_parados", services.ChecarSolicitacoesParadas))
+	if _, err := s.Every(1).Day().At("07:00").Do(saude.Executar("pedidos_parados", services.ChecarSolicitacoesParadas)); err != nil {
+		log.Printf("[agendador] pedidos_parados: %v", err)
+	}
+	// Tarefa 5b3: leituras do banco interrompidas (rows.Err) — de hora em hora vira execução no painel de saúde
+	if _, err := s.Every(1).Hour().Do(saude.ChecarLeituras); err != nil {
+		log.Printf("[agendador] leituras_banco: %v", err)
+	}
 
 	// Tarefa 5a: Atualizar cache de sugestão de cobrança/SR dos processos vencidos (a cada 1 hora)
 	s.Every(1).Hour().Do(handlers.ProcessarCobrancasCache)

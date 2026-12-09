@@ -9,11 +9,11 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"log"
 	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"ressarcimento-backend/leituras"
 	"strings"
 	"time"
 
@@ -267,7 +267,7 @@ func OcrLoteCruzarFDE(c *gin.Context) {
 		}
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em OcrLoteCruzarFDE: %v", err)
+		leituras.Registrar("OcrLoteCruzarFDE", err)
 	}
 	if len(faturas) == 0 {
 		c.JSON(http.StatusOK, gin.H{"encontrada": false, "instalacao": inst})

@@ -10,8 +10,8 @@ package handlers
 
 import (
 	"database/sql"
-	"log"
 	"net/http"
+	"ressarcimento-backend/leituras"
 	"sort"
 	"strconv"
 	"strings"
@@ -75,7 +75,7 @@ func carregarRejeicoesAcer(db *sql.DB, ids []string) map[string]*Rejeicao {
 			r.Usuario, r.Em = usuario, em
 		}
 		if err := rows.Err(); err != nil {
-			log.Printf("[banco] leitura interrompida em carregarRejeicoesAcer: %v", err)
+			leituras.Registrar("carregarRejeicoesAcer", err)
 		}
 		rows.Close()
 	}
@@ -191,7 +191,7 @@ func CalcularAcerPainel(db *sql.DB, sel map[string]bool) (*energiaResultado, err
 			}
 		}
 		if err := rows.Err(); err != nil {
-			log.Printf("[banco] leitura interrompida em CalcularAcerPainel: %v", err)
+			leituras.Registrar("CalcularAcerPainel", err)
 		}
 		rows.Close()
 	}

@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"log"
 	"net/http"
+	"ressarcimento-backend/leituras"
 	"strconv"
 	"strings"
 	"time"
@@ -282,6 +283,9 @@ func ListDesvioKwhFponta(c *gin.Context) {
 			item.UCMatch = int(ucMatch.Int64)
 		}
 		out.Rows = append(out.Rows, item)
+	}
+	if err := rows.Err(); err != nil {
+		leituras.Registrar("ListDesvioKwhFponta", err)
 	}
 
 	out.Total = countDesvioKwhRows(nil, nil)
@@ -562,6 +566,9 @@ func distinctList(column string) []string {
 			out = append(out, strings.TrimSpace(v.String))
 		}
 	}
+	if err := rows.Err(); err != nil {
+		leituras.Registrar("distinctList", err)
+	}
 	return out
 }
 
@@ -585,6 +592,9 @@ func distinctListClientes() []string {
 		if err := rows.Scan(&v); err == nil && v.Valid {
 			out = append(out, strings.TrimSpace(v.String))
 		}
+	}
+	if err := rows.Err(); err != nil {
+		leituras.Registrar("distinctListClientes", err)
 	}
 	return out
 }

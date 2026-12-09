@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"ressarcimento-backend/leituras"
 	"strings"
 
 	"ressarcimento-backend/database"
@@ -192,7 +193,7 @@ WHERE (u.unidade = ? OR u.id_uc = ?);`
 					}
 				}
 				if err := rows.Err(); err != nil {
-					log.Printf("[banco] leitura interrompida em GetUCByNumero: %v", err)
+					leituras.Registrar("GetUCByNumero", err)
 				}
 				if len(dets) > 0 {
 					ucDetalhes.LinksFaturasDetalhes = dets
@@ -261,7 +262,7 @@ ORDER BY e.Rz_Social, c.Sigla`
 		}
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em GetUCOpcoesByNumero: %v", err)
+		leituras.Registrar("GetUCOpcoesByNumero", err)
 	}
 	if out == nil {
 		out = []Opcao{}
@@ -374,7 +375,7 @@ func GetFaturasPorUC(c *gin.Context) {
 		}
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em GetFaturasPorUC: %v", err)
+		leituras.Registrar("GetFaturasPorUC", err)
 	}
 	c.JSON(http.StatusOK, gin.H{"faturas": out, "qtd": len(out), "uc": numeroUC, "id_uc": idUC, "id_emp": idEmpresa})
 }
@@ -463,7 +464,7 @@ func GetFaturasByUC(c *gin.Context) {
 			}
 		}
 		if err := rows.Err(); err != nil {
-			log.Printf("[banco] leitura interrompida em GetFaturasByUC: %v", err)
+			leituras.Registrar("GetFaturasByUC", err)
 		}
 		c.JSON(http.StatusOK, gin.H{"uc": numeroUC, "id_uc": idUC, "id_emp": idEmpresa, "faturas": out, "qtd": len(out)})
 		return
@@ -553,7 +554,7 @@ ORDER BY fi.Mes_Ref DESC;`
 		}
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em GetFaturasByUC: %v", err)
+		leituras.Registrar("GetFaturasByUC", err)
 	}
 	c.JSON(http.StatusOK, gin.H{"uc": numeroUC, "id_uc": idUC, "id_emp": idEmpresa, "faturas": out, "qtd": len(out)})
 }

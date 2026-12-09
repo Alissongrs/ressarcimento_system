@@ -6,7 +6,7 @@ import (
 	"database/sql"
 	"encoding/hex"
 	"fmt"
-	"log"
+	"ressarcimento-backend/leituras"
 
 	"gorm.io/gorm"
 )
@@ -122,7 +122,7 @@ func (r *ResumoRepo) ListPending(ctx context.Context, limit int) ([]int64, error
 		}
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em ListPending: %v", err)
+		leituras.Registrar("ListPending", err)
 	}
 	return out, nil
 }
@@ -165,7 +165,7 @@ func (r *ResumoRepo) ListRecentByStatus(ctx context.Context, status string, minu
 		}
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em ListRecentByStatus: %v", err)
+		leituras.Registrar("ListRecentByStatus", err)
 	}
 	return out, nil
 }

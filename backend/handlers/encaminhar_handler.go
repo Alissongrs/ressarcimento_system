@@ -9,10 +9,10 @@ import (
 	"archive/zip"
 	"database/sql"
 	"fmt"
-	"log"
 	"net/http"
 	"os"
 	"path/filepath"
+	"ressarcimento-backend/leituras"
 	"strings"
 	"time"
 
@@ -51,7 +51,7 @@ func faturasDaUnidade(sqlDB *sql.DB, inst, empresa string) ([]faturaUnidade, err
 		}
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em faturasDaUnidade: %v", err)
+		leituras.Registrar("faturasDaUnidade", err)
 	}
 	return out, nil
 }

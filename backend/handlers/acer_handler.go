@@ -11,9 +11,9 @@ package handlers
 
 import (
 	"database/sql"
-	"log"
 	"math"
 	"net/http"
+	"ressarcimento-backend/leituras"
 	"sort"
 	"strconv"
 	"strings"
@@ -93,7 +93,7 @@ func acerCarregarAtributos(sqlDB *sql.DB, ids []string) map[int64]acerAttr {
 		}
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em acerCarregarAtributos: %v", err)
+		leituras.Registrar("acerCarregarAtributos", err)
 	}
 	return out
 }
@@ -243,7 +243,7 @@ func GetAcerUCHistorico(c *gin.Context) {
 		}
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em GetAcerUCHistorico: %v", err)
+		leituras.Registrar("GetAcerUCHistorico", err)
 	}
 	c.JSON(http.StatusOK, gin.H{"uc": uc, "historico": out})
 }

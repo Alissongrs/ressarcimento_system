@@ -2,8 +2,8 @@ package v2
 
 import (
 	"database/sql"
-	"log"
 	"net/http"
+	"ressarcimento-backend/leituras"
 
 	"github.com/gin-gonic/gin"
 )
@@ -77,7 +77,7 @@ ORDER BY COALESCE(fat.data_pagamento, fat.created_at) DESC, fat.id_faturamento D
 		items = append(items, item)
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em GetRepasses: %v", err)
+		leituras.Registrar("GetRepasses", err)
 	}
 
 	c.JSON(http.StatusOK, gin.H{"items": items})

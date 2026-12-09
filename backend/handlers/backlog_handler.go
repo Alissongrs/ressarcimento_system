@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"log"
 	"net/http"
+	"ressarcimento-backend/leituras"
 	"strconv"
 	"time"
 
@@ -133,6 +134,9 @@ WHERE LOWER(TRIM(CASE WHEN p.id_aprovacao_atual=2 THEN 'Indeferidos' WHEN p.id_s
 			it.CheckedAt = &t
 		}
 		out = append(out, it)
+	}
+	if err := rows.Err(); err != nil {
+		leituras.Registrar("GetBacklogProcessos", err)
 	}
 
 	c.JSON(http.StatusOK, gin.H{

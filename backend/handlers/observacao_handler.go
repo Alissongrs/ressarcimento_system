@@ -6,8 +6,8 @@ package handlers
 
 import (
 	"database/sql"
-	"log"
 	"net/http"
+	"ressarcimento-backend/leituras"
 	"strings"
 
 	"ressarcimento-backend/database"
@@ -94,7 +94,7 @@ func ListApontamentosUC(c *gin.Context) {
 			})
 		}
 		if err := r2.Err(); err != nil {
-			log.Printf("[banco] leitura interrompida em ListApontamentosUC: %v", err)
+			leituras.Registrar("ListApontamentosUC", err)
 		}
 		c.JSON(http.StatusOK, gin.H{"apontamentos": out, "n": len(out)})
 		return
@@ -126,7 +126,7 @@ func ListApontamentosUC(c *gin.Context) {
 		})
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em ListApontamentosUC: %v", err)
+		leituras.Registrar("ListApontamentosUC", err)
 	}
 	c.JSON(http.StatusOK, gin.H{"apontamentos": out, "n": len(out)})
 }

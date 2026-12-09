@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"net/http"
+	"ressarcimento-backend/leituras"
 	"sort"
 	"strconv"
 	"strings"
@@ -89,6 +90,9 @@ func listProcessoIDs(db *gorm.DB, limit int) []int64 {
 		if err := rows.Scan(&id); err == nil {
 			out = append(out, id)
 		}
+	}
+	if err := rows.Err(); err != nil {
+		leituras.Registrar("listProcessoIDs", err)
 	}
 	return out
 }

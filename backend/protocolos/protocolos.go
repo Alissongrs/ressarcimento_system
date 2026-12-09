@@ -21,6 +21,7 @@ import (
 	"html"
 	"log"
 	"regexp"
+	"ressarcimento-backend/leituras"
 	"strings"
 	"time"
 
@@ -175,7 +176,7 @@ func CapturarDoHistorico(db *gorm.DB) int {
 		}
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em CapturarDoHistorico: %v", err)
+		leituras.Registrar("CapturarDoHistorico", err)
 	}
 	rows.Close()
 	n := 0
@@ -287,7 +288,7 @@ func linhasDo(db *gorm.DB, num string) []linhaProt {
 		}
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em linhasDo: %v", err)
+		leituras.Registrar("linhasDo", err)
 	}
 	return out
 }
@@ -367,7 +368,7 @@ func ProcurarSemProcesso(db *gorm.DB) int {
 			}
 		}
 		if err := rows.Err(); err != nil {
-			log.Printf("[banco] leitura interrompida em ProcurarSemProcesso: %v", err)
+			leituras.Registrar("ProcurarSemProcesso", err)
 		}
 		rows.Close()
 		for _, e := range emails {
@@ -438,7 +439,7 @@ func Sincronizar() (Resultado, error) {
 		}
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em Sincronizar: %v", err)
+		leituras.Registrar("Sincronizar", err)
 	}
 	rows.Close()
 

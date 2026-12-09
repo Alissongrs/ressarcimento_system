@@ -1,8 +1,8 @@
 package repositories
 
 import (
-	"log"
 	"regexp"
+	"ressarcimento-backend/leituras"
 	"strings"
 
 	"gorm.io/gorm"
@@ -75,7 +75,7 @@ func FindProcessByUC(tx *gorm.DB, text string) (int64, bool) {
 				}
 			}
 			if err := rows.Err(); err != nil {
-				log.Printf("[banco] leitura interrompida em FindProcessByUC: %v", err)
+				leituras.Registrar("FindProcessByUC", err)
 			}
 		}
 	}
@@ -100,7 +100,7 @@ func FindProcessByUC(tx *gorm.DB, text string) (int64, bool) {
 				}
 			}
 			if err := rows.Err(); err != nil {
-				log.Printf("[banco] leitura interrompida em FindProcessByUC: %v", err)
+				leituras.Registrar("FindProcessByUC", err)
 			}
 		}
 	}

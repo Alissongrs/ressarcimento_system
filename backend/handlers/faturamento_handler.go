@@ -7,6 +7,7 @@ import (
 	"log"
 	"net/http"
 	"ressarcimento-backend/database"
+	"ressarcimento-backend/leituras"
 	"ressarcimento-backend/utils"
 	"strconv"
 	"strings"
@@ -88,6 +89,9 @@ func SalvarFaturamento(c *gin.Context) {
 		if err := rows.Scan(&idFat); err == nil {
 			existing[idFat] = true
 		}
+	}
+	if err := rows.Err(); err != nil {
+		leituras.Registrar("SalvarFaturamento", err)
 	}
 
 	for _, item := range request.Itens {
@@ -284,6 +288,9 @@ func BuscarFaturamento(c *gin.Context) {
 		item.Valor = utils.FormatBrazilianCurrency(valorDec)
 		item.CreatedAt = createdAt.Format("2006-01-02 15:04:05")
 		itens = append(itens, item)
+	}
+	if err := rows.Err(); err != nil {
+		leituras.Registrar("BuscarFaturamento", err)
 	}
 
 	// Se Não há itens, retorna array vazio

@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"log"
 	"net/http"
+	"ressarcimento-backend/leituras"
 
 	"github.com/gin-gonic/gin"
 )
@@ -77,7 +78,7 @@ SELECT hc.id_historico, c.id_canal, c.nome
 			}
 		}
 		if err := cRows.Err(); err != nil {
-			log.Printf("[banco] leitura interrompida em GetHistorico: %v", err)
+			leituras.Registrar("GetHistorico", err)
 		}
 	}
 
@@ -179,7 +180,7 @@ SELECT hc.id_historico, c.id_canal, c.nome
 		items = append(items, item)
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em GetHistorico: %v", err)
+		leituras.Registrar("GetHistorico", err)
 	}
 
 	c.JSON(http.StatusOK, gin.H{"items": items})

@@ -53,7 +53,7 @@ func DesvioMedia(c *gin.Context) {
 		c.JSON(500, gin.H{"error": "Falha ao criar arquivo temporario."})
 		return
 	}
-	defer os.Remove(tmp.Name())
+	defer func() { _ = os.Remove(tmp.Name()) }()
 	defer tmp.Close()
 
 	src, err := file.Open()

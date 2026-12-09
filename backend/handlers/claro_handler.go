@@ -10,9 +10,9 @@ package handlers
 
 import (
 	"database/sql"
-	"log"
 	"net/http"
 	"regexp"
+	"ressarcimento-backend/leituras"
 	"sort"
 	"strconv"
 	"strings"
@@ -120,7 +120,7 @@ func GetClaroResumo(c *gin.Context) {
 			}
 		}
 		if err := rows.Err(); err != nil {
-			log.Printf("[banco] leitura interrompida em GetClaroResumo: %v", err)
+			leituras.Registrar("GetClaroResumo", err)
 		}
 	}
 
@@ -207,7 +207,7 @@ func GetClaroFaturas(c *gin.Context) {
 		}
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em GetClaroFaturas: %v", err)
+		leituras.Registrar("GetClaroFaturas", err)
 	}
 
 	c.JSON(http.StatusOK, gin.H{
@@ -314,7 +314,7 @@ func GetClaroCoberturaUC(c *gin.Context) {
 		}
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em GetClaroCoberturaUC: %v", err)
+		leituras.Registrar("GetClaroCoberturaUC", err)
 	}
 
 	presentes := make([]*mesInfo, 0, len(byMes))

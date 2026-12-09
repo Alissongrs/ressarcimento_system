@@ -5,9 +5,9 @@ package handlers
 // em linguagem simples (o log técnico fica recolhido no front).
 
 import (
-	"log"
 	"net/http"
 	"regexp"
+	"ressarcimento-backend/leituras"
 	"strings"
 	"time"
 
@@ -70,7 +70,7 @@ func SituacaoTarefaVPS(c *gin.Context) {
 			}
 		}
 		if err := rows.Err(); err != nil {
-			log.Printf("[banco] leitura interrompida em SituacaoTarefaVPS: %v", err)
+			leituras.Registrar("SituacaoTarefaVPS", err)
 		}
 	}
 	c.JSON(http.StatusOK, gin.H{

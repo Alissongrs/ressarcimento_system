@@ -3,6 +3,7 @@ package handlers
 import (
 	"database/sql"
 	"net/http"
+	"ressarcimento-backend/leituras"
 	"strings"
 	"time"
 
@@ -113,6 +114,9 @@ func ListChatSessions(c *gin.Context) {
 		}
 		out = append(out, s)
 	}
+	if err := rows.Err(); err != nil {
+		leituras.Registrar("ListChatSessions", err)
+	}
 	c.JSON(http.StatusOK, gin.H{"sessions": out})
 }
 
@@ -166,6 +170,9 @@ func ListChatMessages(c *gin.Context) {
 			return
 		}
 		out = append(out, m)
+	}
+	if err := rows.Err(); err != nil {
+		leituras.Registrar("ListChatMessages", err)
 	}
 	c.JSON(http.StatusOK, gin.H{"messages": out})
 }

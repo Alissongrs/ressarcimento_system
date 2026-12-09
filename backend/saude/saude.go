@@ -21,6 +21,7 @@ import (
 	"database/sql"
 	"fmt"
 	"log"
+	"ressarcimento-backend/leituras"
 	"strings"
 	"time"
 
@@ -80,6 +81,7 @@ var Catalogo = []Rotina{
 	{Nome: "prazos", Titulo: "Prazos dos processos", Onde: "backend", Cadencia: "a cada hora", Tipo: TipoPing, Tolerancia: 3 * time.Hour, MaxDuracao: time.Hour},
 	{Nome: "divergencias_status", Titulo: "Status × histórico", Onde: "backend", Cadencia: "todo dia 06:30", Tipo: TipoExecucao, Tolerancia: 26 * time.Hour, MaxDuracao: time.Hour},
 	{Nome: "pedidos_parados", Titulo: "Pedidos do chat parados", Onde: "backend", Cadencia: "todo dia 07:00", Tipo: TipoExecucao, Tolerancia: 26 * time.Hour, MaxDuracao: time.Hour},
+	{Nome: "leituras_banco", Titulo: "Leituras do banco interrompidas", Onde: "backend", Cadencia: "de hora em hora", Tipo: TipoExecucao, Tolerancia: 3 * time.Hour, MaxDuracao: 10 * time.Minute},
 	{Nome: "disco", Titulo: "Espaço em disco da VPS (aviso acima de 85%)", Onde: "VPS", Cadencia: "de hora em hora", Tipo: TipoExecucao, Tolerancia: 3 * time.Hour, MaxDuracao: 10 * time.Minute},
 	{Nome: "emails", Titulo: "Leitura de e-mails (IMAP)", Onde: "backend", Cadencia: "a cada minuto", Tipo: TipoPing, Opcional: true, Tolerancia: 5 * time.Minute, MaxDuracao: time.Hour},
 }
@@ -216,7 +218,7 @@ func Sinais(ctx context.Context, db *sql.DB) (map[string]*Sinal, error) {
 		}
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em Sinais: %v", err)
+		leituras.Registrar("Sinais", err)
 	}
 	rows.Close()
 
@@ -234,7 +236,7 @@ func Sinais(ctx context.Context, db *sql.DB) (map[string]*Sinal, error) {
 		}
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em Sinais: %v", err)
+		leituras.Registrar("Sinais", err)
 	}
 	rows.Close()
 
@@ -251,7 +253,7 @@ func Sinais(ctx context.Context, db *sql.DB) (map[string]*Sinal, error) {
 		}
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em Sinais: %v", err)
+		leituras.Registrar("Sinais", err)
 	}
 	rows.Close()
 	return out, nil
@@ -321,7 +323,7 @@ func Execucoes(ctx context.Context, db *sql.DB, rotina string, n int) ([]Execuca
 		}
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em Execucoes: %v", err)
+		leituras.Registrar("Execucoes", err)
 	}
 	return out, nil
 }
@@ -434,7 +436,7 @@ func ObterAviso(ctx context.Context, db *sql.DB) Aviso {
 		}
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em ObterAviso: %v", err)
+		leituras.Registrar("ObterAviso", err)
 	}
 	rows.Close()
 	if a.IDUsuario > 0 {
@@ -529,7 +531,7 @@ func Monitorar() {
 			}
 		}
 		if err := rows.Err(); err != nil {
-			log.Printf("[banco] leitura interrompida em Monitorar: %v", err)
+			leituras.Registrar("Monitorar", err)
 		}
 		rows.Close()
 	}

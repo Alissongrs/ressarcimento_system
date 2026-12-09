@@ -3,6 +3,7 @@ package services
 import (
 	"fmt"
 	"log"
+	"ressarcimento-backend/leituras"
 	"strings"
 	"time"
 
@@ -64,7 +65,7 @@ func checarAlertasParaTodosInternal(force bool) {
 		}
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em checarAlertasParaTodosInternal: %v", err)
+		leituras.Registrar("checarAlertasParaTodosInternal", err)
 	}
 	if len(alertas) == 0 {
 		log.Println("[alertas_equipe] nenhum alerta para_todos vence hoje")
@@ -91,7 +92,7 @@ func checarAlertasParaTodosInternal(force bool) {
 		}
 	}
 	if err := emailRows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em checarAlertasParaTodosInternal: %v", err)
+		leituras.Registrar("checarAlertasParaTodosInternal", err)
 	}
 	if len(emails) == 0 {
 		log.Println("[alertas_equipe] nenhum e-mail encontrado")
@@ -246,7 +247,7 @@ func ChecarAlertasPessoaisHoje() {
 		}
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em ChecarAlertasPessoaisHoje: %v", err)
+		leituras.Registrar("ChecarAlertasPessoaisHoje", err)
 	}
 	if len(lista) == 0 {
 		log.Println("[alertas_pessoal] nenhum alerta pessoal vence hoje")

@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"log"
 	"net/http"
+	"ressarcimento-backend/leituras"
 
 	"ressarcimento-backend/database"
 
@@ -131,6 +132,9 @@ LEFT JOIN DM_USUARIO u ON u.id_usuario = p.id_responsavel
 			"concessionaria": conc,
 			"credito":        credito,
 		})
+	}
+	if err := rows.Err(); err != nil {
+		leituras.Registrar("GetDashboardDeferidos", err)
 	}
 
 	concessionarias := make([]map[string]any, 0, len(concessionariaMap))

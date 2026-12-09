@@ -14,10 +14,10 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"log"
 	"math"
 	"net/http"
 	"regexp"
+	"ressarcimento-backend/leituras"
 	"sort"
 	"strings"
 	"sync"
@@ -304,7 +304,7 @@ func carregarFaturasAcerOnde(db *sql.DB, onde string, args ...any) (map[string]*
 		fats[f.id] = f
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em carregarFaturasAcerOnde: %v", err)
+		leituras.Registrar("carregarFaturasAcerOnde", err)
 	}
 	return fats, nil
 }
@@ -461,7 +461,7 @@ func calcularAcerRegras(db *sql.DB) (*acerRegrasResultado, error) {
 			}
 		}
 		if err := rows.Err(); err != nil {
-			log.Printf("[banco] leitura interrompida em calcularAcerRegras: %v", err)
+			leituras.Registrar("calcularAcerRegras", err)
 		}
 		rows.Close()
 	}

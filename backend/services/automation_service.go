@@ -7,6 +7,7 @@ import (
 	"io"
 	"log"
 	"os"
+	"ressarcimento-backend/leituras"
 	"ressarcimento-backend/models"
 	"strconv"
 	"strings"
@@ -158,7 +159,7 @@ func EnviarEmailMovimentacoesDiarias() {
 		movimentacoes = append(movimentacoes, hist)
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em EnviarEmailMovimentacoesDiarias: %v", err)
+		leituras.Registrar("EnviarEmailMovimentacoesDiarias", err)
 	}
 
 	if len(movimentacoes) == 0 {
@@ -237,7 +238,7 @@ func EnviarEmailMovimentacoesDiarias() {
 		}
 	}
 	if err := rowsGestores.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em EnviarEmailMovimentacoesDiarias: %v", err)
+		leituras.Registrar("EnviarEmailMovimentacoesDiarias", err)
 	}
 }
 
@@ -312,7 +313,7 @@ func EnviarInformativoSemanal() {
 			}
 		}
 		if err := rows.Err(); err != nil {
-			log.Printf("[banco] leitura interrompida em EnviarInformativoSemanal: %v", err)
+			leituras.Registrar("EnviarInformativoSemanal", err)
 		}
 	}
 
@@ -400,7 +401,7 @@ func EnviarInformativoSemanal() {
 		}
 	}
 	if err := rowsG.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em EnviarInformativoSemanal: %v", err)
+		leituras.Registrar("EnviarInformativoSemanal", err)
 	}
 }
 
@@ -476,7 +477,7 @@ func VerificarPendenciasDeFluxo() {
 		}
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em VerificarPendenciasDeFluxo: %v", err)
+		leituras.Registrar("VerificarPendenciasDeFluxo", err)
 	}
 }
 
@@ -540,7 +541,7 @@ func ChecarPrazosRequisicoes() {
 		}
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em ChecarPrazosRequisicoes: %v", err)
+		leituras.Registrar("ChecarPrazosRequisicoes", err)
 	}
 }
 

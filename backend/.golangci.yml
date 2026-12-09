@@ -1,0 +1,34 @@
+# golangci-lint v2 (09/12/2026). Na CI barra só problemas em código NOVO (only-new-issues), com poucas
+# checagens que pegam erro de verdade. O código antigo tem ~540 errcheck e ~120 staticcheck: são corrigidos
+# aos poucos, quando o arquivo for mexido. rowserrcheck já está zerado no código todo.
+version: "2"
+
+run:
+  timeout: 10m
+
+linters:
+  default: none
+  enable:
+    - govet         # análise do próprio Go
+    - errcheck      # erro devolvido e ignorado
+    - rowserrcheck  # laço de leitura do banco sem rows.Err()
+    - sqlclosecheck # rows/statement sem Close
+    - bodyclose     # corpo de resposta HTTP sem Close
+    - ineffassign   # atribuição que nunca é usada
+    - staticcheck   # bugs comuns (comparações sempre verdadeiras, APIs obsoletas…)
+  settings:
+    errcheck:
+      exclude-functions:
+        - (*database/sql.Rows).Close
+        - (*database/sql.Stmt).Close
+        - (*database/sql.Tx).Rollback
+        - (io.Closer).Close
+        - (*os.File).Close
+  exclusions:
+    rules:
+      - path: _test\.go
+        linters: [errcheck]
+
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0

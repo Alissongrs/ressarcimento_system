@@ -6,6 +6,7 @@ import (
 	"log"
 	"net/url"
 	"os"
+	"ressarcimento-backend/leituras"
 	"sort"
 	"strings"
 
@@ -103,7 +104,7 @@ func main() {
 		domains[host]++
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em main: %v", err)
+		leituras.Registrar("main", err)
 	}
 	type kv struct {
 		k string

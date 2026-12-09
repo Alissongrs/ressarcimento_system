@@ -3,6 +3,7 @@ package handlers
 import (
 	"database/sql"
 	"net/http"
+	"ressarcimento-backend/leituras"
 	"strings"
 	"time"
 
@@ -118,6 +119,9 @@ func GetAlertas(c *gin.Context) {
 			item.DataAlerta = &t
 		}
 		out = append(out, item)
+	}
+	if err := rows.Err(); err != nil {
+		leituras.Registrar("GetAlertas", err)
 	}
 	if out == nil {
 		out = []alertaDTO{}

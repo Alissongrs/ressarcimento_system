@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"fmt"
 	"log"
+	"ressarcimento-backend/leituras"
 	"strconv"
 	"strings"
 	"time"
@@ -195,7 +196,7 @@ func CriarAlertasDePrazoVencido(processos []ProcessoPrazo) (int, error) {
 		}
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em CriarAlertasDePrazoVencido: %v", err)
+		leituras.Registrar("CriarAlertasDePrazoVencido", err)
 	}
 	rows.Close()
 

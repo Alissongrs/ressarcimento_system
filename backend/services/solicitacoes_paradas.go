@@ -12,6 +12,7 @@ import (
 	"database/sql"
 	"fmt"
 	"log"
+	"ressarcimento-backend/leituras"
 	"time"
 )
 
@@ -107,6 +108,7 @@ func ChecarSolicitacoesParadas() {
 	if err != nil {
 		return
 	}
+	defer rows.Close()
 	var admins []int64
 	for rows.Next() {
 		var id int64
@@ -115,9 +117,8 @@ func ChecarSolicitacoesParadas() {
 		}
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em ChecarSolicitacoesParadas: %v", err)
+		leituras.Registrar("ChecarSolicitacoesParadas", err)
 	}
-	rows.Close()
 	msg := "Pedidos do chat: " + ResumoParadas(lista) + ". Confira em Tarefas do sistema → Pedidos do chat."
 	for _, uid := range admins {
 		var n int

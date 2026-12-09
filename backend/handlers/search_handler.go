@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"log"
 	"net/http"
+	"ressarcimento-backend/leituras"
 	"strconv"
 	"strings"
 
@@ -161,6 +162,9 @@ func SearchGlobal(c *gin.Context) {
 			}
 			results = append(results, it)
 		}
+	}
+	if err := rows.Err(); err != nil {
+		leituras.Registrar("SearchGlobal", err)
 	}
 	if results == nil {
 		results = []SearchHit{}

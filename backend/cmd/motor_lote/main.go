@@ -12,6 +12,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"ressarcimento-backend/leituras"
 	"sort"
 	"strings"
 
@@ -87,7 +88,7 @@ SELECT id, COALESCE(cod_empresa,0), COALESCE(distribuidora,''), COALESCE(codigo_
 		}
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em main: %v", err)
+		leituras.Registrar("main", err)
 	}
 	rows.Close()
 	log.Printf("[motor_lote] %d faturas extraídas desde %s | %d UCs | %d instalações", len(novas), *desde, len(ucs), len(insts))

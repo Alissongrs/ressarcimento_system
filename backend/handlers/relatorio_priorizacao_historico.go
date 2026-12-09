@@ -10,6 +10,7 @@ import (
 	"database/sql"
 	"log"
 	"regexp"
+	"ressarcimento-backend/leituras"
 	"sort"
 	"strconv"
 	"strings"
@@ -123,7 +124,7 @@ func carregarHistoricoPrio(db *sql.DB, itens []*priorizacaoItem) {
 			}
 		}
 		if err := r.Err(); err != nil {
-			log.Printf("[banco] leitura interrompida em carregarHistoricoPrio: %v", err)
+			leituras.Registrar("carregarHistoricoPrio", err)
 		}
 		r.Close()
 	} else {
@@ -159,7 +160,7 @@ func carregarHistoricoPrio(db *sql.DB, itens []*priorizacaoItem) {
 			add(it, priorizacaoEvento{t: t, Tipo: "Histórico", Texto: cortar(com, 220)})
 		}
 		if err := r.Err(); err != nil {
-			log.Printf("[banco] leitura interrompida em carregarHistoricoPrio: %v", err)
+			leituras.Registrar("carregarHistoricoPrio", err)
 		}
 		r.Close()
 	} else {

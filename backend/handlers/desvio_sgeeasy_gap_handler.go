@@ -2,8 +2,8 @@ package handlers
 
 import (
 	"database/sql"
-	"log"
 	"net/http"
+	"ressarcimento-backend/leituras"
 	"strconv"
 	"strings"
 	"sync"
@@ -285,7 +285,7 @@ func GetDesvioSgeeasyGap(c *gin.Context) {
 				})
 			}
 			if err := ur.Err(); err != nil {
-				log.Printf("[banco] leitura interrompida em GetDesvioSgeeasyGap: %v", err)
+				leituras.Registrar("GetDesvioSgeeasyGap", err)
 			}
 			ur.Close()
 		}
@@ -355,7 +355,7 @@ func GetDesvioSgeeasyGap(c *gin.Context) {
 			})
 		}
 		if err := rows.Err(); err != nil {
-			log.Printf("[banco] leitura interrompida em GetDesvioSgeeasyGap: %v", err)
+			leituras.Registrar("GetDesvioSgeeasyGap", err)
 		}
 		sgeeasyGapMu.Lock()
 		sgeeasyGapCache = sgeeasy
@@ -408,7 +408,7 @@ func GetDesvioSgeeasyGap(c *gin.Context) {
 					}
 				}
 				if err := fr.Err(); err != nil {
-					log.Printf("[banco] leitura interrompida em GetDesvioSgeeasyGap: %v", err)
+					leituras.Registrar("GetDesvioSgeeasyGap", err)
 				}
 				fr.Close()
 			}
@@ -428,7 +428,7 @@ func GetDesvioSgeeasyGap(c *gin.Context) {
 			}
 		}
 		if err := rr.Err(); err != nil {
-			log.Printf("[banco] leitura interrompida em GetDesvioSgeeasyGap: %v", err)
+			leituras.Registrar("GetDesvioSgeeasyGap", err)
 		}
 		rr.Close()
 	}
@@ -576,7 +576,7 @@ func GetUCHistoricoLocal(c *gin.Context) {
 		out = append(out, m)
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em GetUCHistoricoLocal: %v", err)
+		leituras.Registrar("GetUCHistoricoLocal", err)
 	}
 	c.JSON(http.StatusOK, out)
 }
@@ -657,7 +657,7 @@ func GetConvergenciaFDEAnalise(c *gin.Context) {
 				})
 			}
 			if err := r.Err(); err != nil {
-				log.Printf("[banco] leitura interrompida em GetConvergenciaFDEAnalise: %v", err)
+				leituras.Registrar("GetConvergenciaFDEAnalise", err)
 			}
 			r.Close()
 		}
@@ -706,7 +706,7 @@ func GetConvergenciaFDEAnalise(c *gin.Context) {
 			})
 		}
 		if err := rows.Err(); err != nil {
-			log.Printf("[banco] leitura interrompida em GetConvergenciaFDEAnalise: %v", err)
+			leituras.Registrar("GetConvergenciaFDEAnalise", err)
 		}
 		sgeeasyGapMu.Lock()
 		sgeeasyGapCache = sgeeasy
@@ -756,7 +756,7 @@ func GetConvergenciaFDEAnalise(c *gin.Context) {
 					}
 				}
 				if err := fr.Err(); err != nil {
-					log.Printf("[banco] leitura interrompida em GetConvergenciaFDEAnalise: %v", err)
+					leituras.Registrar("GetConvergenciaFDEAnalise", err)
 				}
 				fr.Close()
 			}

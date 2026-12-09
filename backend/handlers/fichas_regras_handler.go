@@ -7,10 +7,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"log"
 	"net/http"
 	"path/filepath"
 	"regexp"
+	"ressarcimento-backend/leituras"
 	"strconv"
 	"strings"
 	"sync"
@@ -199,7 +199,7 @@ func ListarFichasRegras(c *gin.Context) {
 		out = append(out, f)
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em ListarFichasRegras: %v", err)
+		leituras.Registrar("ListarFichasRegras", err)
 	}
 	c.Header("Cache-Control", "no-store")
 	c.JSON(http.StatusOK, gin.H{"items": out})
@@ -543,7 +543,7 @@ func ListarTestesSalvos(c *gin.Context) {
 		}
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em ListarTestesSalvos: %v", err)
+		leituras.Registrar("ListarTestesSalvos", err)
 	}
 	c.JSON(http.StatusOK, gin.H{"items": out})
 }

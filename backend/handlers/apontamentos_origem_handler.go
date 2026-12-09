@@ -12,8 +12,8 @@ package handlers
 
 import (
 	"database/sql"
-	"log"
 	"net/http"
+	"ressarcimento-backend/leituras"
 	"strconv"
 	"strings"
 
@@ -110,7 +110,7 @@ func ListApontamentosOrigem(c *gin.Context) {
 		})
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em ListApontamentosOrigem: %v", err)
+		leituras.Registrar("ListApontamentosOrigem", err)
 	}
 	c.JSON(http.StatusOK, out)
 }
@@ -144,7 +144,7 @@ func ListEmpresasApontamentosOrigem(c *gin.Context) {
 		})
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em ListEmpresasApontamentosOrigem: %v", err)
+		leituras.Registrar("ListEmpresasApontamentosOrigem", err)
 	}
 	c.JSON(http.StatusOK, res)
 }

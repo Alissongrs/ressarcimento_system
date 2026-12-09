@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"net/http"
+	"ressarcimento-backend/leituras"
 	"strings"
 
 	"ressarcimento-backend/database"
@@ -72,6 +73,9 @@ func CreateFeedback(c *gin.Context) {
 				Payload: gin.H{"from_user": uid},
 			})
 		}
+		if err := rows.Err(); err != nil {
+			leituras.Registrar("CreateFeedback", err)
+		}
 	}
 
 	c.JSON(http.StatusCreated, gin.H{"ok": true})
@@ -114,6 +118,9 @@ func ListFeedbacks(c *gin.Context) {
 		if err := rows.Scan(&it.ID, &it.UsuarioID, &it.Usuario, &it.Mensagem, &it.Quando); err == nil {
 			out = append(out, it)
 		}
+	}
+	if err := rows.Err(); err != nil {
+		leituras.Registrar("ListFeedbacks", err)
 	}
 	if out == nil {
 		out = []feedbackDTO{}

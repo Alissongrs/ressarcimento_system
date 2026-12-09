@@ -16,6 +16,7 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"ressarcimento-backend/leituras"
 	"strconv"
 	"strings"
 	"sync"
@@ -1194,7 +1195,7 @@ func AisureConfirmarHandler(c *gin.Context) {
 					}
 				}
 				if err := rows.Err(); err != nil {
-					log.Printf("[banco] leitura interrompida em AisureConfirmarHandler: %v", err)
+					leituras.Registrar("AisureConfirmarHandler", err)
 				}
 				// Filtra em Go: meses anteriores → histórico (até 12); meses posteriores → PASSO E (até 3)
 				// Mes_Ref do banco: "2025-08-01T00:00:00-03:00" → prefixo "2025-08"
@@ -2175,6 +2176,9 @@ func GerarCobrancaParaProcesso(ctx context.Context, id int) (*CobrancaResultado,
 				histLines = append(histLines, line)
 			}
 		}
+		if err := histRows.Err(); err != nil {
+			leituras.Registrar("GerarCobrancaParaProcesso", err)
+		}
 	}
 
 	// 3. E-mails jÃ¡ enviados para o processo (contexto de cobranÃ§as anteriores)
@@ -2195,6 +2199,9 @@ func GerarCobrancaParaProcesso(ctx context.Context, id int) (*CobrancaResultado,
 				}
 				emailLines = append(emailLines, fmt.Sprintf("[%s] %s | Para/De: %s | Assunto: %s", data, dir, para, assunto))
 			}
+		}
+		if err := emailRows.Err(); err != nil {
+			leituras.Registrar("GerarCobrancaParaProcesso", err)
 		}
 	}
 

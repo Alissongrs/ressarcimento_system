@@ -3,6 +3,7 @@ package handlers
 import (
 	"net/http"
 	"ressarcimento-backend/database"
+	"ressarcimento-backend/leituras"
 
 	"github.com/gin-gonic/gin"
 )
@@ -45,6 +46,9 @@ func GetTiposIrregularidade(c *gin.Context) {
 		}
 		tipos = append(tipos, t)
 	}
+	if err := rows.Err(); err != nil {
+		leituras.Registrar("GetTiposIrregularidade", err)
+	}
 
 	c.JSON(http.StatusOK, tipos)
 }
@@ -80,6 +84,9 @@ func GetSubtiposIrregularidade(c *gin.Context) {
 			continue
 		}
 		subtipos = append(subtipos, s)
+	}
+	if err := rows.Err(); err != nil {
+		leituras.Registrar("GetSubtiposIrregularidade", err)
 	}
 
 	c.JSON(http.StatusOK, subtipos)

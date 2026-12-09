@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"ressarcimento-backend/database"
+	"ressarcimento-backend/leituras"
 	"ressarcimento-backend/models"
 	"ressarcimento-backend/services"
 	"strconv"
@@ -334,6 +335,9 @@ func GetEmailsByProcessoID(c *gin.Context) {
 		}
 		emails = append(emails, email)
 		emailIDs = append(emailIDs, email.ID)
+	}
+	if err := rows.Err(); err != nil {
+		leituras.Registrar("GetEmailsByProcessoID", err)
 	}
 
 	if emails == nil {

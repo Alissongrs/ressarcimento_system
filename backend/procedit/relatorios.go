@@ -10,8 +10,8 @@ package procedit
 import (
 	"database/sql"
 	"fmt"
-	"log"
 	"regexp"
+	"ressarcimento-backend/leituras"
 	"strconv"
 	"strings"
 	"time"
@@ -243,7 +243,7 @@ SELECT DISTINCT TRIM(COALESCE(NULLIF(p.cliente,''), r.cliente))
 		}
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em clienteChaveNaFrase: %v", err)
+		leituras.Registrar("clienteChaveNaFrase", err)
 	}
 	if melhor != "" {
 		return strings.ToUpper(melhor), melhor
@@ -335,7 +335,7 @@ func runProcessosCliente(db *sql.DB, p map[string]string) ([]string, [][]string,
 		out = append(out, l)
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em runProcessosCliente: %v", err)
+		leituras.Registrar("runProcessosCliente", err)
 	}
 	resumo := fmt.Sprintf("%s — %s: %d processo(s)", cliente, filtro, len(out))
 	if total > 0 {
@@ -466,7 +466,7 @@ SELECT COALESCE(NULLIF(p.codigo_publico,''), CAST(p.id_processo AS CHAR)), p.id_
 			dt(criado), brl(ress), dt(dDef), brl(vDef), brl(rep)})
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em runProcessosIds: %v", err)
+		leituras.Registrar("runProcessosIds", err)
 	}
 	faltam := []string{}
 	for _, v := range ids {
@@ -668,7 +668,7 @@ func runProtocolosAneel(db *sql.DB, p map[string]string) ([]string, [][]string, 
 		}
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em runProtocolosAneel: %v", err)
+		leituras.Registrar("runProtocolosAneel", err)
 	}
 	out := [][]string{}
 	nProc := 0
@@ -915,7 +915,7 @@ SELECT p.id_processo, COALESCE(NULLIF(p.codigo_publico,''), CAST(p.id_processo A
 		ordem = append(ordem, pr.id)
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em abasProcessosIds: %v", err)
+		leituras.Registrar("abasProcessosIds", err)
 	}
 	rows.Close()
 
@@ -975,7 +975,7 @@ SELECT h.id_processo, h.data_movimentacao,
 		hist[id] = append(hist[id], []string{data, etapa, inst, sn, pn, strings.ReplaceAll(com, "|", "/")})
 	}
 	if err := hr.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em abasProcessosIds: %v", err)
+		leituras.Registrar("abasProcessosIds", err)
 	}
 	hr.Close()
 

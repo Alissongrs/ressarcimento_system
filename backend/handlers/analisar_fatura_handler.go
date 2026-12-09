@@ -161,6 +161,10 @@ func AnalisarFaturaRegrasHandler(c *gin.Context) {
 			}
 		}
 	}
+	if err := rows.Err(); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": fmt.Sprintf("leitura das regras interrompida: %v", err)})
+		return
+	}
 	_ = rows.Close()
 
 	// Formata como texto para a IA

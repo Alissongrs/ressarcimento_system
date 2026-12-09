@@ -4,8 +4,8 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"log"
 	"net/http"
+	"ressarcimento-backend/leituras"
 	"sort"
 	"strconv"
 	"strings"
@@ -123,7 +123,7 @@ func ListFaturasComAnalise(c *gin.Context) {
 		faturas = append(faturas, f)
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em ListFaturasComAnalise: %v", err)
+		leituras.Registrar("ListFaturasComAnalise", err)
 	}
 
 	c.JSON(http.StatusOK, faturas)
@@ -1002,7 +1002,7 @@ func ListFaturasFDEAnalise(c *gin.Context) {
 		result = append(result, row)
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em ListFaturasFDEAnalise: %v", err)
+		leituras.Registrar("ListFaturasFDEAnalise", err)
 	}
 
 	if result == nil {
@@ -1112,7 +1112,7 @@ func GetResumoFDEAnalise(c *gin.Context) {
 			}
 		}
 		if err := er.Err(); err != nil {
-			log.Printf("[banco] leitura interrompida em GetResumoFDEAnalise: %v", err)
+			leituras.Registrar("GetResumoFDEAnalise", err)
 		}
 		er.Close()
 	}
@@ -1131,7 +1131,7 @@ func GetResumoFDEAnalise(c *gin.Context) {
 				}
 			}
 			if err := pr.Err(); err != nil {
-				log.Printf("[banco] leitura interrompida em GetResumoFDEAnalise: %v", err)
+				leituras.Registrar("GetResumoFDEAnalise", err)
 			}
 			pr.Close()
 		}
@@ -1242,7 +1242,7 @@ func GetResumoFDEAnalise(c *gin.Context) {
 		}
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em GetResumoFDEAnalise: %v", err)
+		leituras.Registrar("GetResumoFDEAnalise", err)
 	}
 	ticket := 0.0
 	if total > 0 {
@@ -1314,7 +1314,7 @@ func GetRankingsFDEAnalise(c *gin.Context) {
 				}
 			}
 			if err := er.Err(); err != nil {
-				log.Printf("[banco] leitura interrompida em GetRankingsFDEAnalise: %v", err)
+				leituras.Registrar("GetRankingsFDEAnalise", err)
 			}
 			er.Close()
 		}
@@ -1329,7 +1329,7 @@ func GetRankingsFDEAnalise(c *gin.Context) {
 					}
 				}
 				if err := pr.Err(); err != nil {
-					log.Printf("[banco] leitura interrompida em GetRankingsFDEAnalise: %v", err)
+					leituras.Registrar("GetRankingsFDEAnalise", err)
 				}
 				pr.Close()
 			}
@@ -1366,7 +1366,7 @@ func GetRankingsFDEAnalise(c *gin.Context) {
 				}
 			}
 			if err := rows.Err(); err != nil {
-				log.Printf("[banco] leitura interrompida em GetRankingsFDEAnalise: %v", err)
+				leituras.Registrar("GetRankingsFDEAnalise", err)
 			}
 			rows.Close()
 		}
@@ -1454,7 +1454,7 @@ func ListEmpresasFDEAnalise(c *gin.Context) {
 					}
 				}
 				if err := rows.Err(); err != nil {
-					log.Printf("[banco] leitura interrompida em ListEmpresasFDEAnalise: %v", err)
+					leituras.Registrar("ListEmpresasFDEAnalise", err)
 				}
 			}
 		}
@@ -1526,7 +1526,7 @@ func ListEmpresasFDEAnalise(c *gin.Context) {
 		}
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em ListEmpresasFDEAnalise: %v", err)
+		leituras.Registrar("ListEmpresasFDEAnalise", err)
 	}
 	c.JSON(http.StatusOK, result)
 }

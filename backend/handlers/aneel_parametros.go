@@ -16,11 +16,11 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"log"
 	"net/http"
 	"net/url"
 	"os"
 	"regexp"
+	"ressarcimento-backend/leituras"
 	"strconv"
 	"strings"
 	"sync"
@@ -226,7 +226,7 @@ func cnpjsDistribuidoras(db *sql.DB) ([]string, error) {
 		}
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em cnpjsDistribuidoras: %v", err)
+		leituras.Registrar("cnpjsDistribuidoras", err)
 	}
 	rows.Close()
 	// Acer: tabela pode não existir em outro ambiente — sem ela, segue só com as usinas
@@ -243,7 +243,7 @@ func cnpjsDistribuidoras(db *sql.DB) ([]string, error) {
 			}
 		}
 		if err := ar.Err(); err != nil {
-			log.Printf("[banco] leitura interrompida em cnpjsDistribuidoras: %v", err)
+			leituras.Registrar("cnpjsDistribuidoras", err)
 		}
 		ar.Close()
 	}
@@ -259,7 +259,7 @@ func cnpjsDistribuidoras(db *sql.DB) ([]string, error) {
 			}
 		}
 		if err := er.Err(); err != nil {
-			log.Printf("[banco] leitura interrompida em cnpjsDistribuidoras: %v", err)
+			leituras.Registrar("cnpjsDistribuidoras", err)
 		}
 		er.Close()
 	}
@@ -286,7 +286,7 @@ func carregarAneelBanco(db *sql.DB) (*aneelBase, error) {
 		}
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em carregarAneelBanco: %v", err)
+		leituras.Registrar("carregarAneelBanco", err)
 	}
 	rows.Close()
 	var bs []bandeiraANEEL
@@ -298,7 +298,7 @@ func carregarAneelBanco(db *sql.DB) (*aneelBase, error) {
 			}
 		}
 		if err := br.Err(); err != nil {
-			log.Printf("[banco] leitura interrompida em carregarAneelBanco: %v", err)
+			leituras.Registrar("carregarAneelBanco", err)
 		}
 		br.Close()
 	}

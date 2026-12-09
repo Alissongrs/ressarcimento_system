@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"net/http"
+	"ressarcimento-backend/leituras"
 	"strconv"
 	"strings"
 
@@ -92,6 +93,9 @@ func GetProcessosCardsMeta(c *gin.Context) {
 				ultMap[id] = UltMovDTO{Data: dt, Comentario: com, Usuario: user}
 			}
 		}
+		if err := rows.Err(); err != nil {
+			leituras.Registrar("GetProcessosCardsMeta", err)
+		}
 	}
 
 	// Contagem de anexos por id
@@ -105,6 +109,9 @@ func GetProcessosCardsMeta(c *gin.Context) {
 			if err := rows.Scan(&id, &cnt); err == nil {
 				anexMap[id] = cnt
 			}
+		}
+		if err := rows.Err(); err != nil {
+			leituras.Registrar("GetProcessosCardsMeta", err)
 		}
 	}
 
@@ -123,6 +130,9 @@ func GetProcessosCardsMeta(c *gin.Context) {
 			if err := rows.Scan(&id, &flag); err == nil {
 				indefer[id] = flag == 1
 			}
+		}
+		if err := rows.Err(); err != nil {
+			leituras.Registrar("GetProcessosCardsMeta", err)
 		}
 	}
 
@@ -145,6 +155,9 @@ func GetProcessosCardsMeta(c *gin.Context) {
 					fatMap[id] = cnt
 				}
 			}
+			if err := rows.Err(); err != nil {
+				leituras.Registrar("GetProcessosCardsMeta", err)
+			}
 		}
 	} else if hasTable("FT_FATURAS") {
 		qF := `SELECT id_processo, COUNT(*) FROM FT_FATURAS WHERE id_processo IN (` + inClause + `) GROUP BY id_processo`
@@ -156,6 +169,9 @@ func GetProcessosCardsMeta(c *gin.Context) {
 				if err := rows.Scan(&id, &cnt); err == nil {
 					fatMap[id] = cnt
 				}
+			}
+			if err := rows.Err(); err != nil {
+				leituras.Registrar("GetProcessosCardsMeta", err)
 			}
 		}
 	}

@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"net/http"
+	"ressarcimento-backend/leituras"
 	"time"
 
 	"ressarcimento-backend/database"
@@ -68,6 +69,9 @@ func MovimentacoesUltimas24h(c *gin.Context) {
 		); err == nil {
 			out = append(out, it)
 		}
+	}
+	if err := rows.Err(); err != nil {
+		leituras.Registrar("MovimentacoesUltimas24h", err)
 	}
 	if out == nil {
 		out = []changeDTO{}

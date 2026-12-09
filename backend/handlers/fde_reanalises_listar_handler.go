@@ -2,8 +2,8 @@ package handlers
 
 import (
 	"database/sql"
-	"log"
 	"net/http"
+	"ressarcimento-backend/leituras"
 	"strconv"
 
 	"github.com/gin-gonic/gin"
@@ -150,7 +150,7 @@ func ListarReanalisesHandler(c *gin.Context) {
 		resp = append(resp, l)
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em ListarReanalisesHandler: %v", err)
+		leituras.Registrar("ListarReanalisesHandler", err)
 	}
 
 	c.JSON(http.StatusOK, resp)

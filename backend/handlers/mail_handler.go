@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"os"
 	"regexp"
+	"ressarcimento-backend/leituras"
 	"sort"
 	"strconv"
 	"strings"
@@ -1171,6 +1172,9 @@ func MailProcessSearch(c *gin.Context) {
 				})
 			}
 		}
+		if err := rows.Err(); err != nil {
+			leituras.Registrar("MailProcessSearch", err)
+		}
 	}
 
 	// Fallback quando a view não existe ou falhou
@@ -1248,6 +1252,9 @@ LIMIT ?`
 				})
 			}
 		}
+		if err := fbRows.Err(); err != nil {
+			leituras.Registrar("MailProcessSearch", err)
+		}
 	}
 	c.JSON(http.StatusOK, gin.H{"results": out})
 }
@@ -1287,6 +1294,9 @@ func lookupLinkedProcessIDs(msgs []services.GraphMessage) map[string]int64 {
 		if err := rows.Scan(&pid, &graphID); err == nil {
 			out[graphID] = pid
 		}
+	}
+	if err := rows.Err(); err != nil {
+		leituras.Registrar("lookupLinkedProcessIDs", err)
 	}
 	return out
 }
@@ -1423,6 +1433,9 @@ func listMailMessagesCached(db *gorm.DB, folderID, q string, limit, offset int, 
 			FolderID:       folder.String,
 		})
 	}
+	if err := rows.Err(); err != nil {
+		leituras.Registrar("listMailMessagesCached", err)
+	}
 	return out, nil
 }
 
@@ -1517,6 +1530,9 @@ func listArchivedLinkedCached(db *gorm.DB, folderID, q, from, to string, exclude
 			HasAttachments: hasAttach.Valid && hasAttach.Int64 == 1,
 			FolderID:       folder.String,
 		})
+	}
+	if err := rows.Err(); err != nil {
+		leituras.Registrar("listArchivedLinkedCached", err)
 	}
 	return out, nil
 }
@@ -1715,6 +1731,9 @@ func lookupMailReads(userID int64, msgs []services.GraphMessage) map[string]bool
 			out[id] = true
 		}
 	}
+	if err := rows.Err(); err != nil {
+		leituras.Registrar("lookupMailReads", err)
+	}
 	return out
 }
 
@@ -1761,6 +1780,9 @@ func lookupMailReadUsers(msgs []services.GraphMessage) map[string][]string {
 			nome = "Usuário"
 		}
 		out[msgID] = append(out[msgID], nome)
+	}
+	if err := rows.Err(); err != nil {
+		leituras.Registrar("lookupMailReadUsers", err)
 	}
 	return out
 }
@@ -1836,6 +1858,9 @@ func buildMailThreadContext(threadID string) string {
 			strings.TrimSpace(snippet.String),
 		)
 		lines = append(lines, line)
+	}
+	if err := rows.Err(); err != nil {
+		leituras.Registrar("buildMailThreadContext", err)
 	}
 	if len(lines) == 0 {
 		return ""
@@ -1919,6 +1944,9 @@ func buildProcessHistoryContext(processoID int64, limit int) string {
 			continue
 		}
 		lines = append(lines, fmt.Sprintf("%s | %s | %s | %s", dataMov, etapa, sub, comentario))
+	}
+	if err := rows.Err(); err != nil {
+		leituras.Registrar("buildProcessHistoryContext", err)
 	}
 	if len(lines) == 0 {
 		return ""

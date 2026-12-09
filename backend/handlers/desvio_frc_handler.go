@@ -19,9 +19,9 @@ package handlers
 
 import (
 	"database/sql"
-	"log"
 	"net/http"
 	"os"
+	"ressarcimento-backend/leituras"
 	"strings"
 
 	"github.com/gin-gonic/gin"
@@ -407,7 +407,7 @@ func GetDesvioFRC(c *gin.Context) {
 		result = append(result, row)
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em GetDesvioFRC: %v", err)
+		leituras.Registrar("GetDesvioFRC", err)
 	}
 
 	c.JSON(http.StatusOK, result)

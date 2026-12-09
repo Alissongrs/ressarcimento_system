@@ -18,10 +18,10 @@ package handlers
 import (
 	"database/sql"
 	"encoding/json"
-	"log"
 	"math"
 	"net/http"
 	"regexp"
+	"ressarcimento-backend/leituras"
 	"strconv"
 	"strings"
 	"sync"
@@ -360,7 +360,7 @@ func motorApontamentosWhere(sqlDB *sql.DB, tabela, where string, args []any) (ma
 		data = append(data, r) // série (consByUC/lidx) montada abaixo, após decidir splits de codUC
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em motorApontamentosWhere: %v", err)
+		leituras.Registrar("motorApontamentosWhere", err)
 	}
 
 	// ── Split de instalação limpa por codigo_uc quando são UCs DISTINTAS (07/08/2026) ──
@@ -1099,7 +1099,7 @@ func GetDesvioCasos(c *gin.Context) {
 				}
 			}
 			if err := rows.Err(); err != nil {
-				log.Printf("[banco] leitura interrompida em GetDesvioCasos: %v", err)
+				leituras.Registrar("GetDesvioCasos", err)
 			}
 		}
 	}

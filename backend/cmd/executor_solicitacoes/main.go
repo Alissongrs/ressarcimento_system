@@ -42,6 +42,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"ressarcimento-backend/leituras"
 	"strings"
 
 	"github.com/joho/godotenv"
@@ -104,7 +105,7 @@ func main() {
 		fila = append(fila, p)
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em main: %v", err)
+		leituras.Registrar("main", err)
 	}
 	rows.Close()
 
@@ -295,7 +296,7 @@ func opInserirHistorico(db *sql.DB, solID int64, user string, a *procedit.Acao) 
 			}
 		}
 		if err := rows.Err(); err != nil {
-			log.Printf("[banco] leitura interrompida em opInserirHistorico: %v", err)
+			leituras.Registrar("opInserirHistorico", err)
 		}
 		rows.Close()
 	}
@@ -524,7 +525,7 @@ func opRepasse(db *sql.DB, solID int64, user, procRef string) (string, string) {
 		defs = append(defs, d)
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em opRepasse: %v", err)
+		leituras.Registrar("opRepasse", err)
 	}
 	rows.Close()
 
@@ -625,7 +626,7 @@ func percentualCliente(db *sql.DB, cliente string) (float64, float64, error) {
 		}
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em percentualCliente: %v", err)
+		leituras.Registrar("percentualCliente", err)
 	}
 	if len(matches) == 0 {
 		return 0, 0, fmt.Errorf("percentual não cadastrado para o cliente (DM_EMPRESA_PERCENTUAL)")

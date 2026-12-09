@@ -2,8 +2,8 @@ package v2
 
 import (
 	"database/sql"
-	"log"
 	"net/http"
+	"ressarcimento-backend/leituras"
 	"strings"
 
 	"github.com/gin-gonic/gin"
@@ -186,7 +186,7 @@ LIMIT ?`
 		items = append(items, item)
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em GetHistoricoGlobal: %v", err)
+		leituras.Registrar("GetHistoricoGlobal", err)
 	}
 
 	c.JSON(http.StatusOK, gin.H{

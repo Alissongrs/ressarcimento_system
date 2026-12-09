@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"ressarcimento-backend/leituras"
 	"strconv"
 	"time"
 
@@ -37,6 +38,9 @@ func emailThreadHash(db *gorm.DB, idProcesso int) string {
 		if rows.Scan(&idEmail, &tipo, &dataEnvio) == nil {
 			fmt.Fprintf(h, "%d|%s|%s;", idEmail, tipo, dataEnvio.Format(time.RFC3339))
 		}
+	}
+	if err := rows.Err(); err != nil {
+		leituras.Registrar("emailThreadHash", err)
 	}
 	return hex.EncodeToString(h.Sum(nil))
 }

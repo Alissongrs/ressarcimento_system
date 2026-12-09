@@ -4,8 +4,8 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"log"
 	"net/http"
+	"ressarcimento-backend/leituras"
 	"sort"
 	"strconv"
 	"strings"
@@ -44,7 +44,7 @@ func fdeListCols(sqlDB *sql.DB) string {
 		}
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em fdeListCols: %v", err)
+		leituras.Registrar("fdeListCols", err)
 	}
 	if len(selected) == 0 {
 		return "*"
@@ -155,7 +155,7 @@ func ListFaturasDadosExtraidos(c *gin.Context) {
 		result = append(result, row)
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em ListFaturasDadosExtraidos: %v", err)
+		leituras.Registrar("ListFaturasDadosExtraidos", err)
 	}
 	if result == nil {
 		result = []map[string]interface{}{}
@@ -205,7 +205,7 @@ func GetFaturaDadosExtraida(c *gin.Context) {
 			return nil, e
 		}
 		if !rows.Next() {
-			return nil, nil
+			return nil, rows.Err() // nil = não achou; erro = leitura interrompida
 		}
 		vals := make([]interface{}, len(cols))
 		ptrs := make([]interface{}, len(cols))
@@ -297,7 +297,7 @@ func GetFDEFichaResumo(c *gin.Context) {
 		}
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em GetFDEFichaResumo: %v", err)
+		leituras.Registrar("GetFDEFichaResumo", err)
 	}
 
 	fichas := make([]map[string]interface{}, 0, len(counts))
@@ -589,7 +589,7 @@ func GetFDEUCHistorico(c *gin.Context) {
 		}
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em GetFDEUCHistorico: %v", err)
+		leituras.Registrar("GetFDEUCHistorico", err)
 	}
 
 	type histRow struct {

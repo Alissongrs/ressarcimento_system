@@ -6,8 +6,8 @@ package handlers
 
 import (
 	"database/sql"
-	"log"
 	"net/http"
+	"ressarcimento-backend/leituras"
 	"strconv"
 	"strings"
 
@@ -91,7 +91,7 @@ func ListAguaAnalise(c *gin.Context) {
 		})
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em ListAguaAnalise: %v", err)
+		leituras.Registrar("ListAguaAnalise", err)
 	}
 	c.JSON(http.StatusOK, gin.H{"faturas": out, "n": len(out)})
 }
@@ -139,7 +139,7 @@ func GetAguaResumo(c *gin.Context) {
 			}
 		}
 		if err := er.Err(); err != nil {
-			log.Printf("[banco] leitura interrompida em GetAguaResumo: %v", err)
+			leituras.Registrar("GetAguaResumo", err)
 		}
 	}
 	c.JSON(http.StatusOK, gin.H{
@@ -185,7 +185,7 @@ func GetAguaHistorico(c *gin.Context) {
 		}
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em GetAguaHistorico: %v", err)
+		leituras.Registrar("GetAguaHistorico", err)
 	}
 	c.JSON(http.StatusOK, gin.H{"cod_uc": codUC.Int64, "historico": hist})
 }

@@ -2,8 +2,8 @@ package handlers
 
 import (
 	"database/sql"
-	"log"
 	"net/http"
+	"ressarcimento-backend/leituras"
 	"strconv"
 	"strings"
 
@@ -125,7 +125,7 @@ func GetFaturasImplantadasByIdUC(c *gin.Context) {
 			}
 		}
 		if err := rows.Err(); err != nil {
-			log.Printf("[banco] leitura interrompida em GetFaturasImplantadasByIdUC: %v", err)
+			leituras.Registrar("GetFaturasImplantadasByIdUC", err)
 		}
 		c.JSON(http.StatusOK, gin.H{"faturas": out})
 		return
@@ -237,7 +237,7 @@ func GetFaturasImplantadasByIdUC(c *gin.Context) {
 		}
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em GetFaturasImplantadasByIdUC: %v", err)
+		leituras.Registrar("GetFaturasImplantadasByIdUC", err)
 	}
 	c.JSON(http.StatusOK, gin.H{"faturas": out})
 }
@@ -302,7 +302,7 @@ func GetFaturasImplantadasMeses(c *gin.Context) {
 		}
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em GetFaturasImplantadasMeses: %v", err)
+		leituras.Registrar("GetFaturasImplantadasMeses", err)
 	}
 	c.JSON(http.StatusOK, gin.H{"meses": meses})
 }
@@ -385,7 +385,7 @@ func GetFaturasImplantadasAllByIdUC(c *gin.Context) {
 		}
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em GetFaturasImplantadasAllByIdUC: %v", err)
+		leituras.Registrar("GetFaturasImplantadasAllByIdUC", err)
 	}
 	c.JSON(http.StatusOK, gin.H{"faturas": out})
 }

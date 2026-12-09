@@ -4,8 +4,8 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"log"
 	"net/http"
+	"ressarcimento-backend/leituras"
 	"strings"
 	"time"
 
@@ -118,7 +118,7 @@ func ListProcessos(c *gin.Context) {
 			}
 		}
 		if err := idRows.Err(); err != nil {
-			log.Printf("[banco] leitura interrompida em ListProcessos: %v", err)
+			leituras.Registrar("ListProcessos", err)
 		}
 		idRows.Close()
 		if len(ids) == 0 {

@@ -8,8 +8,8 @@ package rotinas
 
 import (
 	"fmt"
-	"log"
 	"regexp"
+	"ressarcimento-backend/leituras"
 	"sort"
 	"strconv"
 	"strings"
@@ -388,7 +388,7 @@ func acharUsuarios(db *gorm.DB, n string, userID int64) ([]UsuarioMin, error) {
 		}
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em acharUsuarios: %v", err)
+		leituras.Registrar("acharUsuarios", err)
 	}
 	return escolherUsuarios(lista, n, userID), nil
 }

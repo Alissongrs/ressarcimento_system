@@ -3,8 +3,8 @@ package handlers
 import (
 	"database/sql"
 	"fmt"
-	"log"
 	"math"
+	"ressarcimento-backend/leituras"
 	"strconv"
 	"strings"
 	"time"
@@ -142,7 +142,7 @@ func rebuildAuditados(sqlDB *sql.DB, dryRun bool) (AuditadosRebuildStats, error)
 			}
 		}
 		if err := rs.Err(); err != nil {
-			log.Printf("[banco] leitura interrompida em rebuildAuditados: %v", err)
+			leituras.Registrar("rebuildAuditados", err)
 		}
 		rs.Close()
 	}
@@ -195,7 +195,7 @@ func rebuildAuditados(sqlDB *sql.DB, dryRun bool) (AuditadosRebuildStats, error)
 		lista = append(lista, r)
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em rebuildAuditados: %v", err)
+		leituras.Registrar("rebuildAuditados", err)
 	}
 	rows.Close()
 	st.Auditados = len(lista)

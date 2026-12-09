@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"ressarcimento-backend/leituras"
 	"sort"
 	"strconv"
 	"strings"
@@ -339,7 +340,7 @@ func GetProcessosKanban(c *gin.Context) {
 			}
 		}
 		if err := colunasRows.Err(); err != nil {
-			log.Printf("[banco] leitura interrompida em GetProcessosKanban: %v", err)
+			leituras.Registrar("GetProcessosKanban", err)
 		}
 	}
 
@@ -391,7 +392,7 @@ func GetProcessosKanban(c *gin.Context) {
 		}
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em GetProcessosKanban: %v", err)
+		leituras.Registrar("GetProcessosKanban", err)
 	}
 
 	resposta := KanbanResponse{
@@ -1273,6 +1274,9 @@ func GetHistoricoMovimentacoes(c *gin.Context) {
 		}
 		out = append(out, it)
 	}
+	if err := rows.Err(); err != nil {
+		leituras.Registrar("GetHistoricoMovimentacoes", err)
+	}
 	if out == nil {
 		out = make([]Item, 0)
 	}
@@ -1299,6 +1303,9 @@ func GetHistoricoMovimentacoes(c *gin.Context) {
 				anexosDB = append(anexosDB, a)
 			}
 		}
+		if err := rowsA.Err(); err != nil {
+			leituras.Registrar("GetHistoricoMovimentacoes", err)
+		}
 	} else if rowsA, errA := queryGorm(database.GormDB_App, `
 		SELECT nome_arquivo, caminho_arquivo, NULL
 		  FROM FT_ANEXOS
@@ -1312,6 +1319,9 @@ func GetHistoricoMovimentacoes(c *gin.Context) {
 				}
 				anexosDB = append(anexosDB, a)
 			}
+		}
+		if err := rowsA.Err(); err != nil {
+			leituras.Registrar("GetHistoricoMovimentacoes", err)
 		}
 	}
 	if len(anexosDB) > 0 && len(out) > 0 {
@@ -2373,6 +2383,9 @@ func GetAlertasByUser(c *gin.Context) {
 			continue
 		}
 		alertas = append(alertas, a)
+	}
+	if err := rows.Err(); err != nil {
+		leituras.Registrar("GetAlertasByUser", err)
 	}
 	if alertas == nil {
 		alertas = make([]models.Alerta, 0)

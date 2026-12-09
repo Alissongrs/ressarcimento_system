@@ -15,6 +15,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"ressarcimento-backend/leituras"
 	"sort"
 	"strings"
 
@@ -55,7 +56,7 @@ func colunas(db *sql.DB, t string) []string {
 		out = append(out, c)
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em colunas: %v", err)
+		leituras.Registrar("colunas", err)
 	}
 	return out
 }
@@ -107,7 +108,7 @@ func rodar(db *sql.DB, ids []string, agora bool) map[string]res {
 		}
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em rodar: %v", err)
+		leituras.Registrar("rodar", err)
 	}
 	rows.Close()
 	set := map[string]bool{}

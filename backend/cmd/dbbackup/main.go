@@ -7,6 +7,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"ressarcimento-backend/leituras"
 	"strconv"
 	"strings"
 	"time"
@@ -108,7 +109,7 @@ func listObjects(db *sql.DB, objectType string) []string {
 		out = append(out, name)
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em listObjects: %v", err)
+		leituras.Registrar("listObjects", err)
 	}
 	return out
 }

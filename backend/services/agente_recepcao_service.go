@@ -8,9 +8,9 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"log"
 	"net/http"
 	"os"
+	"ressarcimento-backend/leituras"
 	"strings"
 	"time"
 
@@ -303,7 +303,7 @@ func criarAlertaRecepcao(db *sql.DB, idProcesso *int64, mensagem string) {
 		}
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em criarAlertaRecepcao: %v", err)
+		leituras.Registrar("criarAlertaRecepcao", err)
 	}
 	rows.Close()
 
@@ -375,7 +375,7 @@ func VarrerEmailsNaoVinculados(ctx context.Context, limit int) (*VarreduraResult
 		}
 	}
 	if err := rows.Err(); err != nil {
-		log.Printf("[banco] leitura interrompida em VarrerEmailsNaoVinculados: %v", err)
+		leituras.Registrar("VarrerEmailsNaoVinculados", err)
 	}
 	rows.Close()
 
