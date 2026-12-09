@@ -32,6 +32,8 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # histórico completo: o golangci-lint compara com o commit de referência
 
       - name: Setup Go
         uses: actions/setup-go@v5
@@ -50,7 +52,9 @@ jobs:
         with:
           version: v2.15.0
           working-directory: backend
-          only-new-issues: true
+          # Referência FIXA: o que existia até cc827b9 (08/12/2026) é tolerado; o que mudar depois é checado.
+          # (only-new-issues não serve: no disparo manual do deploy ele analisa o código inteiro.)
+          args: --new-from-rev=cc827b9
 
       - name: Vet
         working-directory: backend
