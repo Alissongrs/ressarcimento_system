@@ -236,7 +236,7 @@ func SalvarRegrasConjunto(c *gin.Context) {
 		return
 	}
 	usinasCacheMu.Lock()
-	usinasCache = nil // próxima leitura recalcula com a seleção nova
+	invalidarUsinas() // próxima leitura recalcula com a seleção nova
 	usinasCacheMu.Unlock()
 	limparCacheRegras(conj)
 	c.JSON(http.StatusOK, gin.H{"ok": true, "ativas": n})

@@ -10,6 +10,7 @@ package handlers
 
 import (
 	"database/sql"
+	"log"
 	"net/http"
 	"ressarcimento-backend/leituras"
 	"sort"
@@ -127,10 +128,51 @@ type usinasResultado struct {
 }
 
 var (
-	usinasCacheMu sync.Mutex
-	usinasCache   *usinasResultado
-	usinasCacheEm time.Time
+	usinasCacheMu     sync.Mutex
+	usinasCache       *usinasResultado
+	usinasCacheEm     time.Time
+	usinasAtualizando bool // recálculo em segundo plano em andamento
+	usinasGeracao     int  // muda quando a seleção de regras/tarifas muda (descarta recálculo antigo)
 )
+
+// invalidarUsinas zera o cache (seleção de regras ou tarifas mudaram); a próxima leitura recalcula.
+// Chamar com usinasCacheMu travado.
+func invalidarUsinas() {
+	usinasCache = nil
+	usinasGeracao++
+}
+
+// usinasTTL: depois disso a tela recebe o resultado anterior e o recálculo roda por trás.
+const usinasTTL = 10 * time.Minute
+
+// recalcularUsinasAtras recalcula sem segurar a tela. Chamar com usinasCacheMu travado.
+func recalcularUsinasAtras(sqlDB *sql.DB) {
+	if usinasAtualizando {
+		return
+	}
+	usinasAtualizando = true
+	ger := usinasGeracao
+	go func() {
+		defer func() {
+			if r := recover(); r != nil {
+				log.Printf("[usinas] recálculo em segundo plano: pânico %v", r)
+			}
+			usinasCacheMu.Lock()
+			usinasAtualizando = false
+			usinasCacheMu.Unlock()
+		}()
+		r, err := calcularUsinas(sqlDB)
+		if err != nil {
+			log.Printf("[usinas] recálculo em segundo plano: %v", err)
+			return
+		}
+		usinasCacheMu.Lock()
+		if ger == usinasGeracao {
+			usinasCache, usinasCacheEm = r, time.Now()
+		}
+		usinasCacheMu.Unlock()
+	}()
+}
 
 // usinasDB — conexão do banco da aplicação (sql puro; cai para a do GORM se for o caso).
 func usinasDB() (*sql.DB, error) {
@@ -335,7 +377,9 @@ func CalcularUsinas(db *sql.DB, sel map[string]bool) (*usinasResultado, error) {
 	return out, nil
 }
 
-// GET /api/v1/usinas/apontamentos[?refresh=1] — resumo + apontamentos F01–F05 (cache de 10 min).
+// GET /api/v1/usinas/apontamentos[?refresh=1] — resumo + apontamentos F01–F05.
+// Sem resultado (ou refresh=1): calcula na hora. Resultado com mais de 10 min: devolve ele e recalcula
+// por trás (09/12/2026; antes a tela esperava o recálculo inteiro a cada 10 min).
 func GetUsinasApontamentos(c *gin.Context) {
 	sqlDB, err := usinasDB()
 	if err != nil {
@@ -344,13 +388,16 @@ func GetUsinasApontamentos(c *gin.Context) {
 	}
 	usinasCacheMu.Lock()
 	defer usinasCacheMu.Unlock()
-	if usinasCache == nil || c.Query("refresh") == "1" || time.Since(usinasCacheEm) > 10*time.Minute {
+	if usinasCache == nil || c.Query("refresh") == "1" {
 		r, err := calcularUsinas(sqlDB)
 		if err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 			return
 		}
 		usinasCache, usinasCacheEm = r, time.Now()
+		usinasGeracao++ // um recálculo por trás que estivesse rodando não sobrescreve este
+	} else if time.Since(usinasCacheEm) > usinasTTL {
+		recalcularUsinasAtras(sqlDB)
 	}
 	c.JSON(http.StatusOK, usinasCache)
 }

@@ -15,6 +15,7 @@ const NOMES_EMPRESA = { 4: 'Empresa 4', 183: 'Empresa 183', 189: 'Empresa 189', 
 const brl = (v) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const num = (v) => Number(v || 0).toLocaleString('pt-BR', { maximumFractionDigits: 0 });
 const nomeEmpresa = (cod) => NOMES_EMPRESA[cod] || `Empresa ${cod}`;
+const MIN_MOTIVO = 10; // mesmo mínimo do servidor (RejeitarAguaApontamento)
 const fmtBR = (n) => (Number.isFinite(Number(n)) ? Number(n) : 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const parseBR = (s) => {
   if (typeof s === 'number') return s;
@@ -96,21 +97,15 @@ export default function AguaPanel({ admin = false }) {
   }
   useEffect(() => { carregar();   }, [empresa, todos]);
 
-  async function rejeitar(id) {
-    // A explicação é obrigatória: fica registrada em FATURA_AGUA_REJEICOES e impede o motor de recriar o apontamento.
-    let motivo = '';
-    while (motivo.trim().length < 10) {
-      const r = window.prompt(motivo === ''
-        ? 'Por que este apontamento de água está sendo rejeitado? (obrigatório)'
-        : 'Explique melhor o motivo da rejeição (mínimo de 10 letras):', motivo);
-      if (r == null) return false;
-      motivo = r;
-    }
+  // A explicação é obrigatória (mínimo MIN_MOTIVO letras): fica registrada em FATURA_AGUA_REJEICOES e impede
+  // o motor de recriar o apontamento. Devolve '' se deu certo ou a mensagem de erro (mostrada no modal).
+  async function rejeitar(id, motivo) {
+    if (String(motivo || '').trim().length < MIN_MOTIVO) return `Explique o motivo (mínimo de ${MIN_MOTIVO} letras).`;
     try {
       await apiClient.post(`/api/v1/faturas/agua/${id}/rejeitar`, { motivo: motivo.trim() });
       setRows((rs) => rs.filter((r) => r.id !== id));
-      return true;
-    } catch (e) { alert(e?.response?.data?.error || 'Falha ao rejeitar.'); return false; }
+      return '';
+    } catch (e) { return e?.response?.data?.error || 'Falha ao rejeitar.'; }
   }
 
   // Dossiê do apontamento (PDF: conta + gráfico + conferência + instruções) — só VERDADEIRO.
@@ -303,7 +298,11 @@ export default function AguaPanel({ admin = false }) {
           setReqRow({ ...detalhe, empresa_nome: (empresasResumo.find((e) => e.cod_empresa === detalhe.cod_empresa) || {}).nome });
           setDetalhe(null);
         }}
-        onRejeitar={async () => { if (await rejeitar(detalhe.id)) setDetalhe(null); }} />}
+        onRejeitar={async (motivo) => {
+          const erro = await rejeitar(detalhe.id, motivo);
+          if (!erro) setDetalhe(null);
+          return erro;
+        }} />}
     </div>
   );
 }
@@ -313,6 +312,7 @@ export default function AguaPanel({ admin = false }) {
 // apontada em PDF (o histórico de consumo impresso nela é a prova do pico). Meses com valor mas sem m³
 // no banco aparecem marcados — a origem não trouxe o volume e o pico pode estar ali.
 function DetalheUCAguaModal({ row, onClose, onDossie, onRequisicao, onRejeitar }) {
+  const [rejeicao, setRejeicao] = useState(null); // { motivo, enviando, erro } quando a caixa está aberta
   const [serie, setSerie] = useState(null);
   const [erro, setErro] = useState('');
   const [pdf, setPdf] = useState({ url: '', carregando: false, erro: '', n: 1, total: 1 });
@@ -369,10 +369,39 @@ function DetalheUCAguaModal({ row, onClose, onDossie, onRequisicao, onRejeitar }
             title={row.conferencia === 'VERDADEIRO' ? 'Dossiê do apontamento (PDF): resumo, conta, gráfico, conferência e o que pedir à concessionária' : 'Dossiê só para apontamento conferido como VERDADEIRO'}>📑 Dossiê</button>}
           {onRequisicao && <button onClick={onRequisicao} className="cpv2-btn cpv2-btn--ghost" title="Gerar requisição">📝 Requisição</button>}
           {row.link_fatura && <a href={row.link_fatura} target="_blank" rel="noreferrer" className="cpv2-btn cpv2-btn--ghost" title="Abrir a fatura em nova aba">↗ Fatura em nova aba</a>}
-          {onRejeitar && <button onClick={onRejeitar} className="cpv2-btn ml-auto"
+          {onRejeitar && rejeicao === null && <button onClick={() => setRejeicao({ motivo: '', enviando: false, erro: '' })} className="cpv2-btn ml-auto"
             style={{ background: 'var(--danger, #dc2626)', color: '#fff', borderColor: 'var(--danger, #dc2626)' }}
             title="Rejeitar apontamento (falso positivo): pede a explicação do motivo e tira da lista">✕ Rejeitar</button>}
         </div>
+        {/* 09/12/2026: motivo da rejeição numa caixa dentro do modal (antes: janela do navegador) */}
+        {onRejeitar && rejeicao !== null && (() => {
+          const faltam = Math.max(0, MIN_MOTIVO - rejeicao.motivo.trim().length);
+          const confirmar = async () => {
+            setRejeicao((r) => ({ ...r, enviando: true, erro: '' }));
+            const erro = await onRejeitar(rejeicao.motivo.trim());
+            if (erro) setRejeicao((r) => ({ ...r, enviando: false, erro }));
+          };
+          return (
+            <div className="mb-3 p-3 rounded-lg border" style={{ borderColor: 'var(--danger, #dc2626)' }}>
+              <label className="block text-xs font-semibold mb-1" htmlFor="motivo-rejeicao-agua">
+                Por que este apontamento está sendo rejeitado? (obrigatório — fica registrado e o motor não recria o apontamento)
+              </label>
+              <textarea id="motivo-rejeicao-agua" autoFocus rows={3} value={rejeicao.motivo} disabled={rejeicao.enviando}
+                onChange={(e) => setRejeicao((r) => ({ ...r, motivo: e.target.value, erro: '' }))}
+                className="w-full px-2 py-1 text-sm rounded border border-[var(--cpv2-border)] bg-transparent"
+                placeholder="Ex.: o consumo alto é real — a fatura mostra vazamento consertado em março" />
+              <div className="flex items-center gap-2 mt-2 text-xs">
+                <span className="opacity-70">{faltam > 0 ? `faltam ${faltam} letra(s) (mínimo ${MIN_MOTIVO})` : 'ok'}</span>
+                {rejeicao.erro && <span className="text-[var(--danger)]">{rejeicao.erro}</span>}
+                <button onClick={() => setRejeicao(null)} disabled={rejeicao.enviando} className="cpv2-btn cpv2-btn--ghost ml-auto">Cancelar</button>
+                <button onClick={confirmar} disabled={faltam > 0 || rejeicao.enviando} className="cpv2-btn"
+                  style={{ background: 'var(--danger, #dc2626)', color: '#fff', borderColor: 'var(--danger, #dc2626)' }}>
+                  {rejeicao.enviando ? 'Rejeitando…' : 'Confirmar rejeição'}
+                </button>
+              </div>
+            </div>
+          );
+        })()}
         <div className="flex items-center justify-between gap-2 mb-3">
           <div className="text-xs opacity-60">
             Todas as faturas de água da UC no banco · média {num(media)} m³ · {dados.length} meses · {apontados.length} acima de 1,8× (apontados) · {links.length} c/ link

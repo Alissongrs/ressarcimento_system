@@ -434,7 +434,7 @@ func ImportarANEEL(db *sql.DB, origem, usuario string) (string, error) {
 		len(cnpjs), len(ts), afetadas, len(bs), totT, totB, time.Since(ini).Seconds())
 	fim("ok", resumo)
 	usinasCacheMu.Lock()
-	usinasCache = nil
+	invalidarUsinas()
 	usinasCacheMu.Unlock()
 	return resumo, nil
 }
