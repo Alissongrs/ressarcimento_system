@@ -74,7 +74,6 @@ export default function AguaPanel({ admin = false }) {
   const [okMsg, setOkMsg] = useState('');
   const [sort, setSort] = useState({ key: 'mes_referencia', dir: 'desc' }); // padrão: mês mais recente no topo
   const [abertoConf, setAbertoConf] = useState(null); // id com a explicação da conferência aberta
-  const [verFaturaId, setVerFaturaId] = useState(null); // id com a fatura aberta EMBUTIDA na linha (1 clique)
   const [todos, setTodos] = useState(false); // admin: mostrar também não-conferidos/falsos (?todos=1)
   const [busca, setBusca] = useState('');
   const carteira = useCarteira(); // UC + mês já em processo/requisição → sai do total de oportunidades
@@ -104,13 +103,14 @@ export default function AguaPanel({ admin = false }) {
       const r = window.prompt(motivo === ''
         ? 'Por que este apontamento de água está sendo rejeitado? (obrigatório)'
         : 'Explique melhor o motivo da rejeição (mínimo de 10 letras):', motivo);
-      if (r == null) return;
+      if (r == null) return false;
       motivo = r;
     }
     try {
       await apiClient.post(`/api/v1/faturas/agua/${id}/rejeitar`, { motivo: motivo.trim() });
       setRows((rs) => rs.filter((r) => r.id !== id));
-    } catch (e) { alert(e?.response?.data?.error || 'Falha ao rejeitar.'); }
+      return true;
+    } catch (e) { alert(e?.response?.data?.error || 'Falha ao rejeitar.'); return false; }
   }
 
   // Dossiê do apontamento (PDF: conta + gráfico + conferência + instruções) — só VERDADEIRO.
@@ -264,33 +264,16 @@ export default function AguaPanel({ admin = false }) {
                       ) : <span className="opacity-40">não conferida</span>}
                     </td>
                     <td className="px-3 py-2">
-                      <div className="flex items-center justify-center gap-1 flex-wrap">
-                        <button onClick={() => setVerFaturaId(verFaturaId === r.id ? null : r.id)}
-                          className={`cpv2-btn ${verFaturaId === r.id ? 'cpv2-btn--primary' : 'cpv2-btn--ghost'}`}
-                          title="Ver a fatura aqui mesmo, sem sair da lista">
-                          📄 {verFaturaId === r.id ? 'Fechar fatura' : 'Ver fatura'}
-                        </button>
-                        <button onClick={() => abrirDossie(r.id)} disabled={r.conferencia !== 'VERDADEIRO'} className="cpv2-btn cpv2-btn--ghost"
-                          title={r.conferencia === 'VERDADEIRO' ? 'Dossiê do apontamento (PDF): resumo, conta, gráfico, conferência e o que pedir à concessionária' : 'Dossiê só para apontamento conferido como VERDADEIRO'}>📑 Dossiê</button>
-                        <button onClick={() => setReqRow({ ...r, empresa_nome: (empresasResumo.find((e) => e.cod_empresa === r.cod_empresa) || {}).nome })} className="cpv2-btn cpv2-btn--ghost" title="Gerar requisição">📝 Requisição</button>
-                        <button onClick={() => setDetalhe(r)} className="cpv2-btn cpv2-btn--ghost" title="Analisar UC: gráfico + todas as faturas do banco">📊 Analisar</button>
-                        <button onClick={() => rejeitar(r.id)} className="cpv2-btn"
-                          style={{ background: 'var(--danger, #dc2626)', color: '#fff', borderColor: 'var(--danger, #dc2626)' }}
-                          title="Rejeitar apontamento (falso positivo): pede a explicação do motivo e tira da lista">✕ Rejeitar</button>
+                      {/* 09/12/2026: só "Analisar" na linha; fatura, dossiê, requisição e rejeitar ficam no modal */}
+                      <div className="flex items-center justify-center">
+                        <button onClick={() => setDetalhe(r)} className="cpv2-btn cpv2-btn--ghost"
+                          title="Analisar: gráfico, todas as faturas da UC, fatura, dossiê, requisição e rejeitar">📊 Analisar</button>
                       </div>
                     </td>
                   </tr>
                   {abertoConf === r.id && r.conferencia_obs && (
                     <tr className="bg-[var(--cpv2-surface-2)]">
                       <td colSpan={COLS.length} className="px-4 py-2 text-xs whitespace-pre-wrap">{r.conferencia_obs}</td>
-                    </tr>
-                  )}
-                  {verFaturaId === r.id && (
-                    <tr className="bg-[var(--cpv2-surface-2)]">
-                      <td colSpan={COLS.length} className="px-3 py-3">
-                        <FaturaInline id={r.id} mes={r.mes_referencia} link={r.link_fatura}
-                          onAnalisar={() => setDetalhe(r)} onFechar={() => setVerFaturaId(null)} />
-                      </td>
                     </tr>
                   )}
                 </React.Fragment>
@@ -314,57 +297,13 @@ export default function AguaPanel({ admin = false }) {
         />
       )}
 
-      {detalhe && <DetalheUCAguaModal row={detalhe} onClose={() => setDetalhe(null)} />}
-    </div>
-  );
-}
-
-// Visualizador de fatura EMBUTIDO na linha (abre em 1 clique, sem modal). Peça isolada e
-// reaproveitável: se depois trocarmos "expansão na linha" por "painel lateral", é só montar
-// este mesmo componente do outro lado. Reusa o endpoint /agua/:id/pdf?n= (mesmo do modal).
-function FaturaInline({ id, mes, link, onAnalisar, onFechar }) {
-  const [pdf, setPdf] = useState({ url: '', carregando: true, erro: '', n: 1, total: 1 });
-  const carregar = useCallback(async (n = 1) => {
-    setPdf((p) => ({ ...p, carregando: true, erro: '' }));
-    try {
-      const { data, headers } = await apiClient.get(`/api/v1/faturas/agua/${id}/pdf`, { params: { n }, responseType: 'blob' });
-      setPdf((prev) => {
-        if (prev.url) URL.revokeObjectURL(prev.url);
-        return { url: URL.createObjectURL(data), carregando: false, erro: '', n, total: Number(headers?.['x-faturas'] || 1) };
-      });
-    } catch {
-      setPdf((p) => ({ ...p, url: '', carregando: false, erro: 'Não foi possível trazer a fatura do portal.' }));
-    }
-  }, [id]);
-  useEffect(() => { carregar(1); }, [carregar]);
-  useEffect(() => () => { setPdf((p) => { if (p.url) URL.revokeObjectURL(p.url); return p; }); }, []);
-
-  return (
-    <div className="rounded-lg border border-[var(--cpv2-border)] overflow-hidden">
-      <div className="flex items-center justify-between gap-2 px-3 py-2 text-xs bg-[var(--cpv2-surface)]">
-        <span className="font-semibold">🧾 Fatura {mes} — confira o pico no histórico de consumo impresso</span>
-        <span className="flex items-center gap-1 flex-wrap justify-end">
-          {pdf.total > 1 && Array.from({ length: pdf.total }, (_, i) => i + 1).map((k) => (
-            <button key={k} onClick={() => carregar(k)} disabled={pdf.carregando || k === pdf.n}
-              className={`cpv2-btn ${k === pdf.n ? 'cpv2-btn--primary' : 'cpv2-btn--ghost'}`} title={`${k}ª fatura do link`}>{k}ª</button>
-          ))}
-          {onAnalisar && <button onClick={onAnalisar} className="cpv2-btn cpv2-btn--ghost" title="Gráfico do histórico + todas as faturas da UC">📊 Analisar UC</button>}
-          {link && <a href={link} target="_blank" rel="noreferrer" className="cpv2-btn cpv2-btn--ghost" title="Abrir a fatura em nova aba">↗ Nova aba</a>}
-          {onFechar && <button onClick={onFechar} className="cpv2-btn cpv2-btn--ghost">✕ Fechar</button>}
-        </span>
-      </div>
-      {pdf.total > 1 && (
-        <div className="px-3 py-1 text-[11px]" style={{ color: 'var(--warning)' }}>
-          O portal trouxe {pdf.total} faturas neste link — confira qual é a de {mes} (a outra pode ser refaturamento ou de outro mês).
-        </div>
-      )}
-      {pdf.erro && (
-        <div className="px-3 py-2 text-xs text-[var(--danger)]">
-          {pdf.erro}{link && <> Você ainda pode <a href={link} target="_blank" rel="noreferrer" className="underline">abrir no portal</a>.</>}
-        </div>
-      )}
-      {pdf.carregando && <div className="px-3 py-6 text-center text-xs opacity-60">Carregando a fatura…</div>}
-      {pdf.url && <iframe title={`Fatura ${mes}`} src={pdf.url} className="w-full bg-white" style={{ height: 620 }} />}
+      {detalhe && <DetalheUCAguaModal row={detalhe} onClose={() => setDetalhe(null)}
+        onDossie={() => abrirDossie(detalhe.id)}
+        onRequisicao={() => {
+          setReqRow({ ...detalhe, empresa_nome: (empresasResumo.find((e) => e.cod_empresa === detalhe.cod_empresa) || {}).nome });
+          setDetalhe(null);
+        }}
+        onRejeitar={async () => { if (await rejeitar(detalhe.id)) setDetalhe(null); }} />}
     </div>
   );
 }
@@ -373,7 +312,7 @@ function FaturaInline({ id, mes, link, onAnalisar, onFechar }) {
 // faturas de água da UC no banco, com o desvio vs mediana e o limiar de 1,8× marcados, e a fatura
 // apontada em PDF (o histórico de consumo impresso nela é a prova do pico). Meses com valor mas sem m³
 // no banco aparecem marcados — a origem não trouxe o volume e o pico pode estar ali.
-function DetalheUCAguaModal({ row, onClose }) {
+function DetalheUCAguaModal({ row, onClose, onDossie, onRequisicao, onRejeitar }) {
   const [serie, setSerie] = useState(null);
   const [erro, setErro] = useState('');
   const [pdf, setPdf] = useState({ url: '', carregando: false, erro: '', n: 1, total: 1 });
@@ -423,6 +362,16 @@ function DetalheUCAguaModal({ row, onClose }) {
         <div className="flex items-center justify-between mb-1">
           <h3 className="text-lg font-bold">📊 Análise da UC {row.uc} — {row.concessionaria}</h3>
           <button onClick={onClose} className="cpv2-btn cpv2-btn--ghost">✕</button>
+        </div>
+        {/* ações do apontamento (saíram da linha da tabela em 09/12/2026) */}
+        <div className="flex items-center gap-1 flex-wrap mb-2">
+          {onDossie && <button onClick={onDossie} disabled={row.conferencia !== 'VERDADEIRO'} className="cpv2-btn cpv2-btn--ghost"
+            title={row.conferencia === 'VERDADEIRO' ? 'Dossiê do apontamento (PDF): resumo, conta, gráfico, conferência e o que pedir à concessionária' : 'Dossiê só para apontamento conferido como VERDADEIRO'}>📑 Dossiê</button>}
+          {onRequisicao && <button onClick={onRequisicao} className="cpv2-btn cpv2-btn--ghost" title="Gerar requisição">📝 Requisição</button>}
+          {row.link_fatura && <a href={row.link_fatura} target="_blank" rel="noreferrer" className="cpv2-btn cpv2-btn--ghost" title="Abrir a fatura em nova aba">↗ Fatura em nova aba</a>}
+          {onRejeitar && <button onClick={onRejeitar} className="cpv2-btn ml-auto"
+            style={{ background: 'var(--danger, #dc2626)', color: '#fff', borderColor: 'var(--danger, #dc2626)' }}
+            title="Rejeitar apontamento (falso positivo): pede a explicação do motivo e tira da lista">✕ Rejeitar</button>}
         </div>
         <div className="flex items-center justify-between gap-2 mb-3">
           <div className="text-xs opacity-60">
