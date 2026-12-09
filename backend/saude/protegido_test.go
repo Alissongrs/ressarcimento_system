@@ -2,47 +2,44 @@ package saude
 
 import (
 	"sync"
+	"sync/atomic"
 	"testing"
-	"time"
 )
 
 func TestProtegidoPulaEnquantoRoda(t *testing.T) {
+	comecou := make(chan struct{})
 	libera := make(chan struct{})
-	var mu sync.Mutex
-	chamadas := 0
+	var chamadas atomic.Int32
+	pulosAntes := Pulos()["teste_pula"] // contador global: compara a diferença (go test -count=N)
 	f := Protegido("teste_pula", func() {
-		mu.Lock()
-		chamadas++
-		mu.Unlock()
-		<-libera
+		if chamadas.Add(1) == 1 {
+			close(comecou)
+			<-libera
+		}
 	})
-	go f()
-	time.Sleep(50 * time.Millisecond)
-	f() // a primeira ainda roda: deve pular sem bloquear
+	var wg sync.WaitGroup
+	wg.Add(1)
+	go func() { defer wg.Done(); f() }()
+	<-comecou // a primeira está rodando
+	f()       // deve pular sem bloquear
 	f()
 	close(libera)
-	time.Sleep(50 * time.Millisecond)
-	if chamadas != 1 {
-		t.Fatalf("chamadas = %d, esperado 1", chamadas)
+	wg.Wait()
+	if n := chamadas.Load(); n != 1 {
+		t.Fatalf("chamadas = %d, esperado 1", n)
 	}
-	if Pulos()["teste_pula"] != 2 {
-		t.Fatalf("pulos = %d, esperado 2", Pulos()["teste_pula"])
+	if p := Pulos()["teste_pula"] - pulosAntes; p != 2 {
+		t.Fatalf("pulos = %d, esperado 2", p)
 	}
 	f() // terminou: volta a rodar
-	if chamadas != 2 {
-		t.Fatalf("depois de terminar, chamadas = %d, esperado 2", chamadas)
+	if n := chamadas.Load(); n != 2 {
+		t.Fatalf("depois de terminar, chamadas = %d, esperado 2", n)
 	}
 }
 
-func TestProtegidoSegurasPanico(t *testing.T) {
+func TestProtegidoSeguraPanico(t *testing.T) {
 	f := Protegido("teste_panico", func() { panic("boom") })
 	f() // não pode propagar
-	ok := false
-	Protegido("teste_panico", func() { ok = true })()
-	if !ok {
-		t.Fatal("tarefa seguinte não rodou")
-	}
-	// a mesma tarefa roda de novo depois do pânico (o "rodando" foi liberado)
 	n := 0
 	g := Protegido("teste_panico2", func() {
 		n++
@@ -51,7 +48,7 @@ func TestProtegidoSegurasPanico(t *testing.T) {
 		}
 	})
 	g()
-	g()
+	g() // o "rodando" foi liberado depois do pânico
 	if n != 2 {
 		t.Fatalf("n = %d, esperado 2", n)
 	}
