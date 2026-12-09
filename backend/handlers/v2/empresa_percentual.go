@@ -2,6 +2,7 @@ package v2
 
 import (
 	"database/sql"
+	"log"
 	"net/http"
 	"strconv"
 
@@ -81,6 +82,9 @@ SELECT v.id_empresa_percentual, v.cod_empresa,
 		}
 		items = append(items, it)
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em ListEmpresasPercentualVigentes: %v", err)
+	}
 	c.JSON(http.StatusOK, gin.H{"items": items})
 }
 
@@ -123,13 +127,13 @@ SELECT id_empresa_percentual,
 	vigencias := []gin.H{}
 	for rows.Next() {
 		var (
-			id                       int
-			nomeAtual, cnpjAtual     string
-			ps, pd                   sql.NullFloat64
-			dtInicio                 sql.NullString
-			dtFim                    sql.NullTime
-			motivo, observacao       string
-			ativo                    int
+			id                   int
+			nomeAtual, cnpjAtual string
+			ps, pd               sql.NullFloat64
+			dtInicio             sql.NullString
+			dtFim                sql.NullTime
+			motivo, observacao   string
+			ativo                int
 		)
 		if err := rows.Scan(&id, &nomeAtual, &cnpjAtual, &ps, &pd,
 			&dtInicio, &dtFim, &motivo, &observacao, &ativo); err != nil {
@@ -162,6 +166,9 @@ SELECT id_empresa_percentual,
 			v["vigente"] = true
 		}
 		vigencias = append(vigencias, v)
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em GetEmpresaPercentualHistorico: %v", err)
 	}
 
 	c.JSON(http.StatusOK, gin.H{

@@ -123,51 +123,51 @@ func InitDBs() {
 	ensureSessionCollation(DB_App)
 	log.Println("Conexão com o Banco da Aplicação estabelecida com sucesso!")
 
-    // ── DB_V2 (banco refatorado para UI v2) ─────────────────────────────
-    v2TLS := strings.TrimSpace(os.Getenv("DB_APP_TLS"))
-    connStrV2 := buildDSN(os.Getenv("DB_APP_URL"), v2TLS)
-    if strings.TrimSpace(connStrV2) == "" {
-        log.Println("Aviso: DB_APP_URL vazio — endpoints /api/v2 retornarão 503")
-        DB_V2 = nil
-    } else {
-        DB_V2, err = sql.Open("mysql", connStrV2)
-        if err != nil {
-            log.Printf("Aviso: falha ao ABRIR conexão DB_V2: %v (endpoints /api/v2 ficarão indisponíveis)", err)
-            DB_V2 = nil
-        } else if err = DB_V2.Ping(); err != nil {
-            log.Printf("Aviso: falha ao CONECTAR no DB_V2: %v (endpoints /api/v2 ficarão indisponíveis)", err)
-            _ = DB_V2.Close()
-            DB_V2 = nil
-        } else {
-            if _, err := DB_V2.Exec("SET time_zone = '" + timeZone + "'"); err != nil {
-                _, _ = DB_V2.Exec("SET time_zone = '-03:00'")
-            }
-            ensureSessionCollation(DB_V2)
-            log.Println("Conexão com o Banco V2 (db_ressarcimento_v2) estabelecida com sucesso!")
-        }
-    }
+	// ── DB_V2 (banco refatorado para UI v2) ─────────────────────────────
+	v2TLS := strings.TrimSpace(os.Getenv("DB_APP_TLS"))
+	connStrV2 := buildDSN(os.Getenv("DB_APP_URL"), v2TLS)
+	if strings.TrimSpace(connStrV2) == "" {
+		log.Println("Aviso: DB_APP_URL vazio — endpoints /api/v2 retornarão 503")
+		DB_V2 = nil
+	} else {
+		DB_V2, err = sql.Open("mysql", connStrV2)
+		if err != nil {
+			log.Printf("Aviso: falha ao ABRIR conexão DB_V2: %v (endpoints /api/v2 ficarão indisponíveis)", err)
+			DB_V2 = nil
+		} else if err = DB_V2.Ping(); err != nil {
+			log.Printf("Aviso: falha ao CONECTAR no DB_V2: %v (endpoints /api/v2 ficarão indisponíveis)", err)
+			_ = DB_V2.Close()
+			DB_V2 = nil
+		} else {
+			if _, err := DB_V2.Exec("SET time_zone = '" + timeZone + "'"); err != nil {
+				_, _ = DB_V2.Exec("SET time_zone = '-03:00'")
+			}
+			ensureSessionCollation(DB_V2)
+			log.Println("Conexão com o Banco V2 (db_ressarcimento_v2) estabelecida com sucesso!")
+		}
+	}
 
-    if strings.TrimSpace(connStrConsulta) == "" {
-        log.Println("Aviso: DB_CONSULTA_URL vazio — recursos de consulta serão desabilitados")
-        DB_Consulta = nil
-    } else {
-        DB_Consulta, err = sql.Open("mysql", connStrConsulta)
-        if err != nil {
-            log.Printf("Aviso: falha ao ABRIR a conexão com o banco de consulta: %v (desabilitando consultas)", err)
-            DB_Consulta = nil
-        } else if err = DB_Consulta.Ping(); err != nil {
-            log.Printf("Aviso: falha ao CONECTAR com o banco de consulta: %v (desabilitando consultas)", err)
-            _ = DB_Consulta.Close()
-            DB_Consulta = nil
-        } else {
-            if _, err := DB_Consulta.Exec("SET time_zone = '" + timeZone + "'"); err != nil {
-                log.Printf("Aviso: falha ao definir time_zone na sessão CONSULTA: %v (fazendo fallback para -03:00)", err)
-                _, _ = DB_Consulta.Exec("SET time_zone = '-03:00'")
-            }
-            ensureSessionCollation(DB_Consulta)
-            log.Println("Conexão com o Banco de Consulta (Amee_Serving) estabelecida com sucesso!")
-        }
-    }
+	if strings.TrimSpace(connStrConsulta) == "" {
+		log.Println("Aviso: DB_CONSULTA_URL vazio — recursos de consulta serão desabilitados")
+		DB_Consulta = nil
+	} else {
+		DB_Consulta, err = sql.Open("mysql", connStrConsulta)
+		if err != nil {
+			log.Printf("Aviso: falha ao ABRIR a conexão com o banco de consulta: %v (desabilitando consultas)", err)
+			DB_Consulta = nil
+		} else if err = DB_Consulta.Ping(); err != nil {
+			log.Printf("Aviso: falha ao CONECTAR com o banco de consulta: %v (desabilitando consultas)", err)
+			_ = DB_Consulta.Close()
+			DB_Consulta = nil
+		} else {
+			if _, err := DB_Consulta.Exec("SET time_zone = '" + timeZone + "'"); err != nil {
+				log.Printf("Aviso: falha ao definir time_zone na sessão CONSULTA: %v (fazendo fallback para -03:00)", err)
+				_, _ = DB_Consulta.Exec("SET time_zone = '-03:00'")
+			}
+			ensureSessionCollation(DB_Consulta)
+			log.Println("Conexão com o Banco de Consulta (Amee_Serving) estabelecida com sucesso!")
+		}
+	}
 }
 
 // ensureSessionCollation tenta aplicar a collation mais nova e recua para unicode_ci quando necessário.

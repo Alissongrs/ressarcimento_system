@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -205,6 +206,9 @@ func carregarDossieAgua(sqlDB *sql.DB, id string) (*aguaDossieDados, error) {
 			if rows.Scan(&m.mes, &m.consumo, &m.valor, &m.dias) == nil {
 				d.hist = append(d.hist, m)
 			}
+		}
+		if err := rows.Err(); err != nil {
+			log.Printf("[banco] leitura interrompida em carregarDossieAgua: %v", err)
 		}
 	}
 	return d, nil

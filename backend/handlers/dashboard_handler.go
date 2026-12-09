@@ -297,4 +297,3 @@ func (h *DashboardHandler) MovimentacoesUltimas24h(c *gin.Context) {
 	}
 	c.JSON(http.StatusOK, out)
 }
-

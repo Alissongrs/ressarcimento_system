@@ -3,6 +3,7 @@ package handlers
 import (
 	"database/sql"
 	"fmt"
+	"log"
 	"math"
 	"strconv"
 	"strings"
@@ -140,6 +141,9 @@ func rebuildAuditados(sqlDB *sql.DB, dryRun bool) (AuditadosRebuildStats, error)
 				obs[id] = o.String
 			}
 		}
+		if err := rs.Err(); err != nil {
+			log.Printf("[banco] leitura interrompida em rebuildAuditados: %v", err)
+		}
 		rs.Close()
 	}
 
@@ -153,11 +157,11 @@ func rebuildAuditados(sqlDB *sql.DB, dryRun bool) (AuditadosRebuildStats, error)
 
 	// 5) carrega os FDE auditado=1 em memória (evita query concorrente durante o insert).
 	type fdeRow struct {
-		id                             int64
-		uid, dist, razao, uc, inst     sql.NullString
-		codEmp                         sql.NullInt64
-		mes                            sql.NullString
-		kwh, vea, rs                   float64
+		id                         int64
+		uid, dist, razao, uc, inst sql.NullString
+		codEmp                     sql.NullInt64
+		mes                        sql.NullString
+		kwh, vea, rs               float64
 	}
 	var lista []fdeRow
 	// Fix (01/08): exclui auditado=1 que foi REJEITADO/JA_EM_PROCESSO — antes a montagem
@@ -189,6 +193,9 @@ func rebuildAuditados(sqlDB *sql.DB, dryRun bool) (AuditadosRebuildStats, error)
 			return st, fmt.Errorf("scan fde: %w", err)
 		}
 		lista = append(lista, r)
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em rebuildAuditados: %v", err)
 	}
 	rows.Close()
 	st.Auditados = len(lista)

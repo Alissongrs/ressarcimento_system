@@ -761,7 +761,7 @@ END`, strings.Join(insertCols, ", "), strings.Join(insertVals, ", "))
 		}
 	}
 
-    log.Println("-----------------------------------------------")
+	log.Println("-----------------------------------------------")
 	// 7) Mailbox: mail_messages
 	var hasMailMessages int
 	_ = db.QueryRow(`
@@ -1095,7 +1095,7 @@ END`, strings.Join(insertCols, ", "), strings.Join(insertVals, ", "))
 			log.Printf("[migrate] aviso: falha ao remover DM_USUARIO.%s: %v", col, err)
 		}
 	}
-	dropDMUsuarioCol("is_admin")    // STORED GENERATED de (role = 'admin')
+	dropDMUsuarioCol("is_admin") // STORED GENERATED de (role = 'admin')
 	dropDMUsuarioCol("role")
 	dropDMUsuarioCol("ativo")
 	dropDMUsuarioCol("created_at")

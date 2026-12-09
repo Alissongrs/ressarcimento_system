@@ -157,7 +157,7 @@ func DownloadAnexoByID(c *gin.Context) {
 	var mime sql.NullString
 	var caminho sql.NullString
 	var data []byte
-	err = queryRowGorm(database.GormDB_App, 
+	err = queryRowGorm(database.GormDB_App,
 		"SELECT nome_arquivo, mime_type, caminho_arquivo, arquivo_blob FROM FT_ANEXOS WHERE id_anexo = ?",
 		anexoID,
 	).Scan(&nome, &mime, &caminho, &data)
@@ -209,4 +209,3 @@ func DownloadAnexoByID(c *gin.Context) {
 
 	c.JSON(http.StatusNotFound, gin.H{"error": "Anexo nao encontrado"})
 }
-

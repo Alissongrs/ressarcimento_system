@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"database/sql"
+	"log"
 	"net/http"
 	"os"
 	"strconv"
@@ -216,6 +217,9 @@ SELECT cc.sessao,
 				"primeira": primeira.String, "titulo": titulo.String})
 		}
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em ListarConversas: %v", err)
+	}
 	c.JSON(http.StatusOK, gin.H{"conversas": out, "dias": chatConvDias()})
 }
 
@@ -262,6 +266,9 @@ func MensagensConversa(c *gin.Context) {
 		if rows.Scan(&id, &role, &conteudo) == nil {
 			out = append(out, gin.H{"id": id, "role": role, "content": conteudo})
 		}
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em MensagensConversa: %v", err)
 	}
 	c.JSON(http.StatusOK, gin.H{"mensagens": out})
 }

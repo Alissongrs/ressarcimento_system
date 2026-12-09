@@ -15,6 +15,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"log"
 	"net/http"
 	"os"
 	"strconv"
@@ -370,6 +371,9 @@ func GetChatFatura(c *gin.Context) {
 				_ = rows.Scan(&role, &content, &criado)
 				msgs = append(msgs, gin.H{"role": role, "content": content, "created_at": criado.String})
 			}
+			if err := rows.Err(); err != nil {
+				log.Printf("[banco] leitura interrompida em GetChatFatura: %v", err)
+			}
 		}
 	}
 	c.JSON(http.StatusOK, gin.H{"session_id": sess, "messages": msgs})
@@ -407,6 +411,9 @@ func ChatFatura(c *gin.Context) {
 			var role, content string
 			_ = rows.Scan(&role, &content)
 			hist = append(hist, map[string]string{"role": role, "content": content})
+		}
+		if err := rows.Err(); err != nil {
+			log.Printf("[banco] leitura interrompida em ChatFatura: %v", err)
 		}
 	}
 

@@ -5,10 +5,10 @@ import "testing"
 // R3 — parser de JSON robusto do v19.
 func TestExtrairDadosEstruturadosV19(t *testing.T) {
 	casos := []struct {
-		nome     string
-		in       string
-		querUC   string
-		querNil  bool
+		nome    string
+		in      string
+		querUC  string
+		querNil bool
 	}{
 		{
 			nome:   "json simples no fim",
@@ -63,10 +63,10 @@ func TestExtrairDadosEstruturadosV19(t *testing.T) {
 // R7 — detecção de decisão tolerante a espaço/caixa/underscore.
 func TestExtrairDecisaoV19(t *testing.T) {
 	casos := map[string]string{
-		`"decisao": "CONFIRMADO"`:      "confirmado",
-		`"decisao":"refutado"`:         "refutado",
+		`"decisao": "CONFIRMADO"`:           "confirmado",
+		`"decisao":"refutado"`:              "refutado",
 		`"decisao_final" :  "Inconclusivo"`: "inconclusivo",
-		`nada aqui`:                    "",
+		`nada aqui`:                         "",
 	}
 	for in, quer := range casos {
 		if got := extrairDecisaoV19(in); got != quer {
@@ -81,9 +81,9 @@ func TestExtrairDecisaoV19(t *testing.T) {
 // R2 — normalização de nome de distribuidora (base do match determinístico).
 func TestNormNomeDist(t *testing.T) {
 	casos := map[string]string{
-		"CEMIG Distribuição S.A.":              "CEMIG",
-		"ENEL DISTRIBUIÇÃO SÃO PAULO S.A.":     "ENEL SAO PAULO",
-		"Light Serviços de Eletricidade S.A.":  "LIGHT SERVICOS ELETRICIDADE",
+		"CEMIG Distribuição S.A.":             "CEMIG",
+		"ENEL DISTRIBUIÇÃO SÃO PAULO S.A.":    "ENEL SAO PAULO",
+		"Light Serviços de Eletricidade S.A.": "LIGHT SERVICOS ELETRICIDADE",
 	}
 	for in, quer := range casos {
 		if got := normNomeDist(in); got != quer {

@@ -10,6 +10,7 @@ package handlers
 
 import (
 	"database/sql"
+	"log"
 	"net/http"
 	"regexp"
 	"sort"
@@ -98,7 +99,7 @@ func GetClaroResumo(c *gin.Context) {
 		       COALESCE(SUM(valor_total),0),
 		       MIN(NULLIF(TRIM(mes_referencia),'')),
 		       MAX(NULLIF(TRIM(mes_referencia),''))
-		  FROM ` + claroTabela).
+		  FROM `+claroTabela).
 		Scan(&total, &comLink, &ucs, &somaValor, &mesMin, &mesMax)
 
 	type distItem struct {
@@ -118,16 +119,19 @@ func GetClaroResumo(c *gin.Context) {
 				dists = append(dists, it)
 			}
 		}
+		if err := rows.Err(); err != nil {
+			log.Printf("[banco] leitura interrompida em GetClaroResumo: %v", err)
+		}
 	}
 
 	c.JSON(http.StatusOK, gin.H{
-		"total_faturas":  total,
-		"com_link":       comLink,
-		"sem_link":       total - comLink,
-		"ucs":            ucs,
-		"soma_valor":     somaValor,
-		"mes_min":        mesMin.String,
-		"mes_max":        mesMax.String,
+		"total_faturas":     total,
+		"com_link":          comLink,
+		"sem_link":          total - comLink,
+		"ucs":               ucs,
+		"soma_valor":        somaValor,
+		"mes_min":           mesMin.String,
+		"mes_max":           mesMax.String,
 		"por_distribuidora": dists,
 	})
 }
@@ -176,22 +180,22 @@ func GetClaroFaturas(c *gin.Context) {
 	defer rows.Close()
 
 	type faturaRow struct {
-		ID              int64   `json:"id"`
-		UID             string  `json:"uid"`
-		ArquivoOrigem   string  `json:"arquivo_origem"`
-		Distribuidora   string  `json:"distribuidora"`
-		NumeroInstalacao string `json:"numero_instalacao"`
-		CodigoUC        string  `json:"codigo_uc"`
-		NumeroRelacionado string `json:"numero_instalacao_relacionado"`
-		MesReferencia   string  `json:"mes_referencia"`
-		NomeCliente     string  `json:"nome_cliente"`
-		CnpjCliente     string  `json:"cnpj_cliente"`
-		ConsumoKwh      float64 `json:"consumo_kwh"`
-		ValorTotal      float64 `json:"valor_total"`
-		Fichas          string  `json:"fichas"`
-		Status          string  `json:"status"`
-		GD              int     `json:"gd"`
-		Link            *string `json:"link"`
+		ID                int64   `json:"id"`
+		UID               string  `json:"uid"`
+		ArquivoOrigem     string  `json:"arquivo_origem"`
+		Distribuidora     string  `json:"distribuidora"`
+		NumeroInstalacao  string  `json:"numero_instalacao"`
+		CodigoUC          string  `json:"codigo_uc"`
+		NumeroRelacionado string  `json:"numero_instalacao_relacionado"`
+		MesReferencia     string  `json:"mes_referencia"`
+		NomeCliente       string  `json:"nome_cliente"`
+		CnpjCliente       string  `json:"cnpj_cliente"`
+		ConsumoKwh        float64 `json:"consumo_kwh"`
+		ValorTotal        float64 `json:"valor_total"`
+		Fichas            string  `json:"fichas"`
+		Status            string  `json:"status"`
+		GD                int     `json:"gd"`
+		Link              *string `json:"link"`
 	}
 	out := make([]faturaRow, 0, limit)
 	for rows.Next() {
@@ -201,6 +205,9 @@ func GetClaroFaturas(c *gin.Context) {
 			&r.ValorTotal, &r.Fichas, &r.Status, &r.GD, &r.Link) == nil {
 			out = append(out, r)
 		}
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em GetClaroFaturas: %v", err)
 	}
 
 	c.JSON(http.StatusOK, gin.H{
@@ -305,6 +312,9 @@ func GetClaroCoberturaUC(c *gin.Context) {
 		if !ok || (cur.Link == nil && link != nil) {
 			byMes[norm] = &mesInfo{Mes: norm, Label: norm[5:] + "/" + norm[:4], Orig: mesOrig, Link: link}
 		}
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em GetClaroCoberturaUC: %v", err)
 	}
 
 	presentes := make([]*mesInfo, 0, len(byMes))

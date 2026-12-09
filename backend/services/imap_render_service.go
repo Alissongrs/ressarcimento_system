@@ -171,6 +171,3 @@ func extrairProcessoIDDoAssunto(subject string) sql.NullInt64 {
 	}
 	return sql.NullInt64{Valid: false}
 }
-
-
-

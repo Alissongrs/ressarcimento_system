@@ -27,9 +27,9 @@ type ragMessage struct {
 }
 
 type ragChatRequest struct {
-	Question string       `json:"question"`
-	History  []ragMessage `json:"history"`
-	TopK     int          `json:"top_k"`
+	Question    string          `json:"question"`
+	History     []ragMessage    `json:"history"`
+	TopK        int             `json:"top_k"`
 	Attachments []ragAttachment `json:"attachments"`
 }
 
@@ -40,8 +40,8 @@ type ragChatResponse struct {
 }
 
 type ragSnippet struct {
-	Source string `json:"source"`
-	Text   string `json:"text"`
+	Source string  `json:"source"`
+	Text   string  `json:"text"`
 	Score  float64 `json:"score"`
 }
 
@@ -505,7 +505,7 @@ func callOllamaChat(history []ragMessage, question, context string) (string, err
 		msgs = append(msgs, ragMessage{Role: role, Content: h.Content})
 	}
 	msgs = append(msgs, ragMessage{
-		Role: "user",
+		Role:    "user",
 		Content: fmt.Sprintf("Context:\n%s\n\nQuestion:\n%s", context, question),
 	})
 
@@ -615,4 +615,3 @@ func ChatRAGHandler(c *gin.Context) {
 }
 
 // Feedback do chat (tabela AI_CHAT_FEEDBACK) foi removido.
-

@@ -12,6 +12,7 @@ package repositories
 // Ambíguo (2+ processos) ou sem prova = NÃO vincula (fica para o analista).
 
 import (
+	"log"
 	"regexp"
 	"strconv"
 	"strings"
@@ -50,6 +51,9 @@ func idsUnicos(tx *gorm.DB, q string, args ...any) map[int64]bool {
 		if rows.Scan(&id) == nil && id > 0 {
 			out[id] = true
 		}
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em idsUnicos: %v", err)
 	}
 	return out
 }

@@ -179,6 +179,3 @@ func GetProcessosCardsMeta(c *gin.Context) {
 	}
 	c.JSON(http.StatusOK, out)
 }
-
-
-

@@ -122,6 +122,9 @@ func carregarHistoricoPrio(db *sql.DB, itens []*priorizacaoItem) {
 				}
 			}
 		}
+		if err := r.Err(); err != nil {
+			log.Printf("[banco] leitura interrompida em carregarHistoricoPrio: %v", err)
+		}
 		r.Close()
 	} else {
 		log.Printf("carregarHistoricoPrio e-mails: %v", err)
@@ -154,6 +157,9 @@ func carregarHistoricoPrio(db *sql.DB, itens []*priorizacaoItem) {
 				continue
 			}
 			add(it, priorizacaoEvento{t: t, Tipo: "Histórico", Texto: cortar(com, 220)})
+		}
+		if err := r.Err(); err != nil {
+			log.Printf("[banco] leitura interrompida em carregarHistoricoPrio: %v", err)
 		}
 		r.Close()
 	} else {

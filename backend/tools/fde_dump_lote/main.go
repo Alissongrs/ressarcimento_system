@@ -16,23 +16,23 @@ type LoteItem struct {
 }
 
 type Out struct {
-	ID            int64   `json:"id"`
-	UID           string  `json:"uid"`
-	CodEmpresa    int     `json:"cod_empresa"`
-	Distribuidora string  `json:"distribuidora"`
-	ChaveNFE      string  `json:"chave_nfe"`
-	LinkFatura    string  `json:"link_fatura"`
-	CodigoUC      string  `json:"codigo_uc"`
-	NumeroInst    string  `json:"numero_instalacao"`
-	Matricula     string  `json:"matricula_cliente"`
-	ValorTotal    float64 `json:"valor_total_fatura"`
-	ItensCobrados string  `json:"itens_cobrados"`
-	QtdItensSEFAZ int     `json:"qtd_itens_sefaz"`
-	QtdItensOrigem string `json:"qtd_itens_origem"`
-	TextoPlumber  string  `json:"texto_plumber"`
-	TextoMarkdown string  `json:"texto_markdown"`
-	TextoBBox     string  `json:"texto_bbox"`
-	TextoOCR      string  `json:"texto_ocr"`
+	ID             int64   `json:"id"`
+	UID            string  `json:"uid"`
+	CodEmpresa     int     `json:"cod_empresa"`
+	Distribuidora  string  `json:"distribuidora"`
+	ChaveNFE       string  `json:"chave_nfe"`
+	LinkFatura     string  `json:"link_fatura"`
+	CodigoUC       string  `json:"codigo_uc"`
+	NumeroInst     string  `json:"numero_instalacao"`
+	Matricula      string  `json:"matricula_cliente"`
+	ValorTotal     float64 `json:"valor_total_fatura"`
+	ItensCobrados  string  `json:"itens_cobrados"`
+	QtdItensSEFAZ  int     `json:"qtd_itens_sefaz"`
+	QtdItensOrigem string  `json:"qtd_itens_origem"`
+	TextoPlumber   string  `json:"texto_plumber"`
+	TextoMarkdown  string  `json:"texto_markdown"`
+	TextoBBox      string  `json:"texto_bbox"`
+	TextoOCR       string  `json:"texto_ocr"`
 }
 
 func main() {

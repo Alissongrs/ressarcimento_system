@@ -2,6 +2,7 @@ package v2
 
 import (
 	"database/sql"
+	"log"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -142,24 +143,24 @@ ORDER BY p.id_processo`
 	items := []gin.H{}
 	for rows.Next() {
 		var (
-			idProc                                                        int
-			codigo, uc, cliente, conc                                     string
-			codEmp                                                        int
-			inst, etapa, status, aprov                                    string
-			dtCriacaoReq, dtRegReclam, dtUltMov, dtDefer, dtEnc           sql.NullString
-			diasEtapa                                                     sql.NullInt64
-			periodos, descricao, tipo, subtipo, mesRef                    string
-			ressEst, credS, credD, repS, repD                             sql.NullFloat64
-			motivoEnc, parecer, ultimoComentario                          string
-			instDefer, nfNums                                             string
-			dtDefSimples, dtDefDobro, dtEnvioFin, dtVencNF, dtPagNF        sql.NullString
-			valorNF                                                       sql.NullFloat64
-			relevancia, suspenso                                          int
-			responsavel, ucAtual, statusDef, obsDef                       string
-			serieNF, statusNF, formasDev, datasDev, datasEnvDev           string
-			dtAlerta, ultimaAtual, dtMov, dtProxAcao, dtEmissaoNF         sql.NullString
-			scorePct, pctRepasse, totalDev                                sql.NullFloat64
-			triagem                                                       int
+			idProc                                                  int
+			codigo, uc, cliente, conc                               string
+			codEmp                                                  int
+			inst, etapa, status, aprov                              string
+			dtCriacaoReq, dtRegReclam, dtUltMov, dtDefer, dtEnc     sql.NullString
+			diasEtapa                                               sql.NullInt64
+			periodos, descricao, tipo, subtipo, mesRef              string
+			ressEst, credS, credD, repS, repD                       sql.NullFloat64
+			motivoEnc, parecer, ultimoComentario                    string
+			instDefer, nfNums                                       string
+			dtDefSimples, dtDefDobro, dtEnvioFin, dtVencNF, dtPagNF sql.NullString
+			valorNF                                                 sql.NullFloat64
+			relevancia, suspenso                                    int
+			responsavel, ucAtual, statusDef, obsDef                 string
+			serieNF, statusNF, formasDev, datasDev, datasEnvDev     string
+			dtAlerta, ultimaAtual, dtMov, dtProxAcao, dtEmissaoNF   sql.NullString
+			scorePct, pctRepasse, totalDev                          sql.NullFloat64
+			triagem                                                 int
 		)
 		if err := rows.Scan(&idProc, &codigo, &uc, &cliente, &conc, &codEmp,
 			&inst, &etapa, &status, &aprov,
@@ -203,7 +204,12 @@ ORDER BY p.id_processo`
 			"data_criacao_requisicao":  fstr(dtCriacaoReq),
 			"data_registro_reclamacao": fstr(dtRegReclam),
 			"data_ultima_movimentacao": fstr(dtUltMov),
-			"dias_na_etapa":            func() interface{} { if diasEtapa.Valid { return diasEtapa.Int64 }; return nil }(),
+			"dias_na_etapa": func() interface{} {
+				if diasEtapa.Valid {
+					return diasEtapa.Int64
+				}
+				return nil
+			}(),
 			"periodos_irregularidade":  periodos,
 			"descricao_irregularidade": descricao,
 			"tipo_irregularidade":      tipo,
@@ -248,6 +254,9 @@ ORDER BY p.id_processo`
 			"datas_devolucao":          datasDev,
 			"datas_envio_financeiro":   datasEnvDev,
 		})
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em ExportAuditoria: %v", err)
 	}
 
 	// --- Devoluções (aba Financeiro): uma linha por devolução do FT_FLUXO_RESSARCIMENTO ---
@@ -297,11 +306,11 @@ ORDER BY f.id_processo, f.data_devolucao`
 	defer devRows.Close()
 	for devRows.Next() {
 		var (
-			idProc                            int
-			codigo, uc, cliente, conc         string
-			forma, periodos, mesRef           string
-			dtEnvio, dtDev                    sql.NullString
-			valor                             sql.NullFloat64
+			idProc                    int
+			codigo, uc, cliente, conc string
+			forma, periodos, mesRef   string
+			dtEnvio, dtDev            sql.NullString
+			valor                     sql.NullFloat64
 		)
 		if err := devRows.Scan(&idProc, &codigo, &uc, &cliente, &conc,
 			&dtEnvio, &forma, &dtDev, &valor, &periodos, &mesRef); err != nil {
@@ -321,6 +330,9 @@ ORDER BY f.id_processo, f.data_devolucao`
 			"periodos_irregularidade": periodos,
 			"mes_referencia":          mesRef,
 		})
+	}
+	if err := devRows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em ExportAuditoria: %v", err)
 	}
 
 	c.JSON(http.StatusOK, gin.H{"items": items, "devolucoes": devolucoes, "total": len(items)})

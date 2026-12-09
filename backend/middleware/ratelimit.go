@@ -113,14 +113,14 @@ func GlobalRateLimit() gin.HandlerFunc {
 
 	// Rotas excluídas do rate limiting global
 	excludedPaths := map[string]bool{
-		"/api/v1/healthz": true,
-		"/api/healthz":    true,
-		"/metrics":        true,
-		"/ping":           true,
-		"/api/v1/login":   true,
+		"/api/v1/healthz":  true,
+		"/api/healthz":     true,
+		"/metrics":         true,
+		"/ping":            true,
+		"/api/v1/login":    true,
 		"/api/v1/register": true,
-		"/api/login":      true,
-		"/api/register":   true,
+		"/api/login":       true,
+		"/api/register":    true,
 	}
 
 	return func(c *gin.Context) {

@@ -19,6 +19,7 @@ package handlers
 
 import (
 	"database/sql"
+	"log"
 	"net/http"
 	"os"
 	"strings"
@@ -51,8 +52,9 @@ func empresaFRCPermitida(cod string) bool {
 // suprimido apenas na PROJEÇÃO final e no WHERE — toda a computação interna
 // (inclusive eh_f03, que exclui esses segmentos do F02) é preservada.
 // {{FILTRO_EMPRESA}} — placeholder substituído em runtime por:
-//   "AND f.Cod_Empresa = ?"     quando empresa específica
-//   ""                          quando "todos"
+//
+//	"AND f.Cod_Empresa = ?"     quando empresa específica
+//	""                          quando "todos"
 const sqlDesvioFRC = `
 WITH
 base_raw AS (
@@ -362,14 +364,14 @@ func GetDesvioFRC(c *gin.Context) {
 
 		row := map[string]interface{}{
 			// Identificação (chaves capitalizadas = as que o front filtra/ordena)
-			"id":             id.Int64,
-			"UC":             uc.String,
-			"Cod_Empresa":    codEmp.Int64,
-			"Concessionaria": conc.String,
-			"distribuidora":  conc.String,
-			"Mes_Ref":        mesRef.String,
-			"mes_referencia": mesRef.String,
-			"Tp_Tensao":      tpTensao.String,
+			"id":                   id.Int64,
+			"UC":                   uc.String,
+			"Cod_Empresa":          codEmp.Int64,
+			"Concessionaria":       conc.String,
+			"distribuidora":        conc.String,
+			"Mes_Ref":              mesRef.String,
+			"mes_referencia":       mesRef.String,
+			"Tp_Tensao":            tpTensao.String,
 			"tensao_fornecimento":  tpTensao.String,
 			"Modalidade_Tarifaria": modalidade.String,
 			"modalidade_tarifaria": modalidade.String,
@@ -380,17 +382,17 @@ func GetDesvioFRC(c *gin.Context) {
 			"valor_total_fatura":   valor.Float64,
 
 			// Apontamentos do motor (espelha /fde-analise em MOTOR MODE)
-			"fichas_aplicadas":  strings.Join(fichas, ","),
-			"desvio_pct_max":    desvioPct.Float64,
-			"classe_desvio":     classe,
-			"f02_validacao":     f02Val,
-			"segmentos_f01":     segF01.String,
+			"fichas_aplicadas":     strings.Join(fichas, ","),
+			"desvio_pct_max":       desvioPct.Float64,
+			"classe_desvio":        classe,
+			"f02_validacao":        f02Val,
+			"segmentos_f01":        segF01.String,
 			"segmentos_alerta_f02": segF02.String,
-			"media_f02":         mediaF02.Float64,
-			"consumo_atual_f02": consumoF02.Float64,
-			"serie_f02":         serie.String,
-			"detalhe_f04":       detF04.String,
-			"detalhe_f05":       detF05.String,
+			"media_f02":            mediaF02.Float64,
+			"consumo_atual_f02":    consumoF02.Float64,
+			"serie_f02":            serie.String,
+			"detalhe_f04":          detF04.String,
+			"detalhe_f05":          detF05.String,
 			"status_passibilidade": nil, // N/A na visão FRC
 
 			// Decisão sintética p/ getDecisao()/flags do front funcionarem
@@ -403,6 +405,9 @@ func GetDesvioFRC(c *gin.Context) {
 			},
 		}
 		result = append(result, row)
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em GetDesvioFRC: %v", err)
 	}
 
 	c.JSON(http.StatusOK, result)

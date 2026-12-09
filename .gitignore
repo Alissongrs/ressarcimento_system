@@ -162,3 +162,13 @@ worker/.venv_ocr/
 # gabarito das escaneadas: PDFs baixados e saída local do conferir_ocr.py (documento de cliente, fora do Git)
 worker/engine/tests/.cache_escaneadas/
 worker/engine/tests/.saida_ocr/
+
+# ========================================
+# Backups, cópias e dados locais (09/12/2026) — nunca vão para o repo
+# ========================================
+worker/backups/
+worker/engine/_backups/
+worker/engine/data/
+*.bak
+*.bak[0-9]
+*.orig

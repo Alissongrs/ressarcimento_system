@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"fmt"
+	"log"
 	"regexp"
 	"strconv"
 	"strings"
@@ -125,6 +126,9 @@ func buildEmailsContext(question string) string {
 				sb.WriteString(fmt.Sprintf("| %s | %s | %s | %s | %s |\n", quando, limpa(para), limpa(assunto), proc, limpa(conc)))
 			}
 			n++
+		}
+		if err := rows.Err(); err != nil {
+			log.Printf("[banco] leitura interrompida em func literal: %v", err)
 		}
 	}
 	listar("recebido", 60)

@@ -11,6 +11,7 @@ package handlers
 
 import (
 	"database/sql"
+	"log"
 	"regexp"
 	"sort"
 	"strconv"
@@ -103,6 +104,9 @@ func CarregarRejeicoes(sqlDB *sql.DB, ids []string) map[string]*Rejeicao {
 				}
 			}
 			r.Usuario, r.Em = usuario, em
+		}
+		if err := rows.Err(); err != nil {
+			log.Printf("[banco] leitura interrompida em CarregarRejeicoes: %v", err)
 		}
 		rows.Close()
 	}

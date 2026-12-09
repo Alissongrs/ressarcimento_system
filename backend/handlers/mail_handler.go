@@ -25,8 +25,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/jung-kurt/gofpdf"
-	"gorm.io/gorm"
 	"golang.org/x/text/encoding/charmap"
+	"gorm.io/gorm"
 )
 
 // mailAllowedUsers carregado via env MAIL_ALLOWED_USERS (emails separados por vírgula).
@@ -106,23 +106,23 @@ func execWithRetry(tx *gorm.DB, query string, args ...interface{}) (sql.Result, 
 }
 
 type MailMessageSummary struct {
-	ID                string `json:"id"`
-	Subject           string `json:"subject"`
-	FromEmail         string `json:"from_email"`
-	FromName          string `json:"from_name"`
-	To               []string `json:"to"`
-	Cc               []string `json:"cc"`
-	ReceivedAt        string `json:"received_at"`
-	Snippet           string `json:"snippet"`
-	HasAttachments    bool   `json:"has_attachments"`
-	IsRead            bool   `json:"is_read"`
-	IsReadLocal       bool   `json:"is_read_local"`
+	ID                string   `json:"id"`
+	Subject           string   `json:"subject"`
+	FromEmail         string   `json:"from_email"`
+	FromName          string   `json:"from_name"`
+	To                []string `json:"to"`
+	Cc                []string `json:"cc"`
+	ReceivedAt        string   `json:"received_at"`
+	Snippet           string   `json:"snippet"`
+	HasAttachments    bool     `json:"has_attachments"`
+	IsRead            bool     `json:"is_read"`
+	IsReadLocal       bool     `json:"is_read_local"`
 	ReadBy            []string `json:"read_by,omitempty"`
-	FolderID          string `json:"folder_id"`
-	InternetMessageID string `json:"internet_message_id"`
-	ThreadID          string `json:"thread_id"`
-	LinkedProcessID   *int64 `json:"linked_processo_id,omitempty"`
-	ArchivedLocal     bool   `json:"archived_local,omitempty"`
+	FolderID          string   `json:"folder_id"`
+	InternetMessageID string   `json:"internet_message_id"`
+	ThreadID          string   `json:"thread_id"`
+	LinkedProcessID   *int64   `json:"linked_processo_id,omitempty"`
+	ArchivedLocal     bool     `json:"archived_local,omitempty"`
 }
 
 type MailMessageDetail struct {
@@ -302,8 +302,8 @@ func MailMessages(c *gin.Context) {
 			Subject:           m.Subject,
 			FromEmail:         m.FromEmail,
 			FromName:          m.FromName,
-			To:               m.To,
-			Cc:               m.Cc,
+			To:                m.To,
+			Cc:                m.Cc,
 			ReceivedAt:        m.ReceivedAt,
 			Snippet:           m.BodyPreview,
 			HasAttachments:    m.HasAttachments,
@@ -374,8 +374,8 @@ func MailMessageByID(c *gin.Context) {
 			Subject:           msg.Subject,
 			FromEmail:         msg.FromEmail,
 			FromName:          msg.FromName,
-			To:               msg.To,
-			Cc:               msg.Cc,
+			To:                msg.To,
+			Cc:                msg.Cc,
 			ReceivedAt:        msg.ReceivedAt,
 			Snippet:           msg.BodyPreview,
 			HasAttachments:    msg.HasAttachments,
@@ -927,7 +927,7 @@ func MailMessageLinkProcess(c *gin.Context) {
 		MoveToLinkedFolderID string `json:"moveToLinkedFolderId"`
 		Note                 string `json:"note"`
 		MoveProcess          bool   `json:"moveProcess"`
-		Move                struct {
+		Move                 struct {
 			Coluna     string `json:"coluna"`
 			Etapa      string `json:"etapa"`
 			Sub        string `json:"sub"`
@@ -1317,8 +1317,8 @@ func upsertMailMessages(msgs []services.GraphMessage) error {
 			Subject:           m.Subject,
 			FromEmail:         m.FromEmail,
 			FromName:          m.FromName,
-			To:               m.To,
-			Cc:               m.Cc,
+			To:                m.To,
+			Cc:                m.Cc,
 			ReceivedAt:        m.ReceivedAt,
 			BodyPreview:       m.BodyPreview,
 			HasAttachments:    m.HasAttachments,
@@ -1374,9 +1374,9 @@ func listMailMessagesCached(db *gorm.DB, folderID, q string, limit, offset int, 
 	for rows.Next() {
 		var (
 			graphID, internetID, subject, fromEmail, fromName, toJSON, ccJSON, snippet, threadID, folder sql.NullString
-			receivedAt sql.NullTime
-			hasAttach  sql.NullInt64
-			rawMeta    sql.NullString
+			receivedAt                                                                                   sql.NullTime
+			hasAttach                                                                                    sql.NullInt64
+			rawMeta                                                                                      sql.NullString
 		)
 		if err := rows.Scan(
 			&graphID, &internetID, &subject, &fromEmail, &fromName, &toJSON, &ccJSON,
@@ -1481,8 +1481,8 @@ func listArchivedLinkedCached(db *gorm.DB, folderID, q, from, to string, exclude
 	for rows.Next() {
 		var (
 			graphID, internetID, subject, fromEmail, fromName, toJSON, ccJSON, snippet, threadID, folder sql.NullString
-			receivedAt sql.NullTime
-			hasAttach  sql.NullInt64
+			receivedAt                                                                                   sql.NullTime
+			hasAttach                                                                                    sql.NullInt64
 		)
 		if err := rows.Scan(&graphID, &internetID, &subject, &fromEmail, &fromName,
 			&toJSON, &ccJSON, &receivedAt, &snippet, &hasAttach, &threadID, &folder); err != nil {
@@ -1531,8 +1531,8 @@ func getArchivedMailDetail(graphID string) (*MailMessageDetail, bool) {
 	}
 	var (
 		internetID, subject, fromEmail, fromName, toJSON, ccJSON, snippet, threadID, folder sql.NullString
-		receivedAt sql.NullTime
-		hasAttach  sql.NullInt64
+		receivedAt                                                                          sql.NullTime
+		hasAttach                                                                           sql.NullInt64
 	)
 	err := queryRowGorm(db, `
 		SELECT internet_message_id, subject, from_email, from_name, to_json, cc_json,
@@ -1769,21 +1769,21 @@ func markMailReadLocal(userID int64, graphMessageID string) error {
 	if userID <= 0 || strings.TrimSpace(graphMessageID) == "" {
 		return fmt.Errorf("parâmetros inválidos")
 	}
-	_, err := execGorm(database.GormDB_App, 
+	_, err := execGorm(database.GormDB_App,
 		`INSERT INTO MAIL_MESSAGE_READS (user_id, graph_message_id, read_at)
 		 VALUES (?, ?, NOW())
 		 ON DUPLICATE KEY UPDATE read_at = VALUES(read_at)`,
 		userID,
 		graphMessageID,
 	)
-return err
+	return err
 }
 
 func unmarkMailReadLocal(userID int64, graphMessageID string) error {
 	if userID <= 0 || strings.TrimSpace(graphMessageID) == "" {
 		return fmt.Errorf("parâmetros inválidos")
 	}
-	_, err := execGorm(database.GormDB_App, 
+	_, err := execGorm(database.GormDB_App,
 		`DELETE FROM MAIL_MESSAGE_READS WHERE user_id = ? AND graph_message_id = ?`,
 		userID,
 		graphMessageID,
@@ -1796,7 +1796,7 @@ func isMailReadLocal(userID int64, graphMessageID string) bool {
 		return false
 	}
 	var count int
-	if err := queryRowGorm(database.GormDB_App, 
+	if err := queryRowGorm(database.GormDB_App,
 		`SELECT COUNT(1) FROM MAIL_MESSAGE_READS WHERE user_id = ? AND graph_message_id = ?`,
 		userID,
 		graphMessageID,

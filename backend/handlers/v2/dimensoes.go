@@ -218,11 +218,11 @@ func GetDimensoes(c *gin.Context) {
 	// Percentuais de repasse por empresa — TODAS as vigências (ativas + fechadas)
 	// pra permitir cálculo retroativo no front (processo deferido em 2023 usa o % de 2023).
 	type vigPercOut struct {
-		ID                  int      `json:"id"`
-		DataVigenciaInicio  string   `json:"data_vigencia_inicio"`
-		DataVigenciaFim     *string  `json:"data_vigencia_fim"`
-		PercentualSimples   *float64 `json:"percentual_simples"`
-		PercentualDobro     *float64 `json:"percentual_dobro"`
+		ID                 int      `json:"id"`
+		DataVigenciaInicio string   `json:"data_vigencia_inicio"`
+		DataVigenciaFim    *string  `json:"data_vigencia_fim"`
+		PercentualSimples  *float64 `json:"percentual_simples"`
+		PercentualDobro    *float64 `json:"percentual_dobro"`
 	}
 	type empPercOut struct {
 		CodEmpresa  int          `json:"cod_empresa"`
@@ -240,12 +240,12 @@ SELECT id_empresa_percentual, cod_empresa, COALESCE(nome_empresa, '') AS nome_em
 	if err == nil {
 		for rows.Next() {
 			var (
-				id      int
-				cod     int
-				nome    string
-				di      string
-				df      sql.NullTime
-				ps, pd  sql.NullFloat64
+				id     int
+				cod    int
+				nome   string
+				di     string
+				df     sql.NullTime
+				ps, pd sql.NullFloat64
 			)
 			if err := rows.Scan(&id, &cod, &nome, &di, &df, &ps, &pd); err == nil {
 				e, ok := mapEmp[cod]

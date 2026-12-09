@@ -141,6 +141,9 @@ func anexarFaturasDaRequisicao(pid int, uc, faturaID, periodosJSON string) {
 				add(lk.String, mr.String)
 			}
 		}
+		if err := rows.Err(); err != nil {
+			log.Printf("[banco] leitura interrompida em anexarFaturasDaRequisicao: %v", err)
+		}
 		rows.Close()
 	}
 	// 3) baixa + anexa (dedup por nome)
@@ -820,6 +823,9 @@ func GetHistoricoByRequisicaoID(c *gin.Context) {
 				}
 				historicos = append(historicos, it)
 			}
+			if err := rows.Err(); err != nil {
+				log.Printf("[banco] leitura interrompida em GetHistoricoByRequisicaoID: %v", err)
+			}
 			if historicos == nil {
 				historicos = make([]HistoricoItem, 0)
 			}
@@ -918,6 +924,9 @@ func GetHistoricoByRequisicaoID(c *gin.Context) {
 		it.SubEtapaNova = subEtapa
 		it.TipoMovimentacao = ""
 		historicos = append(historicos, it)
+	}
+	if err := rows2.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em GetHistoricoByRequisicaoID: %v", err)
 	}
 	if historicos == nil {
 		historicos = make([]HistoricoItem, 0)
@@ -1053,6 +1062,9 @@ func GetAnexosByRequisicaoID(c *gin.Context) {
 			}
 			anexos = append(anexos, a)
 		}
+		if err := rows.Err(); err != nil {
+			log.Printf("[banco] leitura interrompida em GetAnexosByRequisicaoID: %v", err)
+		}
 		if anexos == nil {
 			anexos = make([]AnexoOut, 0)
 		}
@@ -1081,6 +1093,9 @@ func GetAnexosByRequisicaoID(c *gin.Context) {
 			a.URL = anexoDownloadURL(int64(a.ID))
 		}
 		anexos = append(anexos, a)
+	}
+	if err := rows2.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em GetAnexosByRequisicaoID: %v", err)
 	}
 	if anexos == nil {
 		anexos = make([]AnexoOut, 0)
@@ -1200,6 +1215,9 @@ func GetAllRequisicoes(c *gin.Context) {
 		}
 		list = append(list, it)
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em GetAllRequisicoes: %v", err)
+	}
 	if list == nil {
 		list = []RequisicaoListItem{}
 	}
@@ -1312,6 +1330,9 @@ func GetRequisicoesDepartamento(c *gin.Context) {
 			continue
 		}
 		list = append(list, it)
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em GetRequisicoesDepartamento: %v", err)
 	}
 	if list == nil {
 		list = []RequisicaoListItem{}
@@ -1498,6 +1519,9 @@ func GetFaturasSelecionadasByRequisicaoID(c *gin.Context) {
 		if err := rows.Scan(&it.Link, &it.MesRef, &it.DtVencimento, &it.ValorTotal); err == nil {
 			list = append(list, it)
 		}
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em GetFaturasSelecionadasByRequisicaoID: %v", err)
 	}
 	if list == nil {
 		list = []Fat{}

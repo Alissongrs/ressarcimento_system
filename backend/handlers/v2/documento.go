@@ -16,9 +16,9 @@ import (
 //
 // Gera documento especializado a partir do tipo/subtipo de irregularidade
 // do processo. Lógica:
-//   1. Tenta usar DM_SUBTIPO_IRREGULARIDADE.modelo_documento_md (mais específico)
-//   2. Se NULL, usa DM_TIPO_IRREGULARIDADE.modelo_documento_md (mais genérico)
-//   3. Se também NULL, retorna 404
+//  1. Tenta usar DM_SUBTIPO_IRREGULARIDADE.modelo_documento_md (mais específico)
+//  2. Se NULL, usa DM_TIPO_IRREGULARIDADE.modelo_documento_md (mais genérico)
+//  3. Se também NULL, retorna 404
 //
 // Substitui placeholders {{campo}} com dados do processo.
 //
@@ -74,14 +74,14 @@ func GeraDocumento(c *gin.Context) {
 		c.Data(http.StatusOK, "text/plain; charset=utf-8", []byte(documento))
 	case "json":
 		c.JSON(http.StatusOK, gin.H{
-			"id_processo":               id,
-			"codigo_publico":            dados["codigo_publico"],
-			"tipo_irregularidade":       dados["tipo_irregularidade"],
-			"subtipo_irregularidade":    dados["subtipo_irregularidade"],
-			"descricao_oficial":         descricaoOficial,
-			"template_origem":           dados["template_origem"], // "subtipo" ou "tipo"
-			"documento_md":              documento,
-			"placeholders_disponiveis":  placeholdersDisponiveis(),
+			"id_processo":              id,
+			"codigo_publico":           dados["codigo_publico"],
+			"tipo_irregularidade":      dados["tipo_irregularidade"],
+			"subtipo_irregularidade":   dados["subtipo_irregularidade"],
+			"descricao_oficial":        descricaoOficial,
+			"template_origem":          dados["template_origem"], // "subtipo" ou "tipo"
+			"documento_md":             documento,
+			"placeholders_disponiveis": placeholdersDisponiveis(),
 		})
 	default: // markdown
 		c.Data(http.StatusOK, "text/markdown; charset=utf-8", []byte(documento))
@@ -127,17 +127,17 @@ LEFT JOIN DM_USUARIO u                  ON u.id_usuario           = p.id_respons
 WHERE p.id_processo = ?`
 
 	var (
-		idProc                                                                    int
-		codigoPublico, cliente, cnpj, razaoFat, uc, endereco, distribuidora       string
-		idTipo                                                                    int
-		tipoNome, descOficialTipo, templateTipo                                   string
-		idSubtipo                                                                 int
-		subtipoNome, descOficialSubtipo, templateSubtipo                          string
-		descricaoIrregularidade                                                   string
-		ressNull                                                                  sql.NullFloat64
-		dataCriacao                                                               sql.NullTime
-		dataAlerta                                                                sql.NullTime
-		etapaAtual, instanciaAtual, statusAtual, responsavel                      string
+		idProc                                                              int
+		codigoPublico, cliente, cnpj, razaoFat, uc, endereco, distribuidora string
+		idTipo                                                              int
+		tipoNome, descOficialTipo, templateTipo                             string
+		idSubtipo                                                           int
+		subtipoNome, descOficialSubtipo, templateSubtipo                    string
+		descricaoIrregularidade                                             string
+		ressNull                                                            sql.NullFloat64
+		dataCriacao                                                         sql.NullTime
+		dataAlerta                                                          sql.NullTime
+		etapaAtual, instanciaAtual, statusAtual, responsavel                string
 	)
 
 	err := db.QueryRowContext(ctx, q, id).Scan(
@@ -158,28 +158,28 @@ WHERE p.id_processo = ?`
 	}
 
 	dados := map[string]interface{}{
-		"id_processo":                  idProc,
-		"codigo_publico":               codigoPublico,
-		"cliente":                      cliente,
-		"cnpj":                         cnpj,
-		"razao_social_fatura":          razaoFat,
-		"uc":                           uc,
-		"endereco":                     endereco,
-		"distribuidora":                distribuidora,
-		"id_tipo":                      idTipo,
-		"tipo_irregularidade":          tipoNome,
-		"descricao_oficial_tipo":       descOficialTipo,
-		"modelo_documento_md_tipo":     templateTipo,
-		"id_subtipo":                   idSubtipo,
-		"subtipo_irregularidade":       subtipoNome,
-		"descricao_oficial_subtipo":    descOficialSubtipo,
-		"modelo_documento_md_subtipo":  templateSubtipo,
-		"template_origem":              templateOrigem,
-		"descricao_irregularidade":     descricaoIrregularidade,
-		"etapa_atual":                  etapaAtual,
-		"instancia_atual":              instanciaAtual,
-		"status_atual":                 statusAtual,
-		"responsavel":                  responsavel,
+		"id_processo":                 idProc,
+		"codigo_publico":              codigoPublico,
+		"cliente":                     cliente,
+		"cnpj":                        cnpj,
+		"razao_social_fatura":         razaoFat,
+		"uc":                          uc,
+		"endereco":                    endereco,
+		"distribuidora":               distribuidora,
+		"id_tipo":                     idTipo,
+		"tipo_irregularidade":         tipoNome,
+		"descricao_oficial_tipo":      descOficialTipo,
+		"modelo_documento_md_tipo":    templateTipo,
+		"id_subtipo":                  idSubtipo,
+		"subtipo_irregularidade":      subtipoNome,
+		"descricao_oficial_subtipo":   descOficialSubtipo,
+		"modelo_documento_md_subtipo": templateSubtipo,
+		"template_origem":             templateOrigem,
+		"descricao_irregularidade":    descricaoIrregularidade,
+		"etapa_atual":                 etapaAtual,
+		"instancia_atual":             instanciaAtual,
+		"status_atual":                statusAtual,
+		"responsavel":                 responsavel,
 	}
 
 	if ressNull.Valid {

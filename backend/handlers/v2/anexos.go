@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"path/filepath"
 	"strconv"
@@ -70,6 +71,9 @@ ORDER BY a.data_upload DESC`
 			item["uploaded_at"] = dtUpload.Time.Format("2006-01-02T15:04:05Z07:00")
 		}
 		items = append(items, item)
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em GetAnexos: %v", err)
 	}
 
 	c.JSON(http.StatusOK, gin.H{"items": items})

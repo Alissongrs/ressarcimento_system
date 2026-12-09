@@ -74,4 +74,3 @@ func MovimentacoesUltimas24h(c *gin.Context) {
 	}
 	c.JSON(http.StatusOK, out)
 }
-

@@ -23,12 +23,12 @@ type HealthResponse struct {
 
 // Health status de um componente individual
 type Health struct {
-	Status      string `json:"status"`
-	Message     string `json:"message,omitempty"`
-	Latency     string `json:"latency,omitempty"`
-	OpenConns   int    `json:"open_conns,omitempty"`
-	InUse       int    `json:"in_use,omitempty"`
-	IdleConns   int    `json:"idle_conns,omitempty"`
+	Status    string `json:"status"`
+	Message   string `json:"message,omitempty"`
+	Latency   string `json:"latency,omitempty"`
+	OpenConns int    `json:"open_conns,omitempty"`
+	InUse     int    `json:"in_use,omitempty"`
+	IdleConns int    `json:"idle_conns,omitempty"`
 }
 
 // SimpleHealthCheck health check simples (apenas status ok)

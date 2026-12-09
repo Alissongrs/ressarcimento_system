@@ -10,7 +10,7 @@ func ensureSnapshotRow(idProcesso int) {
 	if idProcesso <= 0 {
 		return
 	}
-	if _, err := execGorm(database.GormDB_App, 
+	if _, err := execGorm(database.GormDB_App,
 		`INSERT IGNORE INTO FT_PROCESSO_SNAPSHOT (id_processo, created_at, updated_at) VALUES (?, NOW(), NOW())`,
 		idProcesso,
 	); err == nil {
@@ -19,7 +19,7 @@ func ensureSnapshotRow(idProcesso int) {
 		log.Printf("[snapshot] insert with timestamps failed for processo %d: %v", idProcesso, err)
 	}
 
-	if _, err := execGorm(database.GormDB_App, 
+	if _, err := execGorm(database.GormDB_App,
 		`INSERT IGNORE INTO FT_PROCESSO_SNAPSHOT (id_processo) VALUES (?)`,
 		idProcesso,
 	); err != nil {
@@ -34,4 +34,3 @@ func syncSnapshotFromOriginal(idProcesso int, userID int) {
 	_ = idProcesso
 	_ = userID
 }
-

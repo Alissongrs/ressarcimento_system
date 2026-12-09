@@ -2,6 +2,7 @@ package v2
 
 import (
 	"database/sql"
+	"log"
 	"net/http"
 	"strings"
 
@@ -12,16 +13,18 @@ import (
 //
 // Lista global de movimentações (tela admin /historico).
 // Retorna cada movimentação resolvida com FKs novas:
-//   instancia, etapa, status, aprovacao  (todos como {id, nome})
+//
+//	instancia, etapa, status, aprovacao  (todos como {id, nome})
 //
 // Query params:
-//   ?limit=N        (default 2000, max 5000)
-//   ?etapa=ID       filtra por DM_ETAPAS.id_etapa
-//   ?instancia=ID   filtra por DM_INSTANCIAS.id_instancia
-//   ?status=ID      filtra por DM_STATUS_PROCESSO.id_status
-//   ?distribuidora=NOME parcial (LIKE %x%)
-//   ?uc=CODIGO      parcial em FT_PROCESSOS.uc
-//   ?q=texto        busca livre (cliente, comentario, uc)
+//
+//	?limit=N        (default 2000, max 5000)
+//	?etapa=ID       filtra por DM_ETAPAS.id_etapa
+//	?instancia=ID   filtra por DM_INSTANCIAS.id_instancia
+//	?status=ID      filtra por DM_STATUS_PROCESSO.id_status
+//	?distribuidora=NOME parcial (LIKE %x%)
+//	?uc=CODIGO      parcial em FT_PROCESSOS.uc
+//	?q=texto        busca livre (cliente, comentario, uc)
 func GetHistoricoGlobal(c *gin.Context) {
 	db := requireDB(c)
 	if db == nil {
@@ -124,24 +127,24 @@ LIMIT ?`
 	items := []gin.H{}
 	for rows.Next() {
 		var (
-			idHist                     int64
-			idProc                     sql.NullInt64
-			codigoPub                  sql.NullString
-			uc, cliente, dist          string
-			instID                     sql.NullInt64
-			instNome                   string
-			etapaID                    sql.NullInt64
-			etapaNome                  string
-			statusID                   sql.NullInt64
-			statusNome                 string
-			aprovID                    sql.NullInt64
-			aprovNome                  string
-			tipoMov                    sql.NullString
-			comentario                 string
-			mailID                     string
-			usrID                      sql.NullInt64
-			usrNome                    string
-			dtMov                      sql.NullTime
+			idHist            int64
+			idProc            sql.NullInt64
+			codigoPub         sql.NullString
+			uc, cliente, dist string
+			instID            sql.NullInt64
+			instNome          string
+			etapaID           sql.NullInt64
+			etapaNome         string
+			statusID          sql.NullInt64
+			statusNome        string
+			aprovID           sql.NullInt64
+			aprovNome         string
+			tipoMov           sql.NullString
+			comentario        string
+			mailID            string
+			usrID             sql.NullInt64
+			usrNome           string
+			dtMov             sql.NullTime
 		)
 		if err := rows.Scan(&idHist, &idProc, &codigoPub,
 			&uc, &cliente, &dist,
@@ -181,6 +184,9 @@ LIMIT ?`
 			item["data_movimentacao"] = dtMov.Time.Format("2006-01-02T15:04:05Z07:00")
 		}
 		items = append(items, item)
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em GetHistoricoGlobal: %v", err)
 	}
 
 	c.JSON(http.StatusOK, gin.H{

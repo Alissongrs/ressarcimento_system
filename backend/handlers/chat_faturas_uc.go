@@ -8,6 +8,7 @@ package handlers
 
 import (
 	"fmt"
+	"log"
 	"regexp"
 	"strings"
 
@@ -84,6 +85,9 @@ func fetchFaturasByUC(uc string) string {
 				mes, inst, cuc, dist, chatFmtNum(kwh), chatFmtBRL(total), venc, pdf))
 			n++
 		}
+		if err := rows.Err(); err != nil {
+			log.Printf("[banco] leitura interrompida em fetchFaturasByUC: %v", err)
+		}
 		rows.Close()
 		if n > 0 {
 			sb.WriteString("(Total a pagar R$ 0,00 costuma ser fatura zerada por crédito/compensação — o valor faturado está no PDF.)\n")
@@ -120,6 +124,9 @@ func fetchFaturasByUC(uc string) string {
 			}
 			sb.WriteString(fmt.Sprintf("| %s | %s | %s | %s | R$ %s | %s |\n", mes, nuc, conc, chatFmtNum(m3), chatFmtBRL(total), pdf))
 			n++
+		}
+		if err := rows.Err(); err != nil {
+			log.Printf("[banco] leitura interrompida em fetchFaturasByUC: %v", err)
 		}
 		rows.Close()
 	}

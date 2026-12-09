@@ -5,6 +5,7 @@ package handlers
 
 import (
 	"fmt"
+	"log"
 	"net/http"
 	"strconv"
 	"strings"
@@ -282,6 +283,9 @@ func UsuariosRotinasHandler(c *gin.Context) {
 		}
 		out = append(out, gin.H{"id_usuario": id, "nome": nome, "email": email, "perfil": perfil, "ativo": ativo == 1,
 			"rotinas": total, "ativas": ativas, "aguardando": aguard, "eventos": eventos})
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em UsuariosRotinasHandler: %v", err)
 	}
 	c.JSON(http.StatusOK, out)
 }

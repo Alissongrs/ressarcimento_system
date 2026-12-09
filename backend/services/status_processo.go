@@ -344,6 +344,9 @@ func ChecarDivergenciasStatus() {
 			admins = append(admins, id)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em ChecarDivergenciasStatus: %v", err)
+	}
 	rows.Close()
 	msg := fmt.Sprintf("%d processo(s) com status diferente do histórico. Confira em Tarefas do sistema → Status × histórico.", len(lista))
 	for _, uid := range admins {

@@ -18,6 +18,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"log"
 	"math"
 	"net/http"
 	"regexp"
@@ -34,8 +35,8 @@ import (
 // interpretações comparativas); nano como fallback só se o mini falhar
 // (não é fallback de custo, é fallback de disponibilidade).
 const (
-	modeloExtracaoPrimario  = "gpt-5.4-mini"
-	modeloExtracaoFallback  = "gpt-5.4-nano"
+	modeloExtracaoPrimario = "gpt-5.4-mini"
+	modeloExtracaoFallback = "gpt-5.4-nano"
 
 	// FatorRetencaoRessarcimento — retenção do ressarcimento estimado.
 	// Ago/2026: DEFINIDO EM 1.0 (100%, valor cheio) por decisão do usuário — retenção de 42% REMOVIDA
@@ -65,13 +66,13 @@ var camposComparativos = []struct {
 }
 
 type divergencia struct {
-	Campo       string   `json:"campo"`
-	FDE         any      `json:"fde"`
-	Sgeeasy     any      `json:"sgeeasy"`
-	DeltaPct    *float64 `json:"delta_pct,omitempty"` // nil pra campos string
-	Status      string   `json:"status"`              // "ok" | "diverge" | "faltante"
-	Tipo        string   `json:"tipo"`                // "kwh" | "brl" | "str"
-	Observacao  string   `json:"observacao,omitempty"`
+	Campo      string   `json:"campo"`
+	FDE        any      `json:"fde"`
+	Sgeeasy    any      `json:"sgeeasy"`
+	DeltaPct   *float64 `json:"delta_pct,omitempty"` // nil pra campos string
+	Status     string   `json:"status"`              // "ok" | "diverge" | "faltante"
+	Tipo       string   `json:"tipo"`                // "kwh" | "brl" | "str"
+	Observacao string   `json:"observacao,omitempty"`
 }
 
 type ressarcimentoCalc struct {
@@ -105,11 +106,11 @@ type ExtracaoIA struct {
 }
 
 type veredito struct {
-	Macro       string `json:"macro"`       // "SEM ERRO" | "ERRO CONFIRMADO" | "INCONCLUSIVO"
-	Tipo        string `json:"tipo"`        // "consistente" | "anomalia_real" | "bug_extracao" | "sem_referencia_sgeeasy" | "divergencia_menor" | "ativacao"
-	Confianca   string `json:"confianca"`   // "alta" | "media" | "baixa"
-	Justificativa string `json:"justificativa"`
-	AcaoSugerida string `json:"acao_sugerida"`
+	Macro          string `json:"macro"`     // "SEM ERRO" | "ERRO CONFIRMADO" | "INCONCLUSIVO"
+	Tipo           string `json:"tipo"`      // "consistente" | "anomalia_real" | "bug_extracao" | "sem_referencia_sgeeasy" | "divergencia_menor" | "ativacao"
+	Confianca      string `json:"confianca"` // "alta" | "media" | "baixa"
+	Justificativa  string `json:"justificativa"`
+	AcaoSugerida   string `json:"acao_sugerida"`
 	AnaliseGrafico string `json:"analise_grafico"` // análise do padrão do histórico de consumo (gráfico)
 }
 
@@ -202,7 +203,7 @@ func AuditarComparativoFatura(c *gin.Context) {
 	c.JSON(http.StatusOK, auditoriaComparativaResp{
 		FaturaID: id, UC: uc, MesReferencia: mesRef, Concessionaria: conc,
 		FDE: filtrarCampos(fatFDE), Sgeeasy: fatSGE, SgeeasyEncontrada: sgeEncontrada,
-		IA: iaExtracao,
+		IA:           iaExtracao,
 		Divergencias: divs, Ressarcimento: ress, Veredito: verd,
 		RespostaCrua: respIA, Modelo: modeloComparativo,
 	})
@@ -262,7 +263,7 @@ func carregarSgeeasy(codEmpresa, uc, mesRef string) (map[string]any, float64) {
 
 	var (
 		kP, kFP, kR, kT, mediaCons, rsTot, icms, pis, cof sql.NullFloat64
-		modal, tens, med, cons, razao, apel, mes           sql.NullString
+		modal, tens, med, cons, razao, apel, mes          sql.NullString
 	)
 	if err := row.Scan(&kP, &kFP, &kR, &kT, &mediaCons, &rsTot, &icms, &pis, &cof,
 		&modal, &tens, &med, &cons, &razao, &apel, &mes); err != nil {
@@ -595,6 +596,9 @@ func carregarSerieHistorico(codigoUC string) []map[string]any {
 			out = append(out, map[string]any{"mes": mes, "kwh": kwh})
 		}
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em carregarSerieHistorico: %v", err)
+	}
 	// devolve em ordem cronológica (mais antigo → mais recente)
 	for i, j := 0, len(out)-1; i < j; i, j = i+1, j-1 {
 		out[i], out[j] = out[j], out[i]
@@ -732,7 +736,7 @@ func vereditoFallback(divs []divergencia, ress ressarcimentoCalc, sgeEncontrada 
 	if !sgeEncontrada {
 		return veredito{
 			Macro: "INCONCLUSIVO", Tipo: "sem_referencia_sgeeasy",
-			Confianca: "baixa",
+			Confianca:     "baixa",
 			Justificativa: "Sem referência no sgeeasy para comparar.",
 			AcaoSugerida:  "Revisar manualmente.",
 		}

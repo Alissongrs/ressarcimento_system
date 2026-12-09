@@ -17,6 +17,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"log"
 	"math"
 	"net/http"
 	"regexp"
@@ -363,6 +364,9 @@ func lerContinuidade(db *sql.DB, base string, fats map[string]*uFat) {
 			f.vrcImpr = vrc.Float64
 		}
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em lerContinuidade: %v", err)
+	}
 }
 
 // faixas de CEP por UF (início dos 5 dígitos)
@@ -629,6 +633,9 @@ func CalcularEnergia(db *sql.DB, sel map[string]bool) (*energiaResultado, error)
 				empresas[cod] = n.String
 			}
 		}
+		if err := er.Err(); err != nil {
+			log.Printf("[banco] leitura interrompida em CalcularEnergia: %v", err)
+		}
 		er.Close()
 	}
 
@@ -661,6 +668,9 @@ func CalcularEnergia(db *sql.DB, sel map[string]bool) (*energiaResultado, error)
 				&m.aud, &m.ress, &m.x.Observacao, &m.emProc) == nil {
 				metas[m.x.ID] = m
 			}
+		}
+		if err := rows.Err(); err != nil {
+			log.Printf("[banco] leitura interrompida em CalcularEnergia: %v", err)
 		}
 		rows.Close()
 	}

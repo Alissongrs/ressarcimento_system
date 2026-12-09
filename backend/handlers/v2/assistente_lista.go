@@ -18,6 +18,7 @@ package v2
 import (
 	"context"
 	"database/sql"
+	"log"
 	"net/http"
 	"regexp"
 	"sort"
@@ -64,6 +65,9 @@ SELECT DISTINCT TRIM(COALESCE(NULLIF(p.cliente,''), r.cliente))
 		if rows.Scan(&n) == nil && strings.TrimSpace(n.String) != "" {
 			nomes = append(nomes, n.String)
 		}
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em resolveClienteNaFrase: %v", err)
 	}
 	sort.Slice(nomes, func(i, j int) bool { return len(nomes[i]) > len(nomes[j]) })
 	for _, n := range nomes {
@@ -167,6 +171,9 @@ SELECT COALESCE(NULLIF(p.codigo_publico,''), CAST(p.id_processo AS CHAR)),
 			total += x
 		}
 		linhas = append(linhas, l)
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em AssistenteLista: %v", err)
 	}
 	c.JSON(http.StatusOK, gin.H{
 		"encontrado":   true,

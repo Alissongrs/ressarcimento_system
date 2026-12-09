@@ -7,9 +7,9 @@ func TestIsBcryptHash(t *testing.T) {
 		"$2a$12$abcdefghijklmnopqrstuv": true,
 		"$2b$10$abcdefghijklmnopqrstuv": true,
 		"$2y$12$abcdefghijklmnopqrstuv": true,
-		"deadbeefdeadbeef":             false, // hash SHA256 legado (hex)
-		"":                             false,
-		"$1$md5$xxxxxxxx":              false,
+		"deadbeefdeadbeef":              false, // hash SHA256 legado (hex)
+		"":                              false,
+		"$1$md5$xxxxxxxx":               false,
 	}
 	for h, want := range cases {
 		if got := isBcryptHash(h); got != want {

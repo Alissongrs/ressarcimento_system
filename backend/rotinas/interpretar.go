@@ -8,6 +8,7 @@ package rotinas
 
 import (
 	"fmt"
+	"log"
 	"regexp"
 	"sort"
 	"strconv"
@@ -385,6 +386,9 @@ func acharUsuarios(db *gorm.DB, n string, userID int64) ([]UsuarioMin, error) {
 		if rows.Scan(&u.ID, &u.Nome, &u.Email) == nil {
 			lista = append(lista, u)
 		}
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em acharUsuarios: %v", err)
 	}
 	return escolherUsuarios(lista, n, userID), nil
 }

@@ -47,10 +47,10 @@ WHERE e.id_processo = ?`
 	}
 
 	out := gin.H{
-		"id_encerramento":   idEnc,
-		"motivo":            motivo,
-		"aprovacao_final":   RefID{ID: aprovID, Nome: aprovNome},
-		"parecer_final":     nullableStr(parecer),
+		"id_encerramento": idEnc,
+		"motivo":          motivo,
+		"aprovacao_final": RefID{ID: aprovID, Nome: aprovNome},
+		"parecer_final":   nullableStr(parecer),
 	}
 	if dtEnc.Valid {
 		out["data_encerramento"] = dtEnc.Time.Format("2006-01-02")

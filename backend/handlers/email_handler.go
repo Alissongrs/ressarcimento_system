@@ -249,10 +249,10 @@ func isAllowedEmailSender(email string) bool {
 	email = strings.ToLower(strings.TrimSpace(email))
 	allowed := map[string]bool{
 		"alisson.rodrigues@amee.com.br": true,
-		"luana.nascimento@amee.com.br": true,
-		"eliane.araujo@amee.com.br": true,
-		"paulo.passos@amee.com.br": true,
-		"eduardo.navarro@amee.com.br": true,
+		"luana.nascimento@amee.com.br":  true,
+		"eliane.araujo@amee.com.br":     true,
+		"paulo.passos@amee.com.br":      true,
+		"eduardo.navarro@amee.com.br":   true,
 	}
 	return allowed[email]
 }
@@ -400,12 +400,3 @@ func MarkEmailProcessoRead(c *gin.Context) {
 func lookupProcessoEmailReads(emailIDs []int64) map[int64][]string {
 	return map[int64][]string{}
 }
-
-
-
-
-
-
-
-
-

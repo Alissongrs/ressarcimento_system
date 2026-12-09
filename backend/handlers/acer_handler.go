@@ -11,6 +11,7 @@ package handlers
 
 import (
 	"database/sql"
+	"log"
 	"math"
 	"net/http"
 	"sort"
@@ -91,6 +92,9 @@ func acerCarregarAtributos(sqlDB *sql.DB, ids []string) map[int64]acerAttr {
 			out[id] = a
 		}
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em acerCarregarAtributos: %v", err)
+	}
 	return out
 }
 
@@ -109,7 +113,7 @@ func GetAcerResumo(c *gin.Context) {
 	}
 
 	var totalFaturas, totalUCs int64
-	_ = sqlDB.QueryRow(`SELECT COUNT(*), COUNT(DISTINCT NULLIF(TRIM(numero_instalacao),'')) FROM ` + acerTabela).
+	_ = sqlDB.QueryRow(`SELECT COUNT(*), COUNT(DISTINCT NULLIF(TRIM(numero_instalacao),'')) FROM `+acerTabela).
 		Scan(&totalFaturas, &totalUCs)
 
 	apont, mErr := motorApontamentosCachedT(sqlDB, "", true, acerTabela)
@@ -237,6 +241,9 @@ func GetAcerUCHistorico(c *gin.Context) {
 				"valor_total_fatura": total, "link_fatura": link, "distribuidora": dist, "grupo_tarifario": grupo,
 			})
 		}
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em GetAcerUCHistorico: %v", err)
 	}
 	c.JSON(http.StatusOK, gin.H{"uc": uc, "historico": out})
 }

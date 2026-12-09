@@ -90,8 +90,8 @@ type Deferimento struct {
 type DeferimentoInput struct {
 	StatusAnalise    string `json:"status_analise"`
 	DataProcedencia  string `json:"data_procedencia"`
-	CreditoSimples   string `json:"credito_simples"`   // Recebe como string, converte no handler
-	CreditoDobro     string `json:"credito_dobro"`     // Recebe como string, converte no handler
+	CreditoSimples   string `json:"credito_simples"` // Recebe como string, converte no handler
+	CreditoDobro     string `json:"credito_dobro"`   // Recebe como string, converte no handler
 	DataCreditoDobro string `json:"data_credito_dobro"`
 	RepasseSimples   string `json:"repasse_simples"`
 	RepasseDobro     string `json:"repasse_dobro"`

@@ -191,6 +191,9 @@ WHERE (u.unidade = ? OR u.id_uc = ?);`
 						}
 					}
 				}
+				if err := rows.Err(); err != nil {
+					log.Printf("[banco] leitura interrompida em GetUCByNumero: %v", err)
+				}
 				if len(dets) > 0 {
 					ucDetalhes.LinksFaturasDetalhes = dets
 					ucDetalhes.LinksFaturas = links
@@ -256,6 +259,9 @@ ORDER BY e.Rz_Social, c.Sigla`
 		if err := rows.Scan(&it.IDUC, &it.Unidade, &it.IDEmpresa, &it.IDConcessionaria, &it.Cliente, &it.Concessionaria, &it.Sigla); err == nil {
 			out = append(out, it)
 		}
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em GetUCOpcoesByNumero: %v", err)
 	}
 	if out == nil {
 		out = []Opcao{}
@@ -367,6 +373,9 @@ func GetFaturasPorUC(c *gin.Context) {
 			out = append(out, FaturaItem{IDFatura: idPtr, MesRef: mPtr, Link: lPtr, DtVencimento: vPtr, ValorTotal: valPtr})
 		}
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em GetFaturasPorUC: %v", err)
+	}
 	c.JSON(http.StatusOK, gin.H{"faturas": out, "qtd": len(out), "uc": numeroUC, "id_uc": idUC, "id_emp": idEmpresa})
 }
 
@@ -452,6 +461,9 @@ func GetFaturasByUC(c *gin.Context) {
 				}
 				out = append(out, FaturaItem{IDFatura: idPtr, MesRef: mPtr, Link: lPtr, DtVencimento: vPtr, ValorTotal: valPtr})
 			}
+		}
+		if err := rows.Err(); err != nil {
+			log.Printf("[banco] leitura interrompida em GetFaturasByUC: %v", err)
 		}
 		c.JSON(http.StatusOK, gin.H{"uc": numeroUC, "id_uc": idUC, "id_emp": idEmpresa, "faturas": out, "qtd": len(out)})
 		return
@@ -539,6 +551,9 @@ ORDER BY fi.Mes_Ref DESC;`
 			}
 			out = append(out, FaturaItem{IDFatura: idPtr, MesRef: mPtr, Link: lPtr, DtVencimento: vPtr, ValorTotal: valPtr})
 		}
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em GetFaturasByUC: %v", err)
 	}
 	c.JSON(http.StatusOK, gin.H{"uc": numeroUC, "id_uc": idUC, "id_emp": idEmpresa, "faturas": out, "qtd": len(out)})
 }

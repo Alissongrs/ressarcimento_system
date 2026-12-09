@@ -2,6 +2,7 @@ package v2
 
 import (
 	"database/sql"
+	"log"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -43,11 +44,11 @@ ORDER BY COALESCE(data_emissao, created_at) DESC, id_faturamento DESC`
 	itemPorId := map[int]gin.H{}
 	for rows.Next() {
 		var (
-			idFat                                      int
-			numNF, serieNF                             string
-			dtEmiss, dtEnvio, dtVenc, dtPag            sql.NullTime
-			valor                                      sql.NullFloat64
-			statusNF, observ                           string
+			idFat                           int
+			numNF, serieNF                  string
+			dtEmiss, dtEnvio, dtVenc, dtPag sql.NullTime
+			valor                           sql.NullFloat64
+			statusNF, observ                string
 		)
 		if err := rows.Scan(&idFat, &numNF, &serieNF,
 			&dtEmiss, &dtEnvio, &dtVenc, &dtPag,
@@ -83,6 +84,9 @@ ORDER BY COALESCE(data_emissao, created_at) DESC, id_faturamento DESC`
 		items = append(items, item)
 		idFaturamentos = append(idFaturamentos, idFat)
 		itemPorId[idFat] = item
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em GetFaturamentos: %v", err)
 	}
 
 	// Buscar itens de devolução em lote (1 query, IN(...))
@@ -154,6 +158,9 @@ ORDER BY fi.id_faturamento, fi.id_faturamento_item`
 				parent["itens"] = append(parent["itens"].([]gin.H), it)
 			}
 		}
+		if err := itRows.Err(); err != nil {
+			log.Printf("[banco] leitura interrompida em GetFaturamentos: %v", err)
+		}
 	}
 
 	// Dropdown de formas
@@ -168,6 +175,9 @@ ORDER BY fi.id_faturamento, fi.id_faturamento_item`
 			if err := fRows.Scan(&fid, &fnome); err == nil {
 				formas = append(formas, gin.H{"id_forma": fid, "nome": fnome})
 			}
+		}
+		if err := fRows.Err(); err != nil {
+			log.Printf("[banco] leitura interrompida em GetFaturamentos: %v", err)
 		}
 	}
 

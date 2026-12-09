@@ -26,14 +26,15 @@ import (
 // POST /api/v1/faturas/:id/processar-v2
 //
 // Resposta de sucesso:
-//   {
-//     "id": 9347,
-//     "status": "ok",
-//     "score_confianca": 28,
-//     "revisada_por_gpt": true,
-//     "modelo_revisor": "gpt-4.1-mini",
-//     "campos_populados": ["tipo_bandeira", "parcela_art323_alerta", ...]
-//   }
+//
+//	{
+//	  "id": 9347,
+//	  "status": "ok",
+//	  "score_confianca": 28,
+//	  "revisada_por_gpt": true,
+//	  "modelo_revisor": "gpt-4.1-mini",
+//	  "campos_populados": ["tipo_bandeira", "parcela_art323_alerta", ...]
+//	}
 //
 // Em caso de Python indisponível: retorna 503 com instruções claras.
 func ProcessarV2Handler(c *gin.Context) {
@@ -81,7 +82,7 @@ func ProcessarV2Handler(c *gin.Context) {
 	pythonExec := localizarPython(filepath.Dir(scriptPath))
 	if pythonExec == "" {
 		c.JSON(http.StatusServiceUnavailable, gin.H{
-			"error": "Python não encontrado",
+			"error":   "Python não encontrado",
 			"detalhe": "verifique se python ou venv está instalado em ia/",
 		})
 		return
@@ -202,8 +203,8 @@ func localizarScript(nome string) string {
 // localizarPython tenta usar o venv da pasta ia/ se existir; caso contrário python global.
 func localizarPython(dir string) string {
 	candidatos := []string{
-		filepath.Join(dir, "venv", "Scripts", "python.exe"),         // Windows
-		filepath.Join(dir, "venv", "bin", "python"),                 // Linux/Mac
+		filepath.Join(dir, "venv", "Scripts", "python.exe"), // Windows
+		filepath.Join(dir, "venv", "bin", "python"),         // Linux/Mac
 		filepath.Join(dir, ".venv", "Scripts", "python.exe"),
 		filepath.Join(dir, ".venv", "bin", "python"),
 	}

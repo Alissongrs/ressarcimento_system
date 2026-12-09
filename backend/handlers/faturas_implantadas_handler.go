@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"database/sql"
+	"log"
 	"net/http"
 	"strconv"
 	"strings"
@@ -123,6 +124,9 @@ func GetFaturasImplantadasByIdUC(c *gin.Context) {
 				})
 			}
 		}
+		if err := rows.Err(); err != nil {
+			log.Printf("[banco] leitura interrompida em GetFaturasImplantadasByIdUC: %v", err)
+		}
 		c.JSON(http.StatusOK, gin.H{"faturas": out})
 		return
 	}
@@ -232,6 +236,9 @@ func GetFaturasImplantadasByIdUC(c *gin.Context) {
 			})
 		}
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em GetFaturasImplantadasByIdUC: %v", err)
+	}
 	c.JSON(http.StatusOK, gin.H{"faturas": out})
 }
 
@@ -293,6 +300,9 @@ func GetFaturasImplantadasMeses(c *gin.Context) {
 				meses = append(meses, s)
 			}
 		}
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em GetFaturasImplantadasMeses: %v", err)
 	}
 	c.JSON(http.StatusOK, gin.H{"meses": meses})
 }
@@ -373,6 +383,9 @@ func GetFaturasImplantadasAllByIdUC(c *gin.Context) {
 				}(),
 			})
 		}
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em GetFaturasImplantadasAllByIdUC: %v", err)
 	}
 	c.JSON(http.StatusOK, gin.H{"faturas": out})
 }

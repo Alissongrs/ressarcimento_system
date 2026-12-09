@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log"
 	"net/http"
 	"regexp"
 	"strconv"
@@ -120,16 +121,16 @@ func ChatProcessosHandler(c *gin.Context) {
 // ── Detector de intenção ─────────────────────────────────────────────────────
 
 type intent struct {
-	Stuck            bool   // travados, parados, sem movimentação
-	Recent           bool   // recentes, novos, criados
-	Deadlines        bool   // vencidos, atrasados, prazos
-	Financials       bool   // ressarcimento, valor, caixa, meta
-	Stages           bool   // etapas, fluxo
-	Backlog          bool   // backlog
-	Suspensos        bool   // suspensos
-	Concluidos       bool   // concluídos
-	Concessionaria   string // nome detectado
-	Cliente          string // nome detectado
+	Stuck          bool   // travados, parados, sem movimentação
+	Recent         bool   // recentes, novos, criados
+	Deadlines      bool   // vencidos, atrasados, prazos
+	Financials     bool   // ressarcimento, valor, caixa, meta
+	Stages         bool   // etapas, fluxo
+	Backlog        bool   // backlog
+	Suspensos      bool   // suspensos
+	Concluidos     bool   // concluídos
+	Concessionaria string // nome detectado
+	Cliente        string // nome detectado
 }
 
 func detectIntent(question string) intent {
@@ -450,6 +451,9 @@ func buildStagesBreakdown(ctxData map[string]any) string {
 			list = append(list, x)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em buildStagesBreakdown: %v", err)
+	}
 	if len(list) == 0 {
 		return ""
 	}
@@ -495,6 +499,9 @@ func buildTempoPorEtapa(ctxData map[string]any) string {
 		if rows.Scan(&x.Etapa, &x.Dias) == nil {
 			list = append(list, x)
 		}
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em buildTempoPorEtapa: %v", err)
 	}
 	if len(list) == 0 {
 		return ""
@@ -552,6 +559,9 @@ func buildStuck(ctxData map[string]any, limit int) string {
 			list = append(list, s)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em buildStuck: %v", err)
+	}
 	if len(list) == 0 {
 		return "## Processos Travados\nNenhum processo travado há +30 dias no momento.\n"
 	}
@@ -585,13 +595,19 @@ func buildRecent(ctxData map[string]any, limit int) string {
 		return ""
 	}
 	defer rows.Close()
-	type rec struct{ ID int; UC, Cliente, Conc, Etapa, Data string }
+	type rec struct {
+		ID                             int
+		UC, Cliente, Conc, Etapa, Data string
+	}
 	var list []rec
 	for rows.Next() {
 		var x rec
 		if rows.Scan(&x.ID, &x.UC, &x.Cliente, &x.Conc, &x.Etapa, &x.Data) == nil {
 			list = append(list, x)
 		}
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em buildRecent: %v", err)
 	}
 	if len(list) == 0 {
 		return ""
@@ -623,13 +639,19 @@ func buildDeadlines(ctxData map[string]any, limit int) string {
 		return ""
 	}
 	defer rows.Close()
-	type al struct{ Mensagem, Data string; PID int64 }
+	type al struct {
+		Mensagem, Data string
+		PID            int64
+	}
 	var list []al
 	for rows.Next() {
 		var x al
 		if rows.Scan(&x.Mensagem, &x.Data, &x.PID) == nil {
 			list = append(list, x)
 		}
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em buildDeadlines: %v", err)
 	}
 	if len(list) == 0 {
 		return "## Prazos Vencidos / Próximos\nNenhum alerta vencido ou vencendo nos próximos 3 dias.\n"
@@ -667,13 +689,20 @@ func buildTopConcessionarias(ctxData map[string]any, limit int) string {
 		return ""
 	}
 	defer rows.Close()
-	type c struct{ Conc string; Total int; Valor float64 }
+	type c struct {
+		Conc  string
+		Total int
+		Valor float64
+	}
 	var list []c
 	for rows.Next() {
 		var x c
 		if rows.Scan(&x.Conc, &x.Total, &x.Valor) == nil {
 			list = append(list, x)
 		}
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em buildTopConcessionarias: %v", err)
 	}
 	if len(list) == 0 {
 		return ""
@@ -707,13 +736,20 @@ func buildTopClientes(ctxData map[string]any, limit int) string {
 		return ""
 	}
 	defer rows.Close()
-	type c struct{ Cliente string; Total int; Valor float64 }
+	type c struct {
+		Cliente string
+		Total   int
+		Valor   float64
+	}
 	var list []c
 	for rows.Next() {
 		var x c
 		if rows.Scan(&x.Cliente, &x.Total, &x.Valor) == nil {
 			list = append(list, x)
 		}
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em buildTopClientes: %v", err)
 	}
 	if len(list) == 0 {
 		return ""
@@ -825,6 +861,9 @@ func fetchProcessoDetail(pid int) string {
 				sb.WriteString("\n")
 			}
 		}
+		if err := rows.Err(); err != nil {
+			log.Printf("[banco] leitura interrompida em fetchProcessoDetail: %v", err)
+		}
 	}
 	return sb.String()
 }
@@ -861,6 +900,9 @@ func fetchProcessosByUC(uc string) string {
 			count++
 		}
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em fetchProcessosByUC: %v", err)
+	}
 	if count == 0 {
 		return fmt.Sprintf("## UC %s\nNenhum processo encontrado para esta UC.\n", uc)
 	}
@@ -887,13 +929,20 @@ func fetchProcessosByConcessionaria(name string) string {
 		return ""
 	}
 	defer rows.Close()
-	type row struct{ ID int; UC, Cliente, Etapa, Sub string; Valor float64 }
+	type row struct {
+		ID                      int
+		UC, Cliente, Etapa, Sub string
+		Valor                   float64
+	}
 	var list []row
 	for rows.Next() {
 		var x row
 		if rows.Scan(&x.ID, &x.UC, &x.Cliente, &x.Etapa, &x.Sub, &x.Valor) == nil {
 			list = append(list, x)
 		}
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em fetchProcessosByConcessionaria: %v", err)
 	}
 	if len(list) == 0 {
 		return fmt.Sprintf("## Concessionária: %s\nNenhum processo ativo encontrado.\n", name)
@@ -927,13 +976,20 @@ func fetchProcessosByCliente(name string) string {
 		return ""
 	}
 	defer rows.Close()
-	type row struct{ ID int; UC, Conc, Etapa, Sub string; Valor float64 }
+	type row struct {
+		ID                   int
+		UC, Conc, Etapa, Sub string
+		Valor                float64
+	}
 	var list []row
 	for rows.Next() {
 		var x row
 		if rows.Scan(&x.ID, &x.UC, &x.Conc, &x.Etapa, &x.Sub, &x.Valor) == nil {
 			list = append(list, x)
 		}
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em fetchProcessosByCliente: %v", err)
 	}
 	if len(list) == 0 {
 		return fmt.Sprintf("## Cliente: %s\nNenhum processo encontrado.\n", name)

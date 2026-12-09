@@ -89,13 +89,13 @@ func GetAlertas(c *gin.Context) {
 	var out []alertaDTO
 	for rows.Next() {
 		var (
-			id, procID  sql.NullInt64
-			msg         sql.NullString
-			lido, ack   sql.NullBool
-			criacao     time.Time
-			dtA         sql.NullTime
-			paraTodos   sql.NullInt64
-			hora        string
+			id, procID sql.NullInt64
+			msg        sql.NullString
+			lido, ack  sql.NullBool
+			criacao    time.Time
+			dtA        sql.NullTime
+			paraTodos  sql.NullInt64
+			hora       string
 		)
 		if err := rows.Scan(&id, &procID, &msg, &lido, &ack, &criacao, &dtA, &paraTodos, &hora); err != nil {
 			continue
@@ -166,7 +166,9 @@ func CreateAlerta(c *gin.Context) {
 	}
 
 	paraTodosVal := 0
-	if body.ParaTodos { paraTodosVal = 1 }
+	if body.ParaTodos {
+		paraTodosVal = 1
+	}
 
 	_, err := execGorm(database.GormDB_App, `
 		INSERT INTO FT_ALERTAS (id_usuario, id_processo, mensagem, lido, acknowledged, data_criacao, data_alerta, para_todos)

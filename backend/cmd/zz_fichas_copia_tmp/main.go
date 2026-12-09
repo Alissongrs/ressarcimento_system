@@ -37,8 +37,8 @@ type itemPlano struct {
 var plano []itemPlano
 
 type res struct {
-	Motor   []string         `json:"motor"`
-	MotorDt []string         `json:"motor_detalhe"`
+	Motor   []string          `json:"motor"`
+	MotorDt []string          `json:"motor_detalhe"`
 	Achados []handlers.Achado `json:"achados"`
 }
 
@@ -53,6 +53,9 @@ func colunas(db *sql.DB, t string) []string {
 		var c string
 		_ = rows.Scan(&c)
 		out = append(out, c)
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em colunas: %v", err)
 	}
 	return out
 }
@@ -102,6 +105,9 @@ func rodar(db *sql.DB, ids []string, agora bool) map[string]res {
 		if len(strings.TrimSpace(i)) >= 5 {
 			insts = append(insts, i)
 		}
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em rodar: %v", err)
 	}
 	rows.Close()
 	set := map[string]bool{}

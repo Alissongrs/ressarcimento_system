@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"log"
 	"net/http"
 	"os"
 	"strings"
@@ -301,6 +302,9 @@ func criarAlertaRecepcao(db *sql.DB, idProcesso *int64, mensagem string) {
 			idsGestores = append(idsGestores, uid)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em criarAlertaRecepcao: %v", err)
+	}
 	rows.Close()
 
 	for _, uid := range idsGestores {
@@ -369,6 +373,9 @@ func VarrerEmailsNaoVinculados(ctx context.Context, limit int) (*VarreduraResult
 		if err := rows.Scan(&e.ID, &e.Assunto, &e.Corpo, &e.De); err == nil {
 			lista = append(lista, e)
 		}
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em VarrerEmailsNaoVinculados: %v", err)
 	}
 	rows.Close()
 

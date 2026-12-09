@@ -54,10 +54,10 @@ func ReanaliseFDEHandler(c *gin.Context) {
 		ValorTotal       sql.NullFloat64
 		LinkFatura       sql.NullString
 
-		TextoPlumber  sql.NullString
-		TextoMarkdown sql.NullString
-		TextoOCR      sql.NullString
-		AnaliseIA     sql.NullString
+		TextoPlumber    sql.NullString
+		TextoMarkdown   sql.NullString
+		TextoOCR        sql.NullString
+		AnaliseIA       sql.NullString
 		FichasApontadas sql.NullString
 
 		ConsumoP  sql.NullFloat64
@@ -69,12 +69,12 @@ func ReanaliseFDEHandler(c *gin.Context) {
 		ConstK    sql.NullFloat64
 		Medidor   sql.NullString
 
-		GrupoTar       sql.NullString
-		SubgrupoTar    sql.NullString
-		Modalidade     sql.NullString
-		Tensao         sql.NullString
-		Classe         sql.NullString
-		HistoricoJSON  sql.NullString
+		GrupoTar      sql.NullString
+		SubgrupoTar   sql.NullString
+		Modalidade    sql.NullString
+		Tensao        sql.NullString
+		Classe        sql.NullString
+		HistoricoJSON sql.NullString
 	}
 
 	var fr fdeRow
@@ -378,31 +378,63 @@ Responda EXATAMENTE neste formato JSON (sem markdown, sem texto antes ou depois)
 
 // Helpers locais (conversão segura de tipos)
 func toIntOrNil(v interface{}) interface{} {
-	if v == nil { return nil }
+	if v == nil {
+		return nil
+	}
 	switch x := v.(type) {
-	case float64: return int(x)
-	case int:     return x
+	case float64:
+		return int(x)
+	case int:
+		return x
 	case string:
 		var n int
-		if _, err := fmt.Sscanf(x, "%d", &n); err == nil { return n }
+		if _, err := fmt.Sscanf(x, "%d", &n); err == nil {
+			return n
+		}
 	}
 	return nil
 }
 func toFloatOrNil(v interface{}) interface{} {
-	if v == nil { return nil }
+	if v == nil {
+		return nil
+	}
 	switch x := v.(type) {
-	case float64: return x
-	case int:     return float64(x)
+	case float64:
+		return x
+	case int:
+		return float64(x)
 	case string:
 		var f float64
-		if _, err := fmt.Sscanf(x, "%f", &f); err == nil { return f }
+		if _, err := fmt.Sscanf(x, "%f", &f); err == nil {
+			return f
+		}
 	}
 	return nil
 }
-func boolToInt01(b bool) int { if b { return 1 }; return 0 }
-func auditNullInt(n sql.NullInt64) interface{}     { if n.Valid { return n.Int64 }; return nil }
-func auditNullStr(n sql.NullString) interface{}    { if n.Valid && n.String != "" { return n.String }; return nil }
-func auditNullFloat(n sql.NullFloat64) interface{} { if n.Valid { return n.Float64 }; return nil }
+func boolToInt01(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
+}
+func auditNullInt(n sql.NullInt64) interface{} {
+	if n.Valid {
+		return n.Int64
+	}
+	return nil
+}
+func auditNullStr(n sql.NullString) interface{} {
+	if n.Valid && n.String != "" {
+		return n.String
+	}
+	return nil
+}
+func auditNullFloat(n sql.NullFloat64) interface{} {
+	if n.Valid {
+		return n.Float64
+	}
+	return nil
+}
 
 // RejeitarFaturaFDEHandler — marca a fatura como REFUTADO (lixeira do front).
 //
@@ -487,10 +519,10 @@ func RejeitarFaturaFDEHandler(c *gin.Context) {
 	energiaAplicarRejeicao(idStr, regrasRej, uname)
 
 	c.JSON(http.StatusOK, gin.H{
-		"id":               id,
-		"rows_affected":    rows,
-		"decisao_final":    "REFUTADO",
-		"motivo":           motivo,
+		"id":            id,
+		"rows_affected": rows,
+		"decisao_final": "REFUTADO",
+		"motivo":        motivo,
 	})
 }
 

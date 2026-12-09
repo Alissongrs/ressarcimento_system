@@ -8,6 +8,7 @@ package handlers
 import (
 	"database/sql"
 	"encoding/json"
+	"log"
 	"net/http"
 	"regexp"
 	"strconv"
@@ -61,13 +62,13 @@ func ListarTarefasVPS(c *gin.Context) {
 	}
 	defer rows.Close()
 	type exec struct {
-		ID         int64  `json:"id"`
-		Job        string `json:"job"`
-		Empresas   string `json:"empresas,omitempty"`
-		Usuario    string `json:"usuario"`
-		Status     string `json:"status"`
-		Resultado  string `json:"resultado"`
-		CriadoEm   string `json:"criado_em"`
+		ID         int64          `json:"id"`
+		Job        string         `json:"job"`
+		Empresas   string         `json:"empresas,omitempty"`
+		Usuario    string         `json:"usuario"`
+		Status     string         `json:"status"`
+		Resultado  string         `json:"resultado"`
+		CriadoEm   string         `json:"criado_em"`
 		Executado  string         `json:"executado_em,omitempty"`
 		EmAndament bool           `json:"em_andamento"`
 		Metricas   map[string]any `json:"metricas,omitempty"`
@@ -95,6 +96,9 @@ func ListarTarefasVPS(c *gin.Context) {
 			}
 		}
 		hist = append(hist, e)
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em ListarTarefasVPS: %v", err)
 	}
 	c.JSON(http.StatusOK, gin.H{"tarefas": tarefasVPS, "execucoes": hist})
 }

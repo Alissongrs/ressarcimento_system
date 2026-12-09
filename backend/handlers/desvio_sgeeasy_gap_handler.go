@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"database/sql"
+	"log"
 	"net/http"
 	"strconv"
 	"strings"
@@ -250,8 +251,8 @@ func GetDesvioSgeeasyGap(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "erro no motor: " + mErr.Error()})
 		return
 	}
-	fdeUids := map[string]bool{}                       // uids apontados pelo motor
-	fdeApontados := []map[string]interface{}{}         // detalhes dos apontados FDE (p/ reverso)
+	fdeUids := map[string]bool{}               // uids apontados pelo motor
+	fdeApontados := []map[string]interface{}{} // detalhes dos apontados FDE (p/ reverso)
 	if len(apont) > 0 {
 		ids := make([]string, 0, len(apont))
 		for id := range apont {
@@ -283,6 +284,9 @@ func GetDesvioSgeeasyGap(c *gin.Context) {
 					"fichas_aplicadas": strings.Join(mr.FichasAplicadas, " | "),
 				})
 			}
+			if err := ur.Err(); err != nil {
+				log.Printf("[banco] leitura interrompida em GetDesvioSgeeasyGap: %v", err)
+			}
 			ur.Close()
 		}
 	}
@@ -311,7 +315,7 @@ func GetDesvioSgeeasyGap(c *gin.Context) {
 		sgeeasy = []map[string]interface{}{}
 		for rows.Next() {
 			var (
-				id                                       int64
+				id                                        int64
 				uid, uc, conc, mes, tensao, medidor, link sql.NullString
 				cod                                       sql.NullInt64
 				rsTotal                                   sql.NullString
@@ -349,6 +353,9 @@ func GetDesvioSgeeasyGap(c *gin.Context) {
 				"troca_medidor":    nsStr(troca),
 				"categoria_desvio": nsStr(categoria),
 			})
+		}
+		if err := rows.Err(); err != nil {
+			log.Printf("[banco] leitura interrompida em GetDesvioSgeeasyGap: %v", err)
 		}
 		sgeeasyGapMu.Lock()
 		sgeeasyGapCache = sgeeasy
@@ -400,6 +407,9 @@ func GetDesvioSgeeasyGap(c *gin.Context) {
 						fdeByUid[u] = fdeInfo{id: fid, kwhTot: k, sefaz: s}
 					}
 				}
+				if err := fr.Err(); err != nil {
+					log.Printf("[banco] leitura interrompida em GetDesvioSgeeasyGap: %v", err)
+				}
 				fr.Close()
 			}
 		}
@@ -416,6 +426,9 @@ func GetDesvioSgeeasyGap(c *gin.Context) {
 			if rr.Scan(&ru) == nil {
 				rejUids[ru] = true
 			}
+		}
+		if err := rr.Err(); err != nil {
+			log.Printf("[banco] leitura interrompida em GetDesvioSgeeasyGap: %v", err)
 		}
 		rr.Close()
 	}
@@ -562,6 +575,9 @@ func GetUCHistoricoLocal(c *gin.Context) {
 		}
 		out = append(out, m)
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em GetUCHistoricoLocal: %v", err)
+	}
 	c.JSON(http.StatusOK, out)
 }
 
@@ -577,8 +593,9 @@ func ressEstimadoDesvio(energia, desvioPct float64) float64 {
 
 // GetConvergenciaFDEAnalise — GET /api/v1/faturas/fde-analise/convergencia
 // União de TODOS os apontamentos (FDE ∪ sgeeasy), 1 linha por fatura, com:
-//   • fonte: "fde" | "sgeeasy" | "ambos"
-//   • ressarcimento estimado pelo desvio (base energia da FDE quando existe)
+//   - fonte: "fde" | "sgeeasy" | "ambos"
+//   - ressarcimento estimado pelo desvio (base energia da FDE quando existe)
+//
 // FDE → dados da FATURA_DADOS_EXTRAIDOS; sgeeasy-only → dados da Faturas_Registradas_Cache.
 func GetConvergenciaFDEAnalise(c *gin.Context) {
 	if database.GormDB_Faturas == nil {
@@ -617,9 +634,9 @@ func GetConvergenciaFDEAnalise(c *gin.Context) {
 		if r, e := appSQL.Query(q); e == nil {
 			for r.Next() {
 				var (
-					id, cod                          int64
-					u, uc, mes, dist, link           string
-					energia, vtot, kwhTot, sefaz     float64
+					id, cod                      int64
+					u, uc, mes, dist, link       string
+					energia, vtot, kwhTot, sefaz float64
 				)
 				if r.Scan(&id, &u, &uc, &cod, &mes, &dist, &energia, &vtot, &kwhTot, &sefaz, &link) != nil {
 					continue
@@ -638,6 +655,9 @@ func GetConvergenciaFDEAnalise(c *gin.Context) {
 					"link":             link,
 					"ressarcimento":    ressEstimadoDesvio(energia, mr.DesvioPctMax),
 				})
+			}
+			if err := r.Err(); err != nil {
+				log.Printf("[banco] leitura interrompida em GetConvergenciaFDEAnalise: %v", err)
 			}
 			r.Close()
 		}
@@ -685,6 +705,9 @@ func GetConvergenciaFDEAnalise(c *gin.Context) {
 				"fichas_aplicadas": nsStr(fichas), "desvio_pct_max": nfFloat(desvio),
 			})
 		}
+		if err := rows.Err(); err != nil {
+			log.Printf("[banco] leitura interrompida em GetConvergenciaFDEAnalise: %v", err)
+		}
 		sgeeasyGapMu.Lock()
 		sgeeasyGapCache = sgeeasy
 		sgeeasyGapAt = time.Now()
@@ -731,6 +754,9 @@ func GetConvergenciaFDEAnalise(c *gin.Context) {
 					if fr.Scan(&u, &en) == nil && u != "" {
 						energiaByUid[u] = en
 					}
+				}
+				if err := fr.Err(); err != nil {
+					log.Printf("[banco] leitura interrompida em GetConvergenciaFDEAnalise: %v", err)
 				}
 				fr.Close()
 			}

@@ -2,6 +2,7 @@ package v2
 
 import (
 	"database/sql"
+	"log"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -44,20 +45,20 @@ ORDER BY COALESCE(fat.data_pagamento, fat.created_at) DESC, fat.id_faturamento D
 	items := []gin.H{}
 	for rows.Next() {
 		var (
-			idRep     int
-			valor     sql.NullFloat64
-			dtRep     sql.NullTime
-			numeroNF  string
-			obs       string
-			repS      sql.NullFloat64
-			repD      sql.NullFloat64
+			idRep    int
+			valor    sql.NullFloat64
+			dtRep    sql.NullTime
+			numeroNF string
+			obs      string
+			repS     sql.NullFloat64
+			repD     sql.NullFloat64
 		)
 		if err := rows.Scan(&idRep, &valor, &dtRep, &numeroNF, &obs, &repS, &repD); err != nil {
 			apiError(c, http.StatusInternalServerError, "DB_ERR", "scan: "+err.Error(), nil)
 			return
 		}
 		item := gin.H{
-			"id_repasse": idRep,
+			"id_repasse":  idRep,
 			"numero_nf":   nullableStr(numeroNF),
 			"observacoes": nullableStr(obs),
 		}
@@ -74,6 +75,9 @@ ORDER BY COALESCE(fat.data_pagamento, fat.created_at) DESC, fat.id_faturamento D
 			item["data_repasse"] = dtRep.Time.Format("2006-01-02")
 		}
 		items = append(items, item)
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em GetRepasses: %v", err)
 	}
 
 	c.JSON(http.StatusOK, gin.H{"items": items})

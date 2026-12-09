@@ -71,4 +71,3 @@ func GetUsuariosMencoes(c *gin.Context) {
 
 	c.JSON(http.StatusOK, lista)
 }
-

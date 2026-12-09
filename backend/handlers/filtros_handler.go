@@ -74,4 +74,3 @@ func GetSubEtapasParaFiltro(c *gin.Context) {
 	}
 	c.JSON(http.StatusOK, out)
 }
-

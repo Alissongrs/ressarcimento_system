@@ -99,7 +99,7 @@ func MLProcessoHandler(c *gin.Context) {
 	err := database.GormDB_App.Raw(query, processoID).Scan(&data).Error
 	if err != nil {
 		c.JSON(400, gin.H{
-			"erro": "Processo não encontrado ou erro ao consultar banco",
+			"erro":   "Processo não encontrado ou erro ao consultar banco",
 			"detail": err.Error(),
 		})
 		return
@@ -134,11 +134,11 @@ func MLProcessoHandler(c *gin.Context) {
 	go func() {
 		defer wg.Done()
 		anomaliaPayload := map[string]interface{}{
-			"valor_estimado":         data.ValorEstimado,
-			"num_movimentacoes":      data.NumMovimentacoes,
-			"num_anexos":             data.NumAnexos,
-			"dias_para_deferimento":  data.DiasParaDeferimento,
-			"cliente":                data.Cliente,
+			"valor_estimado":        data.ValorEstimado,
+			"num_movimentacoes":     data.NumMovimentacoes,
+			"num_anexos":            data.NumAnexos,
+			"dias_para_deferimento": data.DiasParaDeferimento,
+			"cliente":               data.Cliente,
 		}
 		result, err := callMLAPI("POST", "/detect/anomaly", anomaliaPayload)
 		if err != nil {

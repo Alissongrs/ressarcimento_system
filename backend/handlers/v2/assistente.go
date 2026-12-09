@@ -21,6 +21,7 @@ package v2
 
 import (
 	"database/sql"
+	"log"
 	"net/http"
 	"strconv"
 	"strings"
@@ -59,12 +60,12 @@ func AssistenteProcesso(c *gin.Context) {
 	idNum, _ := strconv.ParseInt(strings.TrimPrefix(q, "#"), 10, 64)
 
 	var (
-		idProc    int64
-		codPub    sql.NullString
-		cliente   sql.NullString
-		concess   sql.NullString
-		etapaAtu  sql.NullString
-		idEtapa   sql.NullInt64
+		idProc   int64
+		codPub   sql.NullString
+		cliente  sql.NullString
+		concess  sql.NullString
+		etapaAtu sql.NullString
+		idEtapa  sql.NullInt64
 	)
 	err := db.QueryRowContext(c.Request.Context(), `
 SELECT p.id_processo,
@@ -108,11 +109,14 @@ SELECT COALESCE(e.nome,''),
 				movs = append(movs, m)
 			}
 		}
+		if err := rows.Err(); err != nil {
+			log.Printf("[banco] leitura interrompida em AssistenteProcesso: %v", err)
+		}
 	}
 
 	// Deferimento — valor (crédito) + data de procedência.
 	var (
-		dataDefer sql.NullString
+		dataDefer  sql.NullString
 		creditoTot sql.NullFloat64
 	)
 	_ = db.QueryRowContext(c.Request.Context(), `
@@ -233,7 +237,8 @@ SELECT COUNT(*) ,
 	var valorTotal, tMedDefer sql.NullFloat64
 	_ = db.QueryRowContext(c.Request.Context(), `
 SELECT ROUND(SUM(COALESCE(fx.valor, COALESCE(d.credito_simples,0)+COALESCE(d.credito_dobro,0))),2),
-       ROUND(AVG(NULLIF(DATEDIFF(d.data_procedencia, r.data_criacao),0)),0)
+       ROUND(AVG(CASE WHEN DATEDIFF(d.data_procedencia, r.data_criacao) > 0
+                      THEN DATEDIFF(d.data_procedencia, r.data_criacao) END),0)
   FROM FT_DEFERIMENTOS d
   JOIN FT_PROCESSOS p ON p.id_processo = d.id_processo
   LEFT JOIN FT_REQUISICOES r ON r.id_requisicao = p.id_processo
@@ -271,6 +276,9 @@ SELECT f.forma_devolucao, COUNT(*)
 				formas = append(formas, fq)
 			}
 		}
+		if err := frows.Err(); err != nil {
+			log.Printf("[banco] leitura interrompida em AssistenteCliente: %v", err)
+		}
 	}
 
 	emAnalise := total.Int64 - deferidos.Int64 - indeferidos.Int64
@@ -278,16 +286,16 @@ SELECT f.forma_devolucao, COUNT(*)
 		emAnalise = 0
 	}
 	c.JSON(http.StatusOK, gin.H{
-		"encontrado":                  true,
-		"cliente":                     nome,
-		"total_processos":             total.Int64,
-		"deferidos":                   deferidos.Int64,
-		"em_analise":                  emAnalise,
-		"indeferidos":                 indeferidos.Int64,
-		"valor_total_deferido":        nullF(valorTotal),
-		"tempo_medio_deferimento_dias": nullI(tMedDefer),
-		"tempo_medio_comprovante_dias": nullI(tMedComp),
-		"formas":                      formas,
+		"encontrado":                   true,
+		"cliente":                      nome,
+		"total_processos":              total.Int64,
+		"deferidos":                    deferidos.Int64,
+		"em_analise":                   emAnalise,
+		"indeferidos":                  indeferidos.Int64,
+		"valor_total_deferido":         nullF(valorPlausivel(valorTotal)),
+		"tempo_medio_deferimento_dias": nullI(diasPlausivel(tMedDefer)),
+		"tempo_medio_comprovante_dias": nullI(diasPlausivel(tMedComp)),
+		"formas":                       formas,
 	})
 }
 
@@ -316,6 +324,7 @@ SELECT ROUND(AVG(DATEDIFF(d.data_procedencia, r.data_criacao)),0),
   JOIN FT_PROCESSOS p ON p.id_processo = d.id_processo
   JOIN FT_REQUISICOES r ON r.id_requisicao = p.id_processo
  WHERE d.data_procedencia IS NOT NULL AND r.data_criacao IS NOT NULL
+   AND d.data_procedencia >= r.data_criacao
    AND LOWER(r.concessionaria) LIKE ?`, like).
 		Scan(&tMed, &minD, &maxD, &amostra)
 
@@ -331,10 +340,10 @@ SELECT ROUND(AVG(DATEDIFF(f.data_devolucao, f.data_envio_financeiro)),0)
 	c.JSON(http.StatusOK, gin.H{
 		"concessionaria":               conc,
 		"amostra":                      nullI(amostra),
-		"tempo_medio_deferimento_dias": nullI(tMed),
-		"min_dias":                     nullI(minD),
-		"max_dias":                     nullI(maxD),
-		"tempo_medio_comprovante_dias": nullI(tMedComp),
+		"tempo_medio_deferimento_dias": nullI(diasPlausivel(tMed)),
+		"min_dias":                     nullI(diasPlausivel(minD)),
+		"max_dias":                     nullI(diasPlausivel(maxD)),
+		"tempo_medio_comprovante_dias": nullI(diasPlausivel(tMedComp)),
 	})
 }
 
@@ -365,4 +374,30 @@ func nullI(v sql.NullFloat64) interface{} {
 		return int(v.Float64)
 	}
 	return nil
+}
+
+// Definições das métricas do card do cliente e do tempo médio por concessionária (09/12/2026):
+//   - tempo_medio_deferimento_dias: média de dias entre a criação da requisição (FT_REQUISICOES.data_criacao)
+//     e a procedência (FT_DEFERIMENTOS.data_procedencia). Só entram pares com procedência DEPOIS da criação.
+//   - tempo_medio_comprovante_dias: média de dias entre o envio ao financeiro (data_envio_financeiro) e a
+//     devolução (data_devolucao) em FT_FLUXO_RESSARCIMENTO. DEFINIÇÃO EM ABERTO: em 296 de 307 linhas a
+//     devolução vem antes do envio (o card mostrava -48 dias). Até o usuário definir o que medir, valor
+//     impossível não aparece.
+//   - valor_total_deferido: soma do fluxo de ressarcimento (ou crédito simples+dobro) dos deferimentos.
+//
+// Trava: prazo fora de 0..3650 dias (10 anos) e valor negativo não são exibidos — o card esconde a linha.
+const diasMaxPlausivel = 3650
+
+func diasPlausivel(v sql.NullFloat64) sql.NullFloat64 {
+	if !v.Valid || v.Float64 < 0 || v.Float64 > diasMaxPlausivel {
+		return sql.NullFloat64{}
+	}
+	return v
+}
+
+func valorPlausivel(v sql.NullFloat64) sql.NullFloat64 {
+	if !v.Valid || v.Float64 < 0 {
+		return sql.NullFloat64{}
+	}
+	return v
 }

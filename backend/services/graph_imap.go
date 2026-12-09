@@ -183,4 +183,3 @@ func markGraphRead(token, sender, msgID string) error {
 	}
 	return nil
 }
-

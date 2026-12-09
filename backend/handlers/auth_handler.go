@@ -56,8 +56,8 @@ func hashPasswordSHA256Legacy(password string) string {
 // isBcryptHash verifica se o hash é bcrypt (comeÃ§a com $2a$, $2b$ ou $2y$)
 func isBcryptHash(hash string) bool {
 	return strings.HasPrefix(hash, "$2a$") ||
-	       strings.HasPrefix(hash, "$2b$") ||
-	       strings.HasPrefix(hash, "$2y$")
+		strings.HasPrefix(hash, "$2b$") ||
+		strings.HasPrefix(hash, "$2y$")
 }
 
 // verifyPassword verifica senha com suporte a bcrypt e SHA256 legacy
@@ -81,7 +81,7 @@ func verifyPassword(password, hash string, userID int64) (bool, error) {
 		}
 
 		// Atualiza no banco
-		_, err = execGorm(database.GormDB_App, 
+		_, err = execGorm(database.GormDB_App,
 			"UPDATE DM_USUARIO SET senha_hash = ? WHERE id_usuario = ?",
 			newHash, userID,
 		)
@@ -138,7 +138,7 @@ func Register(c *gin.Context) {
 	}
 
 	// Insert incluindo id_departamento e perfil padrão 'solicitante'
-	_, err = execGorm(database.GormDB_App, 
+	_, err = execGorm(database.GormDB_App,
 		"INSERT INTO DM_USUARIO (nome_usuario, email, senha_hash, id_departamento, perfil) VALUES (?, ?, ?, ?, ?)",
 		user.Nome, user.Email, hashedPassword, user.IDDepartamento, "solicitante",
 	)
@@ -177,7 +177,7 @@ func Login(c *gin.Context) {
 	var hashedPasswordFromDB string
 
 	// Busca usuário ativo por email
-	err := queryRowGorm(database.GormDB_App, 
+	err := queryRowGorm(database.GormDB_App,
 		"SELECT id_usuario, nome_usuario, email, senha_hash, perfil FROM DM_USUARIO WHERE email = ? AND usuario_ativo = TRUE",
 		input.Email,
 	).Scan(&user.ID, &user.Nome, &user.Email, &hashedPasswordFromDB, &user.TipoConta)
@@ -266,4 +266,3 @@ func Logout(c *gin.Context) {
 	c.SetCookie("auth_token", "", -1, "/", "", cookieSecure, true)
 	c.JSON(http.StatusOK, gin.H{"message": "Logout realizado com sucesso"})
 }
-

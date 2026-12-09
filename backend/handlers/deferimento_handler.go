@@ -58,6 +58,3 @@ package handlers
 		c.JSON(http.StatusOK, gin.H{"message": "Deferimento salvo com sucesso!"})
 	}
 */
-
-
-

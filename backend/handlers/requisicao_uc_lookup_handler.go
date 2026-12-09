@@ -11,6 +11,7 @@ package handlers
 
 import (
 	"database/sql"
+	"log"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -82,6 +83,9 @@ func RequisicaoUCLookup(c *gin.Context) {
 						candidatas = append(candidatas, cand)
 					}
 				}
+				if err := rows.Err(); err != nil {
+					log.Printf("[banco] leitura interrompida em RequisicaoUCLookup: %v", err)
+				}
 			}
 		}
 	}
@@ -139,6 +143,9 @@ func RequisicaoUCLookup(c *gin.Context) {
 						}
 						procs = append(procs, p)
 					}
+				}
+				if err := rows.Err(); err != nil {
+					log.Printf("[banco] leitura interrompida em RequisicaoUCLookup: %v", err)
 				}
 			}
 		}

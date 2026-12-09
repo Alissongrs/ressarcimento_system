@@ -107,9 +107,9 @@ type mapaLayoutInfo struct {
 	Mapa          string `json:"mapa"`
 	Filial        string `json:"filial"`
 	Encontrado    bool   `json:"encontrado"`
-	Ambiguo       bool   `json:"ambiguo"`     // >1 candidato casou no match aproximado
-	Candidatos    int    `json:"candidatos"`  // quantos nomes casaram
-	TipoMatch     string `json:"tipo_match"`  // "exato" | "aproximado"
+	Ambiguo       bool   `json:"ambiguo"`    // >1 candidato casou no match aproximado
+	Candidatos    int    `json:"candidatos"` // quantos nomes casaram
+	TipoMatch     string `json:"tipo_match"` // "exato" | "aproximado"
 }
 
 // tokensSet devolve o conjunto de tokens de um nome já normalizado.

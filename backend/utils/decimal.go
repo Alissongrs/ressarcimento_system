@@ -31,7 +31,7 @@ func ParseBrazilianCurrency(s string) (decimal.Decimal, error) {
 
 	if hasComma && hasDot {
 		// Formato brasileiro: "1.234,56"
-		clean = strings.ReplaceAll(clean, ".", "") // Remove separador de milhar
+		clean = strings.ReplaceAll(clean, ".", "")  // Remove separador de milhar
 		clean = strings.ReplaceAll(clean, ",", ".") // Vírgula vira ponto decimal
 	} else if hasComma {
 		// Apenas vírgula: "1234,56" → "1234.56"

@@ -61,14 +61,14 @@ func ensureTeseTable() {
 /* ─── dados do processo para geração ───────────────────────────────── */
 
 type processoTeseData struct {
-	ID                      int
-	UC                      string
-	Cliente                 string
-	Concessionaria          string
-	RessarcimentoEstimado   string
-	DescricaoIrregularidade string
-	PeriodosIrregularidade  string
-	NomeTipoIrregularidade  string
+	ID                        int
+	UC                        string
+	Cliente                   string
+	Concessionaria            string
+	RessarcimentoEstimado     string
+	DescricaoIrregularidade   string
+	PeriodosIrregularidade    string
+	NomeTipoIrregularidade    string
 	NomeSubtipoIrregularidade string
 }
 

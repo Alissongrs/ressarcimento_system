@@ -174,6 +174,9 @@ func CapturarDoHistorico(db *gorm.DB) int {
 			movs = append(movs, m)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em CapturarDoHistorico: %v", err)
+	}
 	rows.Close()
 	n := 0
 	for _, m := range movs {
@@ -283,6 +286,9 @@ func linhasDo(db *gorm.DB, num string) []linhaProt {
 			out = append(out, l)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em linhasDo: %v", err)
+	}
 	return out
 }
 
@@ -360,6 +366,9 @@ func ProcurarSemProcesso(db *gorm.DB) int {
 				emails = append(emails, e)
 			}
 		}
+		if err := rows.Err(); err != nil {
+			log.Printf("[banco] leitura interrompida em ProcurarSemProcesso: %v", err)
+		}
 		rows.Close()
 		for _, e := range emails {
 			texto := e.assunto + "\n" + e.snippet
@@ -427,6 +436,9 @@ func Sincronizar() (Resultado, error) {
 		if rows.Scan(&e.id, &e.graphID, &e.assunto, &e.snippet, &e.recebido) == nil {
 			emails = append(emails, e)
 		}
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em Sincronizar: %v", err)
 	}
 	rows.Close()
 

@@ -9,6 +9,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"log"
 	"net/http"
 	"os"
 	"os/exec"
@@ -264,6 +265,9 @@ func OcrLoteCruzarFDE(c *gin.Context) {
 		if rows.Scan(&f.id, &f.mes, &f.rz, &f.cnpj) == nil {
 			faturas = append(faturas, f)
 		}
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em OcrLoteCruzarFDE: %v", err)
 	}
 	if len(faturas) == 0 {
 		c.JSON(http.StatusOK, gin.H{"encontrada": false, "instalacao": inst})

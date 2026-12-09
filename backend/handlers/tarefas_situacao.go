@@ -5,6 +5,7 @@ package handlers
 // em linguagem simples (o log técnico fica recolhido no front).
 
 import (
+	"log"
 	"net/http"
 	"regexp"
 	"strings"
@@ -56,10 +57,10 @@ func SituacaoTarefaVPS(c *gin.Context) {
 	}
 
 	emps := []situacaoEmpresa{}
-	rows, err := db.Query(`SELECT COALESCE(f.cod_empresa,0), COALESCE(MAX(e.nome),''), COUNT(*), DATE_FORMAT(MAX(f.`+col+`),'%Y-%m-%dT%H:%i:%s')
-		FROM `+tabela+` f
+	rows, err := db.Query(`SELECT COALESCE(f.cod_empresa,0), COALESCE(MAX(e.nome),''), COUNT(*), DATE_FORMAT(MAX(f.` + col + `),'%Y-%m-%dT%H:%i:%s')
+		FROM ` + tabela + ` f
 		LEFT JOIN (SELECT cod_empresa, ANY_VALUE(nome_empresa) nome FROM DM_EMPRESA_PERCENTUAL GROUP BY cod_empresa) e ON e.cod_empresa = f.cod_empresa
-		WHERE f.`+col+` >= NOW() - INTERVAL 30 DAY GROUP BY f.cod_empresa ORDER BY COUNT(*) DESC LIMIT 15`)
+		WHERE f.` + col + ` >= NOW() - INTERVAL 30 DAY GROUP BY f.cod_empresa ORDER BY COUNT(*) DESC LIMIT 15`)
 	if err == nil {
 		defer rows.Close()
 		for rows.Next() {
@@ -67,6 +68,9 @@ func SituacaoTarefaVPS(c *gin.Context) {
 			if rows.Scan(&s.Cod, &s.Nome, &s.N30, &s.Ultima) == nil {
 				emps = append(emps, s)
 			}
+		}
+		if err := rows.Err(); err != nil {
+			log.Printf("[banco] leitura interrompida em SituacaoTarefaVPS: %v", err)
 		}
 	}
 	c.JSON(http.StatusOK, gin.H{

@@ -381,6 +381,25 @@ func runAdditiveMigrations(db *sql.DB) error {
 		) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`)
 	// 26/11/2026: observação da Luana por processo (motivo de estar ou não na lista)
 	addColumnIfMissing(db, "FT_RELATORIO_PRIORIZACAO", "observacao", "VARCHAR(1000) NULL")
+	// 09/12/2026: o que a camada OpenAI entendeu de cada frase dos chats (intenção, pedido reescrito, filtros),
+	// para achar frase que cai no caminho errado e virar caso de teste (frontend/src/lib/chatRoteamento.test.js).
+	createTableIfNotExists(db, "FT_CHAT_INTERPRETACOES", `
+		CREATE TABLE IF NOT EXISTS FT_CHAT_INTERPRETACOES (
+		  id                 INT          AUTO_INCREMENT PRIMARY KEY,
+		  id_usuario         INT          NULL,
+		  modo               VARCHAR(16)  NOT NULL,
+		  mensagem           VARCHAR(2000) NOT NULL,
+		  ok                 TINYINT(1)   NOT NULL,
+		  intencao           VARCHAR(32)  NULL,
+		  pedido_reescrito   VARCHAR(2000) NULL,
+		  filtros_json       VARCHAR(2000) NULL,
+		  precisa_esclarecer TINYINT(1)   NULL,
+		  erro               VARCHAR(500) NULL,
+		  duracao_ms         INT          NULL,
+		  criado_em          DATETIME     NOT NULL,
+		  KEY idx_chat_interp_criado (criado_em),
+		  KEY idx_chat_interp_intencao (intencao)
+		) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`)
 
 	// ↑ Próximas mudanças ADITIVAS entram acima desta linha.
 	log.Println("[migrate-aditivo] concluído")

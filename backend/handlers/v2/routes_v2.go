@@ -5,10 +5,10 @@ import "github.com/gin-gonic/gin"
 // RegisterAuthRoutes monta os endpoints públicos de autenticação.
 // /login, /logout e /register não exigem AuthMiddleware. /me exige.
 //
-//   POST /auth/login
-//   POST /auth/logout
-//   POST /auth/register
-//   GET  /auth/me            (chamado dentro do grupo autenticado)
+//	POST /auth/login
+//	POST /auth/logout
+//	POST /auth/register
+//	GET  /auth/me            (chamado dentro do grupo autenticado)
 func RegisterAuthRoutesPublic(g *gin.RouterGroup) {
 	g.POST("/auth/login", Login)
 	g.POST("/auth/logout", Logout)
@@ -44,21 +44,22 @@ func RegisterAuthRoutesAuthed(g *gin.RouterGroup) {
 // Deve ser chamado em routes.go dentro do grupo /api/v2 já autenticado.
 //
 // Endpoints:
-//   GET /processos                       (listagem com filtros)
-//   GET /processos/:id                   (detalhes)
-//   GET /processos/:id/historico
-//   GET /processos/:id/anexos
-//   GET /processos/:id/deferimento
-//   GET /processos/:id/faturamento
-//   GET /processos/:id/repasse
-//   GET /processos/:id/encerramento
-//   GET /dimensoes
+//
+//	GET /processos                       (listagem com filtros)
+//	GET /processos/:id                   (detalhes)
+//	GET /processos/:id/historico
+//	GET /processos/:id/anexos
+//	GET /processos/:id/deferimento
+//	GET /processos/:id/faturamento
+//	GET /processos/:id/repasse
+//	GET /processos/:id/encerramento
+//	GET /dimensoes
 func RegisterReadRoutes(g *gin.RouterGroup) {
 	g.GET("/dimensoes", GetDimensoes)
 
 	g.GET("/processos", ListProcessos)
 	g.GET("/divergencias/status", ListarDivergenciasStatus) // status × histórico (admin)
-	g.GET("/rotinas/saude", RotinasSaude)                    // saúde das rotinas (admin)
+	g.GET("/rotinas/saude", RotinasSaude)                   // saúde das rotinas (admin)
 	g.GET("/rotinas/saude/execucoes", RotinasSaudeExecucoes)
 	g.GET("/auditoria/processos", ExportAuditoria)
 	g.GET("/processos/:id", GetProcesso)
@@ -90,15 +91,15 @@ func RegisterReadRoutes(g *gin.RouterGroup) {
 
 // RegisterWriteRoutes monta os endpoints POST/PUT/DELETE da Sprint 2.
 //
-//   POST   /processos/:id/movimentar
-//   POST   /processos/:id/deferimento
-//   POST   /processos/:id/faturamento
-//   PUT    /faturamento/:id
-//   DELETE /faturamento/:id
-//   POST   /processos/:id/repasse
-//   PUT    /repasse/:id
-//   DELETE /repasse/:id
-//   POST   /processos/:id/encerramento
+//	POST   /processos/:id/movimentar
+//	POST   /processos/:id/deferimento
+//	POST   /processos/:id/faturamento
+//	PUT    /faturamento/:id
+//	DELETE /faturamento/:id
+//	POST   /processos/:id/repasse
+//	PUT    /repasse/:id
+//	DELETE /repasse/:id
+//	POST   /processos/:id/encerramento
 func RegisterWriteRoutes(g *gin.RouterGroup) {
 	g.POST("/processos/:id/movimentar", Movimentar)
 	g.POST("/divergencias/status/corrigir", CorrigirDivergenciaStatus) // status × histórico (admin)

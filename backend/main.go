@@ -158,6 +158,9 @@ func startScheduler() {
 	// Tarefa 5b: status × histórico — todo dia 06:30 conta os processos cujo espelho não bate
 	// com a última movimentação e avisa os administradores (Tarefas do sistema corrige um a um)
 	s.Every(1).Day().At("06:30").Do(saude.Executar("divergencias_status", services.ChecarDivergenciasStatus))
+	// Tarefa 5b2: pedidos do chat parados há mais de 24h, com erro ou reprovados — todo dia 07:00 avisa os
+	// administradores na tela (Tarefas do sistema → Pedidos do chat lista um a um)
+	s.Every(1).Day().At("07:00").Do(saude.Executar("pedidos_parados", services.ChecarSolicitacoesParadas))
 
 	// Tarefa 5a: Atualizar cache de sugestão de cobrança/SR dos processos vencidos (a cada 1 hora)
 	s.Every(1).Hour().Do(handlers.ProcessarCobrancasCache)

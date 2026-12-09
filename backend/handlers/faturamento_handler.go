@@ -368,10 +368,3 @@ func GetFaturamentoStats(c *gin.Context) {
 
 	c.JSON(http.StatusOK, stats)
 }
-
-
-
-
-
-
-

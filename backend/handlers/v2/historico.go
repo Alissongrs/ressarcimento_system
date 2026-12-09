@@ -76,36 +76,39 @@ SELECT hc.id_historico, c.id_canal, c.nome
 				canais[idH] = append(canais[idH], gin.H{"id": idCanal, "nome": nome})
 			}
 		}
+		if err := cRows.Err(); err != nil {
+			log.Printf("[banco] leitura interrompida em GetHistorico: %v", err)
+		}
 	}
 
 	items := []gin.H{}
 	for rows.Next() {
 		var (
-			idMov                                              int64
-			dtMov                                              sql.NullTime
-			tipo                                               string
-			usrID                                              sql.NullInt64
-			usrNome                                            string
-			eaID                                               sql.NullInt64
-			eaNome                                             string
-			iaID                                               sql.NullInt64
-			iaNome                                             string
-			saID                                               sql.NullInt64
-			saNome                                             string
-			apaID                                              sql.NullInt64
-			apaNome                                            string
-			enID                                               sql.NullInt64
-			enNome                                             string
-			inID                                               sql.NullInt64
-			inNome                                             string
-			snID                                               sql.NullInt64
-			snNome                                             string
-			apnID                                              sql.NullInt64
-			apnNome                                            string
-			comentario, justAtraso                             string
+			idMov                                                            int64
+			dtMov                                                            sql.NullTime
+			tipo                                                             string
+			usrID                                                            sql.NullInt64
+			usrNome                                                          string
+			eaID                                                             sql.NullInt64
+			eaNome                                                           string
+			iaID                                                             sql.NullInt64
+			iaNome                                                           string
+			saID                                                             sql.NullInt64
+			saNome                                                           string
+			apaID                                                            sql.NullInt64
+			apaNome                                                          string
+			enID                                                             sql.NullInt64
+			enNome                                                           string
+			inID                                                             sql.NullInt64
+			inNome                                                           string
+			snID                                                             sql.NullInt64
+			snNome                                                           string
+			apnID                                                            sql.NullInt64
+			apnNome                                                          string
+			comentario, justAtraso                                           string
 			mailMsgID, mailSubject, mailFromName, mailFromEmail, mailSnippet string
-			mailReceived                                       sql.NullTime
-			mailHasAttach                                      sql.NullInt64
+			mailReceived                                                     sql.NullTime
+			mailHasAttach                                                    sql.NullInt64
 		)
 		if err := rows.Scan(&idMov, &dtMov, &tipo,
 			&usrID, &usrNome,
@@ -126,9 +129,9 @@ SELECT hc.id_historico, c.id_canal, c.nome
 			return
 		}
 		item := gin.H{
-			"id_movimentacao":   idMov,
-			"tipo_movimentacao": tipo,
-			"comentario":        nullableStr(comentario),
+			"id_movimentacao":      idMov,
+			"tipo_movimentacao":    tipo,
+			"comentario":           nullableStr(comentario),
 			"justificativa_atraso": nullableStr(justAtraso),
 		}
 		if dtMov.Valid {
@@ -174,6 +177,9 @@ SELECT hc.id_historico, c.id_canal, c.nome
 			item["email"] = mail
 		}
 		items = append(items, item)
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em GetHistorico: %v", err)
 	}
 
 	c.JSON(http.StatusOK, gin.H{"items": items})

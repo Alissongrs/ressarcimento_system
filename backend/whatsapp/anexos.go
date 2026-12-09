@@ -343,6 +343,9 @@ func RetentarAnexos() (int, int) {
 		go baixarAnexo(waID, info, m)
 		n++
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em RetentarAnexos: %v", err)
+	}
 	return n, pedidas
 }
 
@@ -371,6 +374,9 @@ func pedirCopiasSemProto(db *sql.DB) int {
 		if rows.Scan(&a.waID, &a.chat, &a.remetente, &a.deMim) == nil {
 			alvos = append(alvos, a)
 		}
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em pedirCopiasSemProto: %v", err)
 	}
 	rows.Close()
 	go func() {

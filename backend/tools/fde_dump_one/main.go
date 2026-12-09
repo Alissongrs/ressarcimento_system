@@ -43,22 +43,22 @@ func main() {
 		WHERE id = ?
 	`, id)
 	var out struct {
-		ID             int    `json:"id"`
-		UID            string `json:"uid"`
-		CodEmpresa     int    `json:"cod_empresa"`
-		Distribuidora  string `json:"distribuidora"`
-		ChaveNFE       string `json:"chave_nfe"`
-		LinkFatura     string `json:"link_fatura"`
-		CodigoUC       string `json:"codigo_uc"`
-		NumeroInst     string `json:"numero_instalacao"`
-		Matricula      string `json:"matricula_cliente"`
-		TarifaTUSD     float64 `json:"tarifa_tusd"`
-		TarifaTE       float64 `json:"tarifa_te"`
-		ValorTotal     float64 `json:"valor_total_fatura"`
-		TextoPlumber   string `json:"texto_plumber"`
-		TextoMarkdown  string `json:"texto_markdown"`
-		TextoBBox      string `json:"texto_bbox"`
-		TextoOCR       string `json:"texto_ocr"`
+		ID            int     `json:"id"`
+		UID           string  `json:"uid"`
+		CodEmpresa    int     `json:"cod_empresa"`
+		Distribuidora string  `json:"distribuidora"`
+		ChaveNFE      string  `json:"chave_nfe"`
+		LinkFatura    string  `json:"link_fatura"`
+		CodigoUC      string  `json:"codigo_uc"`
+		NumeroInst    string  `json:"numero_instalacao"`
+		Matricula     string  `json:"matricula_cliente"`
+		TarifaTUSD    float64 `json:"tarifa_tusd"`
+		TarifaTE      float64 `json:"tarifa_te"`
+		ValorTotal    float64 `json:"valor_total_fatura"`
+		TextoPlumber  string  `json:"texto_plumber"`
+		TextoMarkdown string  `json:"texto_markdown"`
+		TextoBBox     string  `json:"texto_bbox"`
+		TextoOCR      string  `json:"texto_ocr"`
 	}
 	if err := row.Scan(&out.ID, &out.UID, &out.CodEmpresa, &out.Distribuidora, &out.ChaveNFE, &out.LinkFatura, &out.CodigoUC, &out.NumeroInst, &out.Matricula, &out.TarifaTUSD, &out.TarifaTE, &out.ValorTotal, &out.TextoPlumber, &out.TextoMarkdown, &out.TextoBBox, &out.TextoOCR); err != nil {
 		log.Fatal(err)

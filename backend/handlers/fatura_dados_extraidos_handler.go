@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"log"
 	"net/http"
 	"sort"
 	"strconv"
@@ -17,10 +18,10 @@ import (
 
 // colunas MEDIUMTEXT grandes — excluídas da listagem para não explodir o payload
 var fdeSkipCols = map[string]bool{
-	"texto_plumber":           true,
-	"texto_markdown":          true,
-	"texto_ocr":               true,
-	"analise_ia":              true,
+	"texto_plumber":            true,
+	"texto_markdown":           true,
+	"texto_ocr":                true,
+	"analise_ia":               true,
 	"resultado_analises_final": true,
 }
 
@@ -41,6 +42,9 @@ func fdeListCols(sqlDB *sql.DB) string {
 		if !fdeSkipCols[field.String] {
 			selected = append(selected, "`"+field.String+"`")
 		}
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em fdeListCols: %v", err)
 	}
 	if len(selected) == 0 {
 		return "*"
@@ -149,6 +153,9 @@ func ListFaturasDadosExtraidos(c *gin.Context) {
 			}
 		}
 		result = append(result, row)
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em ListFaturasDadosExtraidos: %v", err)
 	}
 	if result == nil {
 		result = []map[string]interface{}{}
@@ -289,6 +296,9 @@ func GetFDEFichaResumo(c *gin.Context) {
 			}
 		}
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em GetFDEFichaResumo: %v", err)
+	}
 
 	fichas := make([]map[string]interface{}, 0, len(counts))
 	for k, v := range counts {
@@ -394,7 +404,7 @@ func GetFDEUCHistorico(c *gin.Context) {
 			COALESCE(fichas_apontadas->>'$.decisao_final', '')                          AS decisao_final,
 			COALESCE(fichas_apontadas->>'$.fichas_confirmadas', '')                     AS fichas_confirmadas,
 			COALESCE(fichas_apontadas->>'$.f04_aprovado', '')                           AS f04_aprovado
-		FROM ` + tabela + `
+		FROM `+tabela+`
 		-- Une a série da UNIDADE por numero_instalacao (estável mesmo com codigo_uc
 		-- sujo/variável — ex.: inst 122271101760 com codigo_uc '1.222.711.017-60',
 		-- '6/3138553-7' e '6671'; ou W0006781385 com '6667'/'6/3138626-1'). Antes
@@ -409,23 +419,23 @@ func GetFDEUCHistorico(c *gin.Context) {
 
 	// Acumulador agregado por mês (chave: YYYY-MM)
 	type acc struct {
-		ID              int64
-		Link            string
-		Valor           float64
-		KwhConfirmado   float64
-		KwhHistVals     []float64 // 1 valor por fatura que reporta este mês no histórico embutido
-		Medidor         string
-		NumeroFatura    string
-		FlagF01         int
-		FlagF02         int
-		FlagF03         int
-		FlagF04         int
-		FlagF05         int
-		F04Aprovado     string // "true" / "false" / "" (nunca votou)
-		DetalheF02      string
-		DetalheF03      string
-		DetalheF04      string
-		DetalheF05      string
+		ID                int64
+		Link              string
+		Valor             float64
+		KwhConfirmado     float64
+		KwhHistVals       []float64 // 1 valor por fatura que reporta este mês no histórico embutido
+		Medidor           string
+		NumeroFatura      string
+		FlagF01           int
+		FlagF02           int
+		FlagF03           int
+		FlagF04           int
+		FlagF05           int
+		F04Aprovado       string // "true" / "false" / "" (nunca votou)
+		DetalheF02        string
+		DetalheF03        string
+		DetalheF04        string
+		DetalheF05        string
 		FichasAplicadas   string
 		DecisaoFinal      string
 		FichasConfirmadas string // JSON array string ex: "[\"F02\",\"F03\"]"
@@ -434,31 +444,31 @@ func GetFDEUCHistorico(c *gin.Context) {
 
 	for rows.Next() {
 		var (
-			id              int64
-			mesRefRaw       sql.NullString
-			valor           sql.NullFloat64
-			kwhProprio      sql.NullFloat64
-			link            sql.NullString
-			histJSONRaw     sql.RawBytes
-			histJSONBomRaw  sql.RawBytes
-			numFatura       sql.NullString
-			medidor         sql.NullString
-			flagF04Str      sql.NullString
-			flagF05Str      sql.NullString
-			detF04          sql.NullString
-			detF05          sql.NullString
-			flagF01Str      sql.NullString
-			flagF02Str      sql.NullString
-			flagF03Str      sql.NullString
-			difPctF02       sql.NullString
-			statusF02       sql.NullString
-			qtdMesesF03     sql.NullString
-			valorFixoF03    sql.NullString
-			consumoAtualF03 sql.NullString
-			fichasAplicadas    sql.NullString
-			decisaoFinal       sql.NullString
-			fichasConfirmadas  sql.NullString
-			f04AprovadoRaw     sql.NullString
+			id                int64
+			mesRefRaw         sql.NullString
+			valor             sql.NullFloat64
+			kwhProprio        sql.NullFloat64
+			link              sql.NullString
+			histJSONRaw       sql.RawBytes
+			histJSONBomRaw    sql.RawBytes
+			numFatura         sql.NullString
+			medidor           sql.NullString
+			flagF04Str        sql.NullString
+			flagF05Str        sql.NullString
+			detF04            sql.NullString
+			detF05            sql.NullString
+			flagF01Str        sql.NullString
+			flagF02Str        sql.NullString
+			flagF03Str        sql.NullString
+			difPctF02         sql.NullString
+			statusF02         sql.NullString
+			qtdMesesF03       sql.NullString
+			valorFixoF03      sql.NullString
+			consumoAtualF03   sql.NullString
+			fichasAplicadas   sql.NullString
+			decisaoFinal      sql.NullString
+			fichasConfirmadas sql.NullString
+			f04AprovadoRaw    sql.NullString
 		)
 		if err := rows.Scan(
 			&id, &mesRefRaw, &valor, &kwhProprio, &link, &histJSONRaw, &histJSONBomRaw,
@@ -578,40 +588,43 @@ func GetFDEUCHistorico(c *gin.Context) {
 			a.KwhHistVals = append(a.KwhHistVals, kwhH)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em GetFDEUCHistorico: %v", err)
+	}
 
 	type histRow struct {
-		Mes             string  `json:"mes"`
-		MesRef          string  `json:"Mes_Ref"` // compat antigo
-		ID              int64   `json:"id"`
-		Link            string  `json:"Link"`
-		RSTotal         float64 `json:"RS_Total_Fatura"`
-		KWHConfirmado   float64 `json:"kwh_confirmado"`
-		KWHHistorico    float64 `json:"kwh_historico"`
-		KWHTotal        float64 `json:"KWH_Total"` // compat antigo: prioriza confirmado, fallback histórico
-		Fonte           string  `json:"fonte"`
+		Mes           string  `json:"mes"`
+		MesRef        string  `json:"Mes_Ref"` // compat antigo
+		ID            int64   `json:"id"`
+		Link          string  `json:"Link"`
+		RSTotal       float64 `json:"RS_Total_Fatura"`
+		KWHConfirmado float64 `json:"kwh_confirmado"`
+		KWHHistorico  float64 `json:"kwh_historico"`
+		KWHTotal      float64 `json:"KWH_Total"` // compat antigo: prioriza confirmado, fallback histórico
+		Fonte         string  `json:"fonte"`
 		// Identificação da fatura (para validação visual no tooltip do front
 		// e auditoria pós-clique no PDF — bate com o que aparece no documento)
-		NumeroFatura    string `json:"numero_fatura"`
+		NumeroFatura string `json:"numero_fatura"`
 		// Motor SQL: flags + detalhes (só presentes em meses com fatura própria)
-		Medidor         string `json:"medidor"`
-		FlagF01         int    `json:"flag_f01"`
-		FlagF02         int    `json:"flag_f02"`
-		FlagF03         int    `json:"flag_f03"`
-		FlagF04         int    `json:"flag_f04"`
-		FlagF05         int    `json:"flag_f05"`
-		F04Aprovado     string `json:"f04_aprovado"` // "true" | "false" | "" (não votou)
-		DetalheF02      string `json:"detalhe_f02"`
-		DetalheF03      string `json:"detalhe_f03"`
-		DetalheF04      string `json:"detalhe_f04"`
-		DetalheF05      string `json:"detalhe_f05"`
+		Medidor           string `json:"medidor"`
+		FlagF01           int    `json:"flag_f01"`
+		FlagF02           int    `json:"flag_f02"`
+		FlagF03           int    `json:"flag_f03"`
+		FlagF04           int    `json:"flag_f04"`
+		FlagF05           int    `json:"flag_f05"`
+		F04Aprovado       string `json:"f04_aprovado"` // "true" | "false" | "" (não votou)
+		DetalheF02        string `json:"detalhe_f02"`
+		DetalheF03        string `json:"detalhe_f03"`
+		DetalheF04        string `json:"detalhe_f04"`
+		DetalheF05        string `json:"detalhe_f05"`
 		FichasAplicadas   string `json:"fichas_aplicadas"`
 		DecisaoFinal      string `json:"decisao_final"`
 		FichasConfirmadas string `json:"fichas_confirmadas"` // JSON array da decisão IA — fonte de verdade pra coluna Flags
 		// Tarifa efetiva da fatura (R$/kWh) = valor_total / kwh_confirmado.
 		// Ressarcimento estimado = (kwh_confirmado - média) * tarifa, só calculado
 		// para meses com F02 confirmado (pico isolado de consumo).
-		TarifaKWH            float64 `json:"tarifa_kwh"`
-		RessarcimentoEstim   float64 `json:"ressarcimento_estimado"`
+		TarifaKWH          float64 `json:"tarifa_kwh"`
+		RessarcimentoEstim float64 `json:"ressarcimento_estimado"`
 	}
 
 	// Ordenar chaves YYYY-MM
@@ -669,30 +682,30 @@ func GetFDEUCHistorico(c *gin.Context) {
 		}
 
 		result = append(result, histRow{
-			Mes:             k,
-			MesRef:          k,
-			ID:              a.ID,
-			Link:            a.Link,
-			RSTotal:         a.Valor,
-			KWHConfirmado:   a.KwhConfirmado,
-			KWHHistorico:    kwhHist,
-			KWHTotal:        kwhTotal,
-			Fonte:           fonte,
-			NumeroFatura:    a.NumeroFatura,
-			Medidor:         a.Medidor,
-			FlagF01:         a.FlagF01,
-			FlagF02:         a.FlagF02,
-			FlagF03:         a.FlagF03,
-			FlagF04:         a.FlagF04,
-			FlagF05:         a.FlagF05,
-			F04Aprovado:     a.F04Aprovado,
-			DetalheF02:      a.DetalheF02,
-			DetalheF03:      a.DetalheF03,
-			DetalheF04:      a.DetalheF04,
-			DetalheF05:      a.DetalheF05,
-			FichasAplicadas:   a.FichasAplicadas,
-			DecisaoFinal:      a.DecisaoFinal,
-			FichasConfirmadas: a.FichasConfirmadas,
+			Mes:                k,
+			MesRef:             k,
+			ID:                 a.ID,
+			Link:               a.Link,
+			RSTotal:            a.Valor,
+			KWHConfirmado:      a.KwhConfirmado,
+			KWHHistorico:       kwhHist,
+			KWHTotal:           kwhTotal,
+			Fonte:              fonte,
+			NumeroFatura:       a.NumeroFatura,
+			Medidor:            a.Medidor,
+			FlagF01:            a.FlagF01,
+			FlagF02:            a.FlagF02,
+			FlagF03:            a.FlagF03,
+			FlagF04:            a.FlagF04,
+			FlagF05:            a.FlagF05,
+			F04Aprovado:        a.F04Aprovado,
+			DetalheF02:         a.DetalheF02,
+			DetalheF03:         a.DetalheF03,
+			DetalheF04:         a.DetalheF04,
+			DetalheF05:         a.DetalheF05,
+			FichasAplicadas:    a.FichasAplicadas,
+			DecisaoFinal:       a.DecisaoFinal,
+			FichasConfirmadas:  a.FichasConfirmadas,
 			TarifaKWH:          tarifaKWH,
 			RessarcimentoEstim: ressarcimento,
 		})
@@ -801,6 +814,7 @@ func isDigits(s string) bool {
 //   - lista de dicts: [{"mes":"AGO/25","kwh":2815.4,"tipo":"MED"}, ...]
 //   - dict {mes:kwh}: {"08/2025": 2815.4, ...}
 //   - lista de numeros (sem mes): ignorado, retorna vazio
+//
 // anoMesPlausivel — mês "YYYY-MM" com ano no passado razoável [2015, atual+1].
 // Barra lixo de parse (ex.: histórico com ano 2030 no futuro que virava mês fantasma).
 func anoMesPlausivel(mes string) bool {

@@ -18,6 +18,7 @@ package handlers
 import (
 	"database/sql"
 	"encoding/json"
+	"log"
 	"math"
 	"net/http"
 	"regexp"
@@ -43,8 +44,8 @@ type motorCacheEntry struct {
 }
 
 var (
-	motorCacheMu   sync.Mutex            // protege o mapa de cache
-	motorComputeMu sync.Mutex            // single-flight: serializa os cálculos (evita 2 varreduras simultâneas no mount)
+	motorCacheMu   sync.Mutex // protege o mapa de cache
+	motorComputeMu sync.Mutex // single-flight: serializa os cálculos (evita 2 varreduras simultâneas no mount)
 	motorCache     = map[string]motorCacheEntry{}
 )
 
@@ -208,11 +209,12 @@ func chaveAgrupamentoUC(inst, uc string) string {
 
 // motorApontamentos roda o motor F01-F05 sobre a FDE e devolve, por id de fatura,
 // o ResultadoDesvio das faturas que dispararam ao menos uma regra.
-//   empresa: "" = todas.
-//   gateGold: MANTIDO no signature pra compat com callers/cache mas IGNORADO —
-//     desde 08/07/2026 o motor não filtra mais por validador_gate nem por
-//     numero_instalacao vazio nem por flag_fatura_revisao. Aplica F01-F05 sobre
-//     TODA FT_DADOS_EXTRAIDOS.
+//
+//	empresa: "" = todas.
+//	gateGold: MANTIDO no signature pra compat com callers/cache mas IGNORADO —
+//	  desde 08/07/2026 o motor não filtra mais por validador_gate nem por
+//	  numero_instalacao vazio nem por flag_fatura_revisao. Aplica F01-F05 sobre
+//	  TODA FT_DADOS_EXTRAIDOS.
 func motorApontamentos(sqlDB *sql.DB, empresa string, gateGold bool) (map[int64]ResultadoDesvio, error) {
 	return motorApontamentosT(sqlDB, empresa, gateGold, "FATURA_DADOS_EXTRAIDOS")
 }
@@ -308,17 +310,17 @@ func motorApontamentosWhere(sqlDB *sql.DB, tabela, where string, args []any) (ma
 	// chaveAgrupamentoUC — evita que numero_instalacao sujo ('C', CNPJ, etc.)
 	// misture faturas de UCs distintas no mesmo bucket.
 	type fatRow struct {
-		id                                    int64
-		uc, codUC, chave                      string
-		mes, med, vgate, histJSON             string
-		k, lant, latu, consP, consFP, sefaz   sql.NullFloat64
-		grupo                                 string
-		kwhTot                                sql.NullFloat64
-		cons                                  float64
-		lidx                                  int
-		revisao                               int64
-		art113                                int64
-		art113kwh                             sql.NullFloat64
+		id                                  int64
+		uc, codUC, chave                    string
+		mes, med, vgate, histJSON           string
+		k, lant, latu, consP, consFP, sefaz sql.NullFloat64
+		grupo                               string
+		kwhTot                              sql.NullFloat64
+		cons                                float64
+		lidx                                int
+		revisao                             int64
+		art113                              int64
+		art113kwh                           sql.NullFloat64
 	}
 	var data []fatRow
 	consByUC := map[string][]float64{} // chave = chaveAgrupamentoUC(inst, codigo_uc)
@@ -356,6 +358,9 @@ func motorApontamentosWhere(sqlDB *sql.DB, tabela, where string, args []any) (ma
 			r.cons += r.art113kwh.Float64
 		}
 		data = append(data, r) // série (consByUC/lidx) montada abaixo, após decidir splits de codUC
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em motorApontamentosWhere: %v", err)
 	}
 
 	// ── Split de instalação limpa por codigo_uc quando são UCs DISTINTAS (07/08/2026) ──
@@ -752,6 +757,7 @@ type f03bMatch struct {
 //   - Checa se o próximo mês (ou até F03BJanelaPos meses após) é PICO F02
 //     (≥100% acima da média cross-fatura calculada com valores ANTES da sequência).
 //   - Se qualifica, marca cada fatura_id da sequência de piso com o pico de referência.
+//
 // A sequência de piso É a irregularidade (meses estimados); o mês do pico já é F02.
 func precomputeF03B(data []f03bLinha) map[int64]f03bMatch {
 	out := map[int64]f03bMatch{}
@@ -1021,13 +1027,15 @@ func historicoConsistente(js string, consumoAtual float64) bool {
 // Aceita "AAAA-MM[-DD]" e "MM/AAAA". 0 = não reconhecido.
 func mesIndice(s string) int {
 	if m := regexp.MustCompile(`^(\d{4})-(\d{2})`).FindStringSubmatch(s); m != nil {
-		y, _ := strconv.Atoi(m[1]); mo, _ := strconv.Atoi(m[2])
+		y, _ := strconv.Atoi(m[1])
+		mo, _ := strconv.Atoi(m[2])
 		if y > 0 && mo > 0 {
 			return y*12 + mo
 		}
 	}
 	if m := regexp.MustCompile(`^(\d{2})/(\d{4})`).FindStringSubmatch(s); m != nil {
-		mo, _ := strconv.Atoi(m[1]); y, _ := strconv.Atoi(m[2])
+		mo, _ := strconv.Atoi(m[1])
+		y, _ := strconv.Atoi(m[2])
 		if y > 0 && mo > 0 {
 			return y*12 + mo
 		}
@@ -1089,6 +1097,9 @@ func GetDesvioCasos(c *gin.Context) {
 				for _, f := range res.FichasAplicadas {
 					resumo[f]++
 				}
+			}
+			if err := rows.Err(); err != nil {
+				log.Printf("[banco] leitura interrompida em GetDesvioCasos: %v", err)
 			}
 		}
 	}

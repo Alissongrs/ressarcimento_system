@@ -10,6 +10,7 @@ package procedit
 import (
 	"database/sql"
 	"fmt"
+	"log"
 	"regexp"
 	"strconv"
 	"strings"
@@ -241,6 +242,9 @@ SELECT DISTINCT TRIM(COALESCE(NULLIF(p.cliente,''), r.cliente))
 			}
 		}
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em clienteChaveNaFrase: %v", err)
+	}
 	if melhor != "" {
 		return strings.ToUpper(melhor), melhor
 	}
@@ -329,6 +333,9 @@ func runProcessosCliente(db *sql.DB, p map[string]string) ([]string, [][]string,
 			}
 		}
 		out = append(out, l)
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em runProcessosCliente: %v", err)
 	}
 	resumo := fmt.Sprintf("%s — %s: %d processo(s)", cliente, filtro, len(out))
 	if total > 0 {
@@ -457,6 +464,9 @@ SELECT COALESCE(NULLIF(p.codigo_publico,''), CAST(p.id_processo AS CHAR)), p.id_
 		}
 		out = append(out, []string{cod, strconv.FormatInt(id, 10), uc, cli, conc, irr, etapa, inst, st,
 			dt(criado), brl(ress), dt(dDef), brl(vDef), brl(rep)})
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em runProcessosIds: %v", err)
 	}
 	faltam := []string{}
 	for _, v := range ids {
@@ -656,6 +666,9 @@ func runProtocolosAneel(db *sql.DB, p map[string]string) ([]string, [][]string, 
 			}
 			pr.prots = append(pr.prots, prot{num, data})
 		}
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em runProtocolosAneel: %v", err)
 	}
 	out := [][]string{}
 	nProc := 0
@@ -901,6 +914,9 @@ SELECT p.id_processo, COALESCE(NULLIF(p.codigo_publico,''), CAST(p.id_processo A
 		procs[pr.id] = pr
 		ordem = append(ordem, pr.id)
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em abasProcessosIds: %v", err)
+	}
 	rows.Close()
 
 	hcols := []string{"Data", "Etapa", "Instância", "Status", "Protocolo", "Comentário"}
@@ -957,6 +973,9 @@ SELECT h.id_processo, h.data_movimentacao,
 		}
 		com = strings.ReplaceAll(strings.ReplaceAll(com, "\r", " "), "\n", " ")
 		hist[id] = append(hist[id], []string{data, etapa, inst, sn, pn, strings.ReplaceAll(com, "|", "/")})
+	}
+	if err := hr.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em abasProcessosIds: %v", err)
 	}
 	hr.Close()
 

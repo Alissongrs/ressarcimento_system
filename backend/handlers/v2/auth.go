@@ -95,11 +95,11 @@ func Login(c *gin.Context) {
 	log.Printf("[auth v2] Tentativa de login: %s", email)
 
 	var (
-		userID    int64
-		nome      string
+		userID     int64
+		nome       string
 		hashFromDB string
-		perfil    string
-		ativo     int
+		perfil     string
+		ativo      int
 	)
 	err := db.QueryRowContext(c.Request.Context(), `
 SELECT id_usuario, nome_usuario, senha_hash, perfil, usuario_ativo
@@ -246,11 +246,11 @@ func Me(c *gin.Context) {
 
 	// Tenta primeiro por id_usuario (token v2). Se não achar, tenta por id_usuario_origem (token vindo do v1).
 	var (
-		id      int64
+		id                  int64
 		nome, email, perfil string
-		ativo   int
-		msOID   sql.NullString
-		msEmail sql.NullString
+		ativo               int
+		msOID               sql.NullString
+		msEmail             sql.NullString
 	)
 	err := db.QueryRowContext(c.Request.Context(), `
 SELECT id_usuario, nome_usuario, email, perfil, usuario_ativo, ms_oid, ms_email
@@ -267,12 +267,12 @@ SELECT id_usuario, nome_usuario, email, perfil, usuario_ativo, ms_oid, ms_email
 	}
 
 	c.JSON(http.StatusOK, gin.H{
-		"id":     id,
-		"nome":   nome,
-		"email":  email,
-		"perfil": perfil,
-		"role":   perfil,
-		"ativo":  ativo == 1,
+		"id":                  id,
+		"nome":                nome,
+		"email":               email,
+		"perfil":              perfil,
+		"role":                perfil,
+		"ativo":               ativo == 1,
 		"microsoft_vinculado": msOID.Valid && msOID.String != "",
 		"microsoft_email":     msEmail.String,
 		"tem_senha":           temSenha(c, db, id),

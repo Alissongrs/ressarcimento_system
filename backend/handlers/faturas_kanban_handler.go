@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"database/sql"
+	"log"
 	"net/http"
 	"strconv"
 
@@ -70,6 +71,9 @@ func ListFaturasCache(c *gin.Context) {
 			}
 		}
 		result = append(result, row)
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em ListFaturasCache: %v", err)
 	}
 	if result == nil {
 		result = []map[string]interface{}{}

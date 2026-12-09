@@ -1,6 +1,7 @@
 package repositories
 
 import (
+	"log"
 	"regexp"
 	"strings"
 
@@ -73,6 +74,9 @@ func FindProcessByUC(tx *gorm.DB, text string) (int64, bool) {
 					candidates[pid] = struct{}{}
 				}
 			}
+			if err := rows.Err(); err != nil {
+				log.Printf("[banco] leitura interrompida em FindProcessByUC: %v", err)
+			}
 		}
 	}
 
@@ -94,6 +98,9 @@ func FindProcessByUC(tx *gorm.DB, text string) (int64, bool) {
 				if err := rows.Scan(&pid); err == nil && pid > 0 {
 					candidates[pid] = struct{}{}
 				}
+			}
+			if err := rows.Err(); err != nil {
+				log.Printf("[banco] leitura interrompida em FindProcessByUC: %v", err)
 			}
 		}
 	}

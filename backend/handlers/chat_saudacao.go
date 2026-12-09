@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log"
 	"math/rand"
 	"net/http"
 	"os"
@@ -170,6 +171,9 @@ SELECT COALESCE(p.concessionaria,'?'), COUNT(*), MAX(c.dias_sem_retorno)
 					sb.WriteString(fmt.Sprintf("- %s: %d processo(s) sem retorno\n", conc, n))
 				}
 			}
+		}
+		if err := rows.Err(); err != nil {
+			log.Printf("[banco] leitura interrompida em resumoPrazosSR: %v", err)
 		}
 	}
 	return sb.String()

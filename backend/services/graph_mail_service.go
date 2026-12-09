@@ -21,37 +21,37 @@ type GraphFolder struct {
 }
 
 type GraphMessage struct {
-	ID                 string `json:"id"`
-	InternetMessageID  string `json:"internet_message_id"`
-	ConversationID     string `json:"thread_id"`
-	Subject            string `json:"subject"`
-	FromEmail          string `json:"from_email"`
-	FromName           string `json:"from_name"`
+	ID                string   `json:"id"`
+	InternetMessageID string   `json:"internet_message_id"`
+	ConversationID    string   `json:"thread_id"`
+	Subject           string   `json:"subject"`
+	FromEmail         string   `json:"from_email"`
+	FromName          string   `json:"from_name"`
 	To                []string `json:"to"`
 	Cc                []string `json:"cc"`
-	ReceivedAt         string `json:"received_at"`
-	BodyPreview        string `json:"snippet"`
-	HasAttachments     bool   `json:"has_attachments"`
-	IsRead             bool   `json:"is_read"`
-	FolderID           string `json:"folder_id"`
+	ReceivedAt        string   `json:"received_at"`
+	BodyPreview       string   `json:"snippet"`
+	HasAttachments    bool     `json:"has_attachments"`
+	IsRead            bool     `json:"is_read"`
+	FolderID          string   `json:"folder_id"`
 }
 
 type GraphMessageDetail struct {
-	ID                 string `json:"id"`
-	InternetMessageID  string `json:"internet_message_id"`
-	ConversationID     string `json:"thread_id"`
-	Subject            string `json:"subject"`
-	FromEmail          string `json:"from_email"`
-	FromName           string `json:"from_name"`
+	ID                string   `json:"id"`
+	InternetMessageID string   `json:"internet_message_id"`
+	ConversationID    string   `json:"thread_id"`
+	Subject           string   `json:"subject"`
+	FromEmail         string   `json:"from_email"`
+	FromName          string   `json:"from_name"`
 	To                []string `json:"to"`
 	Cc                []string `json:"cc"`
-	ReceivedAt         string `json:"received_at"`
-	BodyPreview        string `json:"snippet"`
-	HasAttachments     bool   `json:"has_attachments"`
-	IsRead             bool   `json:"is_read"`
-	BodyType           string `json:"body_type"`
-	BodyContent        string `json:"body_content"`
-	FolderID           string `json:"folder_id"`
+	ReceivedAt        string   `json:"received_at"`
+	BodyPreview       string   `json:"snippet"`
+	HasAttachments    bool     `json:"has_attachments"`
+	IsRead            bool     `json:"is_read"`
+	BodyType          string   `json:"body_type"`
+	BodyContent       string   `json:"body_content"`
+	FolderID          string   `json:"folder_id"`
 }
 
 type GraphAttachment struct {
@@ -585,9 +585,9 @@ func SendMailMessage(subject, body, bodyType string, to, cc, bcc []string, attac
 				continue
 			}
 			atts = append(atts, map[string]any{
-				"@odata.type": "#microsoft.graph.fileAttachment",
-				"name":        att.Name,
-				"contentType": att.ContentType,
+				"@odata.type":  "#microsoft.graph.fileAttachment",
+				"name":         att.Name,
+				"contentType":  att.ContentType,
 				"contentBytes": base64.StdEncoding.EncodeToString(att.Content),
 			})
 		}
@@ -691,8 +691,8 @@ func mapGraphMessage(raw graphMessageRaw) GraphMessage {
 		Subject:           raw.Subject,
 		FromEmail:         strings.TrimSpace(raw.From.EmailAddress.Address),
 		FromName:          strings.TrimSpace(raw.From.EmailAddress.Name),
-		To:               to,
-		Cc:               cc,
+		To:                to,
+		Cc:                cc,
 		ReceivedAt:        raw.ReceivedDateTime,
 		BodyPreview:       raw.BodyPreview,
 		HasAttachments:    raw.HasAttachments,
@@ -710,8 +710,8 @@ func mapGraphMessageDetail(raw graphMessageRaw) GraphMessageDetail {
 		Subject:           base.Subject,
 		FromEmail:         base.FromEmail,
 		FromName:          base.FromName,
-		To:               base.To,
-		Cc:               base.Cc,
+		To:                base.To,
+		Cc:                base.Cc,
 		ReceivedAt:        base.ReceivedAt,
 		BodyPreview:       base.BodyPreview,
 		HasAttachments:    base.HasAttachments,

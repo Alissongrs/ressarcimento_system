@@ -63,6 +63,9 @@ func checarAlertasParaTodosInternal(force bool) {
 			alertas = append(alertas, a)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em checarAlertasParaTodosInternal: %v", err)
+	}
 	if len(alertas) == 0 {
 		log.Println("[alertas_equipe] nenhum alerta para_todos vence hoje")
 		return
@@ -86,6 +89,9 @@ func checarAlertasParaTodosInternal(force bool) {
 		if err := emailRows.Scan(&email); err == nil && email != "" {
 			emails = append(emails, email)
 		}
+	}
+	if err := emailRows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em checarAlertasParaTodosInternal: %v", err)
 	}
 	if len(emails) == 0 {
 		log.Println("[alertas_equipe] nenhum e-mail encontrado")
@@ -238,6 +244,9 @@ func ChecarAlertasPessoaisHoje() {
 		if err := rows.Scan(&p.ID, &p.UserID, &p.Mensagem, &p.DataAlerta); err == nil {
 			lista = append(lista, p)
 		}
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em ChecarAlertasPessoaisHoje: %v", err)
 	}
 	if len(lista) == 0 {
 		log.Println("[alertas_pessoal] nenhum alerta pessoal vence hoje")

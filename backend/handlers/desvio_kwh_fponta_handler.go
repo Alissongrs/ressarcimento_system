@@ -198,15 +198,15 @@ func ListDesvioKwhFponta(c *gin.Context) {
 	out := DesvioKwhListResp{Limit: limit, Offset: offset}
 	for rows.Next() {
 		var (
-			item                                      DesvioKwhRow
-			mesRef                                    sql.NullString
-			createdAt, updatedAt                      sql.NullTime
-			verificado, paraAnalise                   sql.NullInt64
-			descarte, criarProcesso, ucMatch          sql.NullInt64
-			status, uc, conc, cliente, tp, link       sql.NullString
-			kwh, media, mad, limInf, limSup           sql.NullString
-			baseLen, trimLen, difAbs, difPct, score   sql.NullString
-			statusDesvio, statusExtra                 sql.NullString
+			item                                    DesvioKwhRow
+			mesRef                                  sql.NullString
+			createdAt, updatedAt                    sql.NullTime
+			verificado, paraAnalise                 sql.NullInt64
+			descarte, criarProcesso, ucMatch        sql.NullInt64
+			status, uc, conc, cliente, tp, link     sql.NullString
+			kwh, media, mad, limInf, limSup         sql.NullString
+			baseLen, trimLen, difAbs, difPct, score sql.NullString
+			statusDesvio, statusExtra               sql.NullString
 		)
 		if err := rows.Scan(
 			&item.ID,
@@ -443,7 +443,12 @@ func CreateProcessoFromDesvioKwh(c *gin.Context) {
 		 WHERE e.id_etapa = ?`,
 		1,
 	).Scan(&colID, &colNome)
-	if _, err := execGorm(tx, `INSERT INTO FT_PROCESSOS (id_processo, id_etapa_atual /* TODO V2 */, sub_etapa, id_status_atual /* TODO V2 */, id_coluna, nome_coluna, relevancia, ultima_atualizacao) VALUES (?, ?, ?, ?, ?, ?, 0, NOW())`, pid, 1, subEtapa, nullIntToIface(subID), nullIntToIface(colID), func() interface{} { if colNome.Valid { return colNome.String }; return nil }()); err != nil {
+	if _, err := execGorm(tx, `INSERT INTO FT_PROCESSOS (id_processo, id_etapa_atual /* TODO V2 */, sub_etapa, id_status_atual /* TODO V2 */, id_coluna, nome_coluna, relevancia, ultima_atualizacao) VALUES (?, ?, ?, ?, ?, ?, 0, NOW())`, pid, 1, subEtapa, nullIntToIface(subID), nullIntToIface(colID), func() interface{} {
+		if colNome.Valid {
+			return colNome.String
+		}
+		return nil
+	}()); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "erro ao salvar processo"})
 		return
 	}
@@ -529,12 +534,12 @@ func countDesvioKwhRows(where []string, args []interface{}) int64 {
 }
 
 var distinctListAllowed = map[string]bool{
-	"status_desvio": true,
-	"status_extra":  true,
-	"Mes_Ref":       true,
-	"Tp_Tensao":     true,
+	"status_desvio":  true,
+	"status_extra":   true,
+	"Mes_Ref":        true,
+	"Tp_Tensao":      true,
 	"Concessionaria": true,
-	"score":         true,
+	"score":          true,
 }
 
 func distinctList(column string) []string {
@@ -583,9 +588,3 @@ func distinctListClientes() []string {
 	}
 	return out
 }
-
-
-
-
-
-

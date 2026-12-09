@@ -79,6 +79,7 @@ var Catalogo = []Rotina{
 	{Nome: "rotinas_chat", Titulo: "Rotinas do chat e lembretes", Onde: "backend", Cadencia: "a cada minuto", Tipo: TipoPing, Tolerancia: 5 * time.Minute, MaxDuracao: time.Hour},
 	{Nome: "prazos", Titulo: "Prazos dos processos", Onde: "backend", Cadencia: "a cada hora", Tipo: TipoPing, Tolerancia: 3 * time.Hour, MaxDuracao: time.Hour},
 	{Nome: "divergencias_status", Titulo: "Status × histórico", Onde: "backend", Cadencia: "todo dia 06:30", Tipo: TipoExecucao, Tolerancia: 26 * time.Hour, MaxDuracao: time.Hour},
+	{Nome: "pedidos_parados", Titulo: "Pedidos do chat parados", Onde: "backend", Cadencia: "todo dia 07:00", Tipo: TipoExecucao, Tolerancia: 26 * time.Hour, MaxDuracao: time.Hour},
 	{Nome: "disco", Titulo: "Espaço em disco da VPS (aviso acima de 85%)", Onde: "VPS", Cadencia: "de hora em hora", Tipo: TipoExecucao, Tolerancia: 3 * time.Hour, MaxDuracao: 10 * time.Minute},
 	{Nome: "emails", Titulo: "Leitura de e-mails (IMAP)", Onde: "backend", Cadencia: "a cada minuto", Tipo: TipoPing, Opcional: true, Tolerancia: 5 * time.Minute, MaxDuracao: time.Hour},
 }
@@ -214,6 +215,9 @@ func Sinais(ctx context.Context, db *sql.DB) (map[string]*Sinal, error) {
 			get(n).UltimoPing = &tt
 		}
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em Sinais: %v", err)
+	}
 	rows.Close()
 
 	rows, err = db.QueryContext(ctx, `
@@ -229,6 +233,9 @@ func Sinais(ctx context.Context, db *sql.DB) (map[string]*Sinal, error) {
 			get(e.Rotina).Ultima = e
 		}
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em Sinais: %v", err)
+	}
 	rows.Close()
 
 	rows, err = db.QueryContext(ctx, `SELECT rotina, MAX(fim) FROM FT_ROTINAS_EXECUCOES WHERE status = 'ok' GROUP BY rotina`)
@@ -242,6 +249,9 @@ func Sinais(ctx context.Context, db *sql.DB) (map[string]*Sinal, error) {
 			tt := t.Time
 			get(n).UltimaOK = &tt
 		}
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em Sinais: %v", err)
 	}
 	rows.Close()
 	return out, nil
@@ -309,6 +319,9 @@ func Execucoes(ctx context.Context, db *sql.DB, rotina string, n int) ([]Execuca
 		if e, err := scanExec(rows); err == nil {
 			out = append(out, *e)
 		}
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em Execucoes: %v", err)
 	}
 	return out, nil
 }
@@ -420,6 +433,9 @@ func ObterAviso(ctx context.Context, db *sql.DB) Aviso {
 			}
 		}
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em ObterAviso: %v", err)
+	}
 	rows.Close()
 	if a.IDUsuario > 0 {
 		_ = db.QueryRowContext(ctx, `SELECT COALESCE(nome_usuario,'') FROM DM_USUARIO WHERE id_usuario = ?`, a.IDUsuario).Scan(&a.Nome)
@@ -511,6 +527,9 @@ func Monitorar() {
 			if rows.Scan(&n, &e, &t) == nil {
 				prev[n] = ultimo{e, t}
 			}
+		}
+		if err := rows.Err(); err != nil {
+			log.Printf("[banco] leitura interrompida em Monitorar: %v", err)
 		}
 		rows.Close()
 	}

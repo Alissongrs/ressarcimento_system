@@ -35,15 +35,15 @@ LEFT JOIN DM_INSTANCIAS i ON i.id_instancia = d.id_instancia
 WHERE d.id_processo = ?`
 
 	var (
-		idDef                                                int
-		aprovID                                              sql.NullInt64
-		aprovNome                                            string
-		instID                                               sql.NullInt64
-		instNome                                             string
-		dtProc                                               sql.NullTime
-		creditoSimples, creditoDobro                         sql.NullFloat64
-		dtDobro                                              sql.NullTime
-		observacao                                           string
+		idDef                        int
+		aprovID                      sql.NullInt64
+		aprovNome                    string
+		instID                       sql.NullInt64
+		instNome                     string
+		dtProc                       sql.NullTime
+		creditoSimples, creditoDobro sql.NullFloat64
+		dtDobro                      sql.NullTime
+		observacao                   string
 	)
 	err := db.QueryRowContext(c.Request.Context(), q, id).Scan(
 		&idDef, &aprovID, &aprovNome,

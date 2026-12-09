@@ -78,6 +78,9 @@ func AtualizarNomesContatos() (int, error) {
 			lista = append(lista, x)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em AtualizarNomesContatos: %v", err)
+	}
 	rows.Close()
 	n := 0
 	for _, x := range lista {

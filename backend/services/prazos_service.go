@@ -194,6 +194,9 @@ func CriarAlertasDePrazoVencido(processos []ProcessoPrazo) (int, error) {
 			idsGestores = append(idsGestores, uid)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em CriarAlertasDePrazoVencido: %v", err)
+	}
 	rows.Close()
 
 	criados := 0

@@ -55,6 +55,17 @@ jobs:
         working-directory: backend
         run: go vet ./...
 
+      # 09/12/2026: todo arquivo Go no formato do gofmt (rode `gofmt -w .` na pasta backend antes do commit)
+      - name: Formatação (gofmt)
+        working-directory: backend
+        run: |
+          f=$(gofmt -l .)
+          if [ -n "$f" ]; then
+            echo "::error::Arquivos Go fora do formato. Rode 'gofmt -w .' na pasta backend e faça commit."
+            echo "$f"
+            exit 1
+          fi
+
       # Swagger em dia: toda rota registrada precisa de anotação (gerada por scripts/gen_swagger_rotas.py)
       - name: Swagger cobre todas as rotas
         working-directory: backend
@@ -109,6 +120,10 @@ jobs:
         working-directory: frontend
         run: npm run lint
 
+      - name: Testes do roteamento dos chats (frases reais)
+        working-directory: frontend
+        run: npm test
+
       - name: Build
         working-directory: frontend
         run: npm run build
@@ -141,6 +156,12 @@ jobs:
         env:
           PYTHONUTF8: "1"
         run: python tests/golden_test.py
+
+      - name: Distribuidora e CNPJ conferidos contra a chave NF3e
+        working-directory: worker/engine
+        env:
+          PYTHONUTF8: "1"
+        run: python tests/distribuidora_cnpj_test.py
 
   # Job 3: Security Scan
   security-scan:

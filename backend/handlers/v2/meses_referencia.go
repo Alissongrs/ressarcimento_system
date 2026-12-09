@@ -10,12 +10,13 @@ import (
 )
 
 // formatarMesesReferencia converte periodos_irregularidade (JSON) em:
-//  - array de strings já formatadas (mai/23, jun/23 ...)
-//  - string humana pra exibir na UI (ex.: "mai/23, jun/23" ou "mai/23 até ago/23")
+//   - array de strings já formatadas (mai/23, jun/23 ...)
+//   - string humana pra exibir na UI (ex.: "mai/23, jun/23" ou "mai/23 até ago/23")
 //
 // Aceita 2 formatos que existem no banco:
-//   [{"raw": "01/05/2023 até 01/07/2023"}]  (legado, texto livre)
-//   [{"ano": "2024", "mes": "6"}]           (novo, estruturado)
+//
+//	[{"raw": "01/05/2023 até 01/07/2023"}]  (legado, texto livre)
+//	[{"ano": "2024", "mes": "6"}]           (novo, estruturado)
 //
 // Se não conseguir parsear nada útil, retorna arr=nil, txt="".
 func formatarMesesReferencia(jsonStr string) (arr []string, txt string) {

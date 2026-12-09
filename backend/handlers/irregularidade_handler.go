@@ -63,7 +63,7 @@ func GetTiposIrregularidade(c *gin.Context) {
 func GetSubtiposIrregularidade(c *gin.Context) {
 	tipoID := c.Param("tipoID")
 
-	rows, err := queryGorm(database.GormDB_App, 
+	rows, err := queryGorm(database.GormDB_App,
 		"SELECT id_subtipo, nome FROM DM_SUBTIPO_IRREGULARIDADE WHERE id_tipo = ? ORDER BY nome", tipoID,
 	)
 	if err != nil {
@@ -84,4 +84,3 @@ func GetSubtiposIrregularidade(c *gin.Context) {
 
 	c.JSON(http.StatusOK, subtipos)
 }
-

@@ -6,6 +6,7 @@ package handlers
 
 import (
 	"database/sql"
+	"log"
 	"net/http"
 	"strings"
 
@@ -92,6 +93,9 @@ func ListApontamentosUC(c *gin.Context) {
 				"observacao_auditado": "",
 			})
 		}
+		if err := r2.Err(); err != nil {
+			log.Printf("[banco] leitura interrompida em ListApontamentosUC: %v", err)
+		}
 		c.JSON(http.StatusOK, gin.H{"apontamentos": out, "n": len(out)})
 		return
 	}
@@ -120,6 +124,9 @@ func ListApontamentosUC(c *gin.Context) {
 			"fichas_aplicadas": fichas.String, "ressarcimento_estimado": ress.Float64,
 			"observacao_auditado": obs.String,
 		})
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em ListApontamentosUC: %v", err)
 	}
 	c.JSON(http.StatusOK, gin.H{"apontamentos": out, "n": len(out)})
 }

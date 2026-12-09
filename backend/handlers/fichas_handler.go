@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"fmt"
+	"log"
 	"net/http"
 	"strconv"
 	"strings"
@@ -409,6 +410,9 @@ func queryFichaSQL(c *gin.Context, ficha string) {
 		}
 		result = append(result, row)
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em queryFichaSQL: %v", err)
+	}
 	if result == nil {
 		result = []map[string]any{}
 	}
@@ -428,6 +432,7 @@ func ListFicha03(c *gin.Context) { queryFichaSQL(c, "f03") }
 func ListFicha04(c *gin.Context) { queryFichaSQL(c, "f04") }
 func ListFicha05(c *gin.Context) { queryFichaSQL(c, "f05") }
 func ListFicha13(c *gin.Context) { queryFichaSQL(c, "f13") }
+
 // GetAnotacoesCampo retorna os registros de Anotacoes_Campo_IA para uma fatura.
 func GetAnotacoesCampo(c *gin.Context) {
 	idStr := c.Query("id_fatura")
@@ -476,6 +481,9 @@ func GetAnotacoesCampo(c *gin.Context) {
 		if err := rows.Scan(&it.Campo, &it.ValorExtraido, &it.Confianca, &it.Motivo); err == nil {
 			items = append(items, it)
 		}
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em GetAnotacoesCampo: %v", err)
 	}
 	if items == nil {
 		items = []Item{}
@@ -690,6 +698,9 @@ func GetUCFaturas(c *gin.Context) {
 		}
 		result = append(result, row)
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em GetUCFaturas: %v", err)
+	}
 	if result == nil {
 		result = []map[string]any{}
 	}
@@ -702,7 +713,7 @@ func GetUCFaturas(c *gin.Context) {
 // GetUCsResumo retorna 1 linha por UC com dados agregados: qtd faturas, erros, % erros, última fatura.
 func GetUCsResumo(c *gin.Context) {
 	empresa := c.Query("empresa") // cod_empresa opcional
-	busca   := c.Query("busca")   // filtro livre por UC/cliente
+	busca := c.Query("busca")     // filtro livre por UC/cliente
 
 	db := database.GormDB_App
 	if db == nil {
@@ -716,7 +727,7 @@ func GetUCsResumo(c *gin.Context) {
 	}
 
 	where := "WHERE frc.UC IS NOT NULL AND frc.UC != '' AND TRIM(frc.UC) != ''"
-	args  := []interface{}{}
+	args := []interface{}{}
 	if empresa != "" {
 		where += " AND frc.Cod_Empresa = ?"
 		args = append(args, empresa)
@@ -796,23 +807,54 @@ func GetUCsResumo(c *gin.Context) {
 			&temF13, &temF14,
 		); err == nil {
 			fichas := []string{}
-			if temF01 == 1 { fichas = append(fichas, "F01") }
-			if temF02 == 1 { fichas = append(fichas, "F02") }
-			if temF03 == 1 { fichas = append(fichas, "F03") }
-			if temF04 == 1 { fichas = append(fichas, "F04") }
-			if temF05 == 1 { fichas = append(fichas, "F05") }
-			if temF06 == 1 { fichas = append(fichas, "F06") }
-			if temF07 == 1 { fichas = append(fichas, "F07") }
-			if temF08 == 1 { fichas = append(fichas, "F08") }
-			if temF09 == 1 { fichas = append(fichas, "F09") }
-			if temF10 == 1 { fichas = append(fichas, "F10") }
-			if temF11 == 1 { fichas = append(fichas, "F11") }
-			if temF12 == 1 { fichas = append(fichas, "F12") }
-			if temF13 == 1 { fichas = append(fichas, "F13") }
-			if temF14 == 1 { fichas = append(fichas, "F14") }
+			if temF01 == 1 {
+				fichas = append(fichas, "F01")
+			}
+			if temF02 == 1 {
+				fichas = append(fichas, "F02")
+			}
+			if temF03 == 1 {
+				fichas = append(fichas, "F03")
+			}
+			if temF04 == 1 {
+				fichas = append(fichas, "F04")
+			}
+			if temF05 == 1 {
+				fichas = append(fichas, "F05")
+			}
+			if temF06 == 1 {
+				fichas = append(fichas, "F06")
+			}
+			if temF07 == 1 {
+				fichas = append(fichas, "F07")
+			}
+			if temF08 == 1 {
+				fichas = append(fichas, "F08")
+			}
+			if temF09 == 1 {
+				fichas = append(fichas, "F09")
+			}
+			if temF10 == 1 {
+				fichas = append(fichas, "F10")
+			}
+			if temF11 == 1 {
+				fichas = append(fichas, "F11")
+			}
+			if temF12 == 1 {
+				fichas = append(fichas, "F12")
+			}
+			if temF13 == 1 {
+				fichas = append(fichas, "F13")
+			}
+			if temF14 == 1 {
+				fichas = append(fichas, "F14")
+			}
 			u.Fichas = fichas
 			ucs = append(ucs, u)
 		}
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em GetUCsResumo: %v", err)
 	}
 	if ucs == nil {
 		ucs = []UCResumo{}
@@ -821,7 +863,7 @@ func GetUCsResumo(c *gin.Context) {
 }
 
 func GetUCConsumoChart(c *gin.Context) {
-	uc     := c.Query("uc")
+	uc := c.Query("uc")
 	mesRef := c.Query("mes_ref") // "YYYY-MM"
 	if uc == "" {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "parâmetro uc obrigatório"})
@@ -930,31 +972,31 @@ func GetUCConsumoChart(c *gin.Context) {
 	defer rows.Close()
 
 	type rawPonto struct {
-		Mes               string
-		KwhFP             float64
-		KwhP              float64
-		KwhR              float64
-		KwhTotal          float64
-		RsTotal           float64
-		NroMedidor        string
-		Link              string
-		Anomalia          int
-		Fichas            string
-		IAStatus          string
-		FacID             int64
-		FaturaID          int64
-		Detalhamento      string
-		RazaoSocial       string
-		Concessionaria    string
-		Aprovado          int
-		ResultadoIA       string
-		ValorRessarcimento float64
+		Mes                 string
+		KwhFP               float64
+		KwhP                float64
+		KwhR                float64
+		KwhTotal            float64
+		RsTotal             float64
+		NroMedidor          string
+		Link                string
+		Anomalia            int
+		Fichas              string
+		IAStatus            string
+		FacID               int64
+		FaturaID            int64
+		Detalhamento        string
+		RazaoSocial         string
+		Concessionaria      string
+		Aprovado            int
+		ResultadoIA         string
+		ValorRessarcimento  float64
 		IAFichasConfirmadas string
 	}
 
 	var raw []rawPonto
 	var somaHist float64
-	var cntHist  int
+	var cntHist int
 
 	for rows.Next() {
 		var p rawPonto
@@ -966,6 +1008,9 @@ func GetUCConsumoChart(c *gin.Context) {
 			cntHist++
 		}
 		raw = append(raw, p)
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em GetUCConsumoChart: %v", err)
 	}
 
 	media := 0.0
@@ -1147,6 +1192,9 @@ func GetProcessoVinculado(c *gin.Context) {
 			processos = append(processos, item)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em GetProcessoVinculado: %v", err)
+	}
 	if processos == nil {
 		processos = []processoVinculadoItem{}
 	}
@@ -1170,6 +1218,9 @@ func GetProcessoVinculado(c *gin.Context) {
 						faturaLinks[periodo] = link
 					}
 				}
+				if err := fatRows.Err(); err != nil {
+					log.Printf("[banco] leitura interrompida em GetProcessoVinculado: %v", err)
+				}
 			}
 		}
 	}
@@ -1192,33 +1243,41 @@ func GetFaturasAnalisadas(c *gin.Context) {
 	}
 
 	// suporta tanto page/per_page quanto limit/offset
-	pageStr   := c.DefaultQuery("page",     "1")
-	perPage   := c.DefaultQuery("per_page", "")
-	limitStr  := c.DefaultQuery("limit",    "50")
-	offsetStr := c.DefaultQuery("offset",   "0")
-	limit, _  := strconv.Atoi(limitStr)
+	pageStr := c.DefaultQuery("page", "1")
+	perPage := c.DefaultQuery("per_page", "")
+	limitStr := c.DefaultQuery("limit", "50")
+	offsetStr := c.DefaultQuery("offset", "0")
+	limit, _ := strconv.Atoi(limitStr)
 	offset, _ := strconv.Atoi(offsetStr)
 	if perPage != "" {
 		pp, _ := strconv.Atoi(perPage)
 		pg, _ := strconv.Atoi(pageStr)
-		if pp > 0 && pp <= 5000 { limit = pp }
-		if pg > 0 { offset = (pg - 1) * limit }
+		if pp > 0 && pp <= 5000 {
+			limit = pp
+		}
+		if pg > 0 {
+			offset = (pg - 1) * limit
+		}
 	}
-	if limit <= 0 || limit > 5000 { limit = 50 }
-	if offset < 0 { offset = 0 }
+	if limit <= 0 || limit > 5000 {
+		limit = 50
+	}
+	if offset < 0 {
+		offset = 0
+	}
 
-	empresa    := strings.TrimSpace(c.Query("empresa"))
-	anomalia   := strings.TrimSpace(c.Query("anomalia"))   // "1" | "0" | ""
-	search     := strings.TrimSpace(c.Query("search"))
+	empresa := strings.TrimSpace(c.Query("empresa"))
+	anomalia := strings.TrimSpace(c.Query("anomalia")) // "1" | "0" | ""
+	search := strings.TrimSpace(c.Query("search"))
 	distribuidora := strings.TrimSpace(c.Query("distribuidora"))
 	periodoInicio := strings.TrimSpace(c.Query("periodo_inicio"))
-	periodoFim    := strings.TrimSpace(c.Query("periodo_fim"))
-	fichasFiltro  := strings.TrimSpace(c.Query("fichas"))  // "F02" | "F01,F03" | ""
+	periodoFim := strings.TrimSpace(c.Query("periodo_fim"))
+	fichasFiltro := strings.TrimSpace(c.Query("fichas"))   // "F02" | "F01,F03" | ""
 	decisaoFiltro := strings.TrimSpace(c.Query("decisao")) // "PENDENTE"|"CONFIRMADO"|"FALSO_POSITIVO"|"INCONCLUSIVO"
-	sortParam     := strings.TrimSpace(c.Query("sort"))    // "valor_desc"|"score_desc"|"recente"
+	sortParam := strings.TrimSpace(c.Query("sort"))        // "valor_desc"|"score_desc"|"recente"
 
 	where := "WHERE frc.analise_IA IS NOT NULL"
-	args  := []interface{}{}
+	args := []interface{}{}
 
 	if empresa != "" {
 		where += " AND frc.Cod_Empresa = ?"
@@ -1319,27 +1378,27 @@ func GetFaturasAnalisadas(c *gin.Context) {
 	defer rows.Close()
 
 	type FaturaAnalisada struct {
-		ID                         int64    `json:"id"`
-		UC                         string   `json:"UC"`
-		RazaoSocial                string   `json:"RAZAO_SOCIAL"`
-		Concessionaria             string   `json:"Concessionaria"`
-		MesRef                     string   `json:"Mes_Ref"`
-		TpTensao                   string   `json:"Tp_Tensao"`
-		RSTotalFatura              float64  `json:"RS_Total_Fatura"`
-		Link                       string   `json:"Link"`
-		AnomaliaEncontrada         int      `json:"anomalia_encontrada"`
-		IAAnalisadoEm              *string  `json:"ia_analisado_em"`
-		AnaliseResumo              string   `json:"analise_resumo"`
-		ValorRessarcimentoEstimado float64  `json:"valor_ressarcimento_estimado"`
-		IAFichasConfirmadas        string   `json:"ia_fichas_confirmadas"`
-		IAStatus                   string   `json:"ia_status"`
-		Aprovado                   int      `json:"aprovado"`
-		AprovadoEm                 *string  `json:"aprovado_em"`
-		DesvioMax                  float64  `json:"desvio_pct_max"`
-		QtdRegras                  int      `json:"qtd_regras"`
-		TrocaMedidor               int      `json:"troca_medidor"`
-		ModeloIA                   string   `json:"modelo_ia"`
-		ScoreAnomalia              int      `json:"score_anomalia"`
+		ID                         int64   `json:"id"`
+		UC                         string  `json:"UC"`
+		RazaoSocial                string  `json:"RAZAO_SOCIAL"`
+		Concessionaria             string  `json:"Concessionaria"`
+		MesRef                     string  `json:"Mes_Ref"`
+		TpTensao                   string  `json:"Tp_Tensao"`
+		RSTotalFatura              float64 `json:"RS_Total_Fatura"`
+		Link                       string  `json:"Link"`
+		AnomaliaEncontrada         int     `json:"anomalia_encontrada"`
+		IAAnalisadoEm              *string `json:"ia_analisado_em"`
+		AnaliseResumo              string  `json:"analise_resumo"`
+		ValorRessarcimentoEstimado float64 `json:"valor_ressarcimento_estimado"`
+		IAFichasConfirmadas        string  `json:"ia_fichas_confirmadas"`
+		IAStatus                   string  `json:"ia_status"`
+		Aprovado                   int     `json:"aprovado"`
+		AprovadoEm                 *string `json:"aprovado_em"`
+		DesvioMax                  float64 `json:"desvio_pct_max"`
+		QtdRegras                  int     `json:"qtd_regras"`
+		TrocaMedidor               int     `json:"troca_medidor"`
+		ModeloIA                   string  `json:"modelo_ia"`
+		ScoreAnomalia              int     `json:"score_anomalia"`
 	}
 
 	var result []FaturaAnalisada
@@ -1354,13 +1413,24 @@ func GetFaturasAnalisadas(c *gin.Context) {
 			&f.IAStatus, &f.Aprovado, &aprovadoEm,
 			&f.DesvioMax, &f.QtdRegras, &f.TrocaMedidor, &f.ModeloIA,
 		); err == nil {
-			if analisadoEm != nil { s := analisadoEm.Format("2006-01-02 15:04"); f.IAAnalisadoEm = &s }
-			if aprovadoEm  != nil { s := aprovadoEm.Format("2006-01-02 15:04");  f.AprovadoEm   = &s }
+			if analisadoEm != nil {
+				s := analisadoEm.Format("2006-01-02 15:04")
+				f.IAAnalisadoEm = &s
+			}
+			if aprovadoEm != nil {
+				s := aprovadoEm.Format("2006-01-02 15:04")
+				f.AprovadoEm = &s
+			}
 			f.ScoreAnomalia = calcScoreAnomalia(f.DesvioMax, f.IAStatus, f.QtdRegras, f.ValorRessarcimentoEstimado, f.TrocaMedidor)
 			result = append(result, f)
 		}
 	}
-	if result == nil { result = []FaturaAnalisada{} }
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em GetFaturasAnalisadas: %v", err)
+	}
+	if result == nil {
+		result = []FaturaAnalisada{}
+	}
 
 	c.JSON(http.StatusOK, gin.H{
 		"rows":   result,
@@ -1377,7 +1447,9 @@ func calcScoreAnomalia(desvio float64, iaStatus string, qtdRegras int, valor flo
 
 	// 1. Desvio de consumo (0–40 pts)
 	abs := desvio
-	if abs < 0 { abs = -abs }
+	if abs < 0 {
+		abs = -abs
+	}
 	switch {
 	case abs >= 200:
 		score += 40
@@ -1435,8 +1507,12 @@ func calcScoreAnomalia(desvio float64, iaStatus string, qtdRegras int, valor flo
 	}
 
 	// Clamp [0, 100]
-	if score < 0  { score = 0 }
-	if score > 100 { score = 100 }
+	if score < 0 {
+		score = 0
+	}
+	if score > 100 {
+		score = 100
+	}
 	return score
 }
 
@@ -1567,6 +1643,9 @@ func ResetFaturaIA(c *gin.Context) {
 				ids = append(ids, id)
 			}
 		}
+		if err := rows.Err(); err != nil {
+			log.Printf("[banco] leitura interrompida em ResetFaturaIA: %v", err)
+		}
 	case len(body.IDs) > 0:
 		ids = body.IDs
 	case body.ID > 0:
@@ -1681,11 +1760,14 @@ func GetResumoClientes(c *gin.Context) {
 			&cl.RessarcimentoEstimado,
 		); err == nil {
 			if cl.TotalFaturas > 0 {
-				cl.PctAnalisadas    = float64(cl.FaturasAnalisadas) / float64(cl.TotalFaturas) * 100
+				cl.PctAnalisadas = float64(cl.FaturasAnalisadas) / float64(cl.TotalFaturas) * 100
 				cl.PctNaoAnalisadas = float64(cl.NaoAnalisadas) / float64(cl.TotalFaturas) * 100
 			}
 			clientes = append(clientes, cl)
 		}
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em GetResumoClientes: %v", err)
 	}
 	if clientes == nil {
 		clientes = []ClienteResumo{}
@@ -1695,7 +1777,7 @@ func GetResumoClientes(c *gin.Context) {
 
 // GetClienteIAFaturas retorna faturas de um cliente específico com resultado da análise IA.
 func GetClienteIAFaturas(c *gin.Context) {
-	empresa    := c.Query("empresa")
+	empresa := c.Query("empresa")
 	razaoSocial := c.Query("razao_social")
 
 	if razaoSocial == "" {
@@ -1778,6 +1860,9 @@ func GetClienteIAFaturas(c *gin.Context) {
 			faturas = append(faturas, f)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em GetClienteIAFaturas: %v", err)
+	}
 	if faturas == nil {
 		faturas = []FaturaIA{}
 	}
@@ -1811,6 +1896,9 @@ func ListUCsEmProcesso(c *gin.Context) {
 		if rows.Scan(&uc) == nil {
 			ucs = append(ucs, uc)
 		}
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em ListUCsEmProcesso: %v", err)
 	}
 	if ucs == nil {
 		ucs = []string{}

@@ -395,7 +395,6 @@ func aisureSupportsReasoningEffort(model string) bool {
 	return false
 }
 
-
 func callAisureOpenAI(ctx context.Context, history []aisureMsg, question, ctxStr string, systemPromptOverride ...string) (string, error) {
 	return callAisureOpenAIMaxTokens(ctx, history, question, ctxStr, 1024, systemPromptOverride...)
 }
@@ -440,7 +439,6 @@ func callAisureOpenAIMaxTokens(ctx context.Context, history []aisureMsg, questio
 	if aisureSupportsTemperature(model) {
 		reqBody["temperature"] = 0.3
 	}
-
 
 	payload, err := json.Marshal(reqBody)
 	if err != nil {
@@ -526,7 +524,6 @@ func callAisureOpenAIVision(ctx context.Context, question, ctxStr string, images
 	if aisureSupportsTemperature(model) {
 		reqBody["temperature"] = 0.3
 	}
-
 
 	payload, err := json.Marshal(reqBody)
 	if err != nil {
@@ -614,7 +611,6 @@ func callAisureOpenAIPDF(ctx context.Context, question, ctxStr, pdfBase64, pdfNa
 		reqBody["temperature"] = 0.3
 	}
 
-
 	payload, err := json.Marshal(reqBody)
 	if err != nil {
 		return "", err
@@ -657,12 +653,12 @@ type aisureConfirmarReq struct {
 	Detalhamento    string            `json:"detalhamento"`
 	RowData         map[string]string `json:"row_data"`
 	FaturaLink      string            `json:"fatura_link"`
-	FaturaText      string            `json:"fatura_text"`      // texto extraído (contexto adicional)
-	FaturaOCRText   string            `json:"fatura_ocr_text"`  // texto OCR Tesseract (extração local)
+	FaturaText      string            `json:"fatura_text"`          // texto extraído (contexto adicional)
+	FaturaOCRText   string            `json:"fatura_ocr_text"`      // texto OCR Tesseract (extração local)
 	FaturaRegion    string            `json:"fatura_region_base64"` // área destacada pelo usuário (PNG base64)
-	FaturaBase64    string            `json:"fatura_base64"`    // imagem única (legado)
+	FaturaBase64    string            `json:"fatura_base64"`        // imagem única (legado)
 	FaturaMime      string            `json:"fatura_mime"`
-	FaturaImages    []faturaImageItem `json:"fatura_images"`    // array de páginas (PDF convertido)
+	FaturaImages    []faturaImageItem `json:"fatura_images"`     // array de páginas (PDF convertido)
 	FaturaPDFBase64 string            `json:"fatura_pdf_base64"` // PDF puro em base64 (preferencial)
 	FaturaPDFName   string            `json:"fatura_pdf_name"`
 }
@@ -1158,15 +1154,15 @@ func AisureConfirmarHandler(c *gin.Context) {
 	}
 
 	type historicoRow struct {
-		Mes              string
-		KWH_Ponta        float64
-		KWH_FPonta       float64
-		KWH_Reservado    float64
-		KWH_Total        float64
-		RS_Total         float64
-		TarifaPonta      float64
-		TarifaFPonta     float64
-		TarifaReservado  float64
+		Mes             string
+		KWH_Ponta       float64
+		KWH_FPonta      float64
+		KWH_Reservado   float64
+		KWH_Total       float64
+		RS_Total        float64
+		TarifaPonta     float64
+		TarifaFPonta    float64
+		TarifaReservado float64
 	}
 	var historicoRows []historicoRow
 
@@ -1196,6 +1192,9 @@ func AisureConfirmarHandler(c *gin.Context) {
 					if rows.Scan(&mes, &kwp, &kwfp, &kwr, &kwt, &rs, &tp, &tfp, &tr) == nil {
 						allRows = append(allRows, historicoRow{mes, kwp, kwfp, kwr, kwt, rs, tp, tfp, tr})
 					}
+				}
+				if err := rows.Err(); err != nil {
+					log.Printf("[banco] leitura interrompida em AisureConfirmarHandler: %v", err)
 				}
 				// Filtra em Go: meses anteriores → histórico (até 12); meses posteriores → PASSO E (até 3)
 				// Mes_Ref do banco: "2025-08-01T00:00:00-03:00" → prefixo "2025-08"
@@ -1845,11 +1844,14 @@ func GerarEmailHandler(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"email": emailText})
 }
 
-/* ─── GerarDescricaoApontamentoHandler ───────────────────────────────────
-   POST /api/v1/faturas/aisure/descricao-apontamento
-   Gera a descrição do apontamento (F02) via gpt-4o-mini (modelo FIXADO — não
-   segue OPENAI_MODEL global) quando o analista clica em "confirmar erro".
-   Recebe os fatos já calculados no front e devolve um texto claro pro processo. */
+/*
+─── GerarDescricaoApontamentoHandler ───────────────────────────────────
+
+	POST /api/v1/faturas/aisure/descricao-apontamento
+	Gera a descrição do apontamento (F02) via gpt-4o-mini (modelo FIXADO — não
+	segue OPENAI_MODEL global) quando o analista clica em "confirmar erro".
+	Recebe os fatos já calculados no front e devolve um texto claro pro processo.
+*/
 type gerarDescApontReq struct {
 	Ficha         string  `json:"ficha"`
 	Cliente       string  `json:"cliente"`

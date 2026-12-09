@@ -99,7 +99,7 @@ func (r *DashboardRepo) TotalRequisicoesFiltered(ctx context.Context, f DashFilt
 		args = append(args, "%"+strings.TrimSpace(f.Cliente)+"%")
 	}
 	var n sql.NullInt64
-	res := r.db.Raw( q, args...).Scan(&n)
+	res := r.db.Raw(q, args...).Scan(&n)
 	return n.Int64, res.Error
 }
 
@@ -125,7 +125,7 @@ func (r *DashboardRepo) TotalProcessosFiltered(ctx context.Context, f DashFilter
 		args = append(args, f.Ini.Format("2006-01-02"), f.Fim.Format("2006-01-02"))
 	}
 	var n sql.NullInt64
-	res := r.db.Raw( q, args...).Scan(&n)
+	res := r.db.Raw(q, args...).Scan(&n)
 	if res.Error == nil && n.Valid {
 		return n.Int64, nil
 	}
@@ -152,7 +152,7 @@ func (r *DashboardRepo) ValorTotalEstimado(ctx context.Context, f DashFilters) (
 		args = append(args, f.Ini.Format("2006-01-02"), f.Fim.Format("2006-01-02"))
 	}
 	var v sql.NullFloat64
-	res := r.db.Raw( q, args...).Scan(&v)
+	res := r.db.Raw(q, args...).Scan(&v)
 	return v.Float64, res.Error
 }
 
@@ -186,11 +186,11 @@ func (r *DashboardRepo) CarteiraTotals(ctx context.Context, f DashFilters) (Cart
 		"  AND COALESCE(id_status_atual,0) <> 5 /* TODO V2: era suspenso<>1 */"
 
 	var valor sql.NullFloat64
-	if res := r.db.Raw( qValor).Scan(&valor); res.Error != nil {
+	if res := r.db.Raw(qValor).Scan(&valor); res.Error != nil {
 		return CarteiraTotals{}, res.Error
 	}
 	var processos sql.NullInt64
-	if res := r.db.Raw( qCount).Scan(&processos); res.Error != nil {
+	if res := r.db.Raw(qCount).Scan(&processos); res.Error != nil {
 		return CarteiraTotals{}, res.Error
 	}
 	return CarteiraTotals{Valor: valor.Float64, Processos: processos.Int64}, nil
@@ -277,7 +277,7 @@ func (r *DashboardRepo) ValorEstimadoPorColuna(ctx context.Context, f DashFilter
 		args = append(args, f.Ini.Format("2006-01-02"), f.Fim.Format("2006-01-02"))
 	}
 
-	rows, err := r.db.Raw( q, args...).Rows()
+	rows, err := r.db.Raw(q, args...).Rows()
 	if err != nil {
 		return nil, err
 	}
@@ -319,7 +319,7 @@ func (r *DashboardRepo) RessarcimentoPorEnvioFinanceiro(ctx context.Context, f D
 	}
 
 	var total sql.NullFloat64
-	res := r.db.Raw( q, args...).Scan(&total)
+	res := r.db.Raw(q, args...).Scan(&total)
 	return total.Float64, res.Error
 }
 
@@ -343,7 +343,7 @@ func (r *DashboardRepo) StatusCountsFiltered(ctx context.Context, f DashFilters)
 		args = append(args, f.Ini.Format("2006-01-02"), f.Fim.Format("2006-01-02"))
 	}
 	var out StatusCounts
-	err := r.db.Raw( q, args...).Row().Scan(
+	err := r.db.Raw(q, args...).Row().Scan(
 		&out.Pendente, &out.EmAnalise, &out.Aprovado, &out.Rejeitado,
 	)
 	return out, err
@@ -371,7 +371,7 @@ func (r *DashboardRepo) CreditosTotalsFiltered(ctx context.Context, f DashFilter
 	}
 	var out CreditosTotal
 	var s, d sql.NullFloat64
-	err := r.db.Raw( q, args...).Row().Scan(&s, &d)
+	err := r.db.Raw(q, args...).Row().Scan(&s, &d)
 	out.Simples = s.Float64
 	out.Dobro = d.Float64
 	return out, err
@@ -420,7 +420,7 @@ func (r *DashboardRepo) TempoMedioPorEtapaFiltered(ctx context.Context, f DashFi
 		args = append(args, f.Ini.Format("2006-01-02"), f.Fim.Format("2006-01-02"))
 	}
 	q += " GROUP BY etapa HAVING etapa <> '' AND LOWER(etapa) NOT REGEXP '^hist' ORDER BY dias DESC LIMIT 20;"
-	rows, err := r.db.Raw( q, args...).Rows()
+	rows, err := r.db.Raw(q, args...).Rows()
 	if err != nil {
 		return nil, err
 	}
@@ -517,7 +517,7 @@ func (r *DashboardRepo) Tendencia30d(ctx context.Context, f DashFilters) ([]Tend
 		args = append(args, "%"+strings.TrimSpace(f.Cliente)+"%")
 	}
 	q += " GROUP BY DATE(h.data_movimentacao) ORDER BY d"
-	rows, err := r.db.Raw( q, args...).Rows()
+	rows, err := r.db.Raw(q, args...).Rows()
 	if err != nil {
 		return nil, err
 	}
@@ -569,7 +569,7 @@ func (r *DashboardRepo) HeatmapSemana(ctx context.Context, f DashFilters) ([]Hea
 		args = append(args, "%"+strings.TrimSpace(f.Cliente)+"%")
 	}
 	q += " GROUP BY WEEKDAY(h.data_movimentacao), HOUR(h.data_movimentacao) ORDER BY dow, hr"
-	rows, err := r.db.Raw( q, args...).Rows()
+	rows, err := r.db.Raw(q, args...).Rows()
 	if err != nil {
 		return nil, err
 	}
@@ -610,7 +610,7 @@ func (r *DashboardRepo) MovimentacoesPeriodo(ctx context.Context, ini, fim time.
     ORDER BY h.data_movimentacao DESC, h.id_processo DESC
     LIMIT 5000;
     `
-	rows, err := r.db.Raw( q, ini.Format("2006-01-02"), fim.Format("2006-01-02")).Rows()
+	rows, err := r.db.Raw(q, ini.Format("2006-01-02"), fim.Format("2006-01-02")).Rows()
 	if err != nil {
 		return nil, err
 	}
@@ -646,7 +646,7 @@ func (r *DashboardRepo) ThroughputSemanaFiltered(ctx context.Context, limit int,
 	}
 	q += " GROUP BY DATE_FORMAT(data_criacao, '%x-W%v') ORDER BY MIN(data_criacao) DESC LIMIT ?;"
 	args = append(args, limit)
-	rows, err := r.db.Raw( q, args...).Rows()
+	rows, err := r.db.Raw(q, args...).Rows()
 	if err != nil {
 		return nil, err
 	}
@@ -681,7 +681,7 @@ func (r *DashboardRepo) ThroughputMesFiltered(ctx context.Context, limit int, f 
 	}
 	q += " GROUP BY DATE_FORMAT(data_criacao, '%Y-%m') ORDER BY MIN(data_criacao) DESC LIMIT ?;"
 	args = append(args, limit)
-	rows, err := r.db.Raw( q, args...).Rows()
+	rows, err := r.db.Raw(q, args...).Rows()
 	if err != nil {
 		return nil, err
 	}
@@ -715,7 +715,7 @@ func (r *DashboardRepo) TopConcessionariasValorFiltered(ctx context.Context, lim
 	}
 	q += " GROUP BY concessionaria ORDER BY tot DESC LIMIT ?;"
 	args = append(args, limit)
-	rows, err := r.db.Raw( q, args...).Rows()
+	rows, err := r.db.Raw(q, args...).Rows()
 	if err != nil {
 		return nil, err
 	}
@@ -750,7 +750,7 @@ func (r *DashboardRepo) TopClientesValorFiltered(ctx context.Context, limit int,
 	}
 	q += " GROUP BY lbl ORDER BY tot DESC LIMIT ?;"
 	args = append(args, limit)
-	rows, err := r.db.Raw( q, args...).Rows()
+	rows, err := r.db.Raw(q, args...).Rows()
 	if err != nil {
 		return nil, err
 	}
@@ -787,7 +787,7 @@ func (r *DashboardRepo) CanaisDistribuicao30dFiltered(ctx context.Context, f Das
 		q += " AND h.data_movimentacao >= NOW() - INTERVAL 30 DAY"
 	}
 	q += " GROUP BY LOWER(TRIM(dc.nome)) ORDER BY tot DESC;"
-	rows, err := r.db.Raw( q, args...).Rows()
+	rows, err := r.db.Raw(q, args...).Rows()
 	if err != nil {
 		return nil, err
 	}
@@ -829,7 +829,7 @@ func (r *DashboardRepo) WIPPorGestor(ctx context.Context, limit int, f DashFilte
 		args = append(args, f.Ini.Format("2006-01-02"), f.Fim.Format("2006-01-02"))
 	}
 	args = append(args, limit)
-	rows, err := r.db.Raw( q, args...).Rows()
+	rows, err := r.db.Raw(q, args...).Rows()
 	if err != nil {
 		return nil, err
 	}
@@ -880,7 +880,7 @@ func (r *DashboardRepo) ValorHistogramFiltered(ctx context.Context, f DashFilter
 		q = strings.Replace(q, "WHERE 1=1", "WHERE 1=1 AND DATE(data_criacao) BETWEEN ? AND ?", 1)
 		args = append(args, f.Ini.Format("2006-01-02"), f.Fim.Format("2006-01-02"))
 	}
-	rows, err := r.db.Raw( q, args...).Rows()
+	rows, err := r.db.Raw(q, args...).Rows()
 	if err != nil {
 		return nil, err
 	}
@@ -944,7 +944,7 @@ func (r *DashboardRepo) SLAResumo30d(ctx context.Context, limiteDias int, f Dash
 		q = strings.Replace(q, "WHERE 1=1\n      ), dif", "WHERE 1=1 AND h.data_movimentacao >= NOW() - INTERVAL 30 DAY\n      ), dif", 1)
 	}
 	var on, lt sql.NullInt64
-	scanErr := r.db.Raw( q, args...).Row().Scan(&on, &lt)
+	scanErr := r.db.Raw(q, args...).Row().Scan(&on, &lt)
 	if scanErr != nil {
 		return 0, 0, scanErr
 	}
@@ -975,7 +975,7 @@ func (r *DashboardRepo) RepassePorConcessionaria(ctx context.Context, f DashFilt
 		}
 	}
 	q += " GROUP BY r.concessionaria ORDER BY tot DESC;"
-	rows, err := r.db.Raw( q, args...).Rows()
+	rows, err := r.db.Raw(q, args...).Rows()
 	if err != nil {
 		return nil, err
 	}
@@ -1026,7 +1026,7 @@ func (r *DashboardRepo) TempoMedioConclusaoPorConcessionaria(ctx context.Context
 		}
 	}
 	q += " GROUP BY r.concessionaria ORDER BY dias DESC;"
-	rows, err := r.db.Raw( q, args...).Rows()
+	rows, err := r.db.Raw(q, args...).Rows()
 	if err != nil {
 		return nil, err
 	}
@@ -1083,7 +1083,7 @@ func (r *DashboardRepo) KanbanComposicao(ctx context.Context, f DashFilters, con
 		}
 	}
 	q += " GROUP BY lbl ORDER BY tot DESC;"
-	rows, err := r.db.Raw( q, args...).Rows()
+	rows, err := r.db.Raw(q, args...).Rows()
 	if err != nil {
 		return nil, err
 	}
@@ -1361,15 +1361,3 @@ func (r *DashboardRepo) TaxaSucessoPorConcessionaria(ctx context.Context, f Dash
 	}
 	return out, rows.Err()
 }
-
-
-
-
-
-
-
-
-
-
-
-

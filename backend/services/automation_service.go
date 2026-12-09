@@ -157,6 +157,9 @@ func EnviarEmailMovimentacoesDiarias() {
 		}
 		movimentacoes = append(movimentacoes, hist)
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em EnviarEmailMovimentacoesDiarias: %v", err)
+	}
 
 	if len(movimentacoes) == 0 {
 		log.Println("Nenhuma movimentaÃ§ão de processo nas últimas 12 horas.")
@@ -233,6 +236,9 @@ func EnviarEmailMovimentacoesDiarias() {
 			log.Printf("Relatório de movimentaÃ§ão enviado para %s", emailGestor)
 		}
 	}
+	if err := rowsGestores.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em EnviarEmailMovimentacoesDiarias: %v", err)
+	}
 }
 
 // EnviarInformativoSemanal envia o resumo semanal de processos para todos os gestores ativos.
@@ -304,6 +310,9 @@ func EnviarInformativoSemanal() {
 			if rows.Scan(&d.Nome, &d.Total) == nil {
 				distrib = append(distrib, d)
 			}
+		}
+		if err := rows.Err(); err != nil {
+			log.Printf("[banco] leitura interrompida em EnviarInformativoSemanal: %v", err)
 		}
 	}
 
@@ -390,6 +399,9 @@ func EnviarInformativoSemanal() {
 			log.Printf("[InformativoSemanal] enviado para %s", emailGestor)
 		}
 	}
+	if err := rowsG.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em EnviarInformativoSemanal: %v", err)
+	}
 }
 
 // VerificarPendenciasDeFluxo verifica processos na etapa \"Enviado ao Financeiro\" com dados faltando e cria alertas.
@@ -463,6 +475,9 @@ func VerificarPendenciasDeFluxo() {
 			log.Printf("Erro ao inserir alerta de prazo para processo %d: %v", procID, err)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em VerificarPendenciasDeFluxo: %v", err)
+	}
 }
 
 // ChecarPrazosRequisicoes cria alertas quando faltar <= 24h para o prazo de triagem/analise
@@ -523,6 +538,9 @@ func ChecarPrazosRequisicoes() {
 		); err != nil {
 			log.Printf("Erro ao inserir alerta de prazo para requisiÃ§ão %d: %v", reqID, err)
 		}
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em ChecarPrazosRequisicoes: %v", err)
 	}
 }
 

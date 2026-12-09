@@ -54,7 +54,7 @@ func sendEmailGraph(to, cc, bcc, subject, body string, attachments []EmailAttach
 	}
 
 	payload := map[string]any{
-		"message": msg,
+		"message":         msg,
 		"saveToSentItems": true,
 	}
 

@@ -200,6 +200,9 @@ func main() {
 			}
 		}
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em main: %v", err)
+	}
 
 	out := map[string]any{
 		"sample_rows":    rowCount,
@@ -224,6 +227,9 @@ func columns(db *sql.DB) map[string]bool {
 		if field.Valid {
 			out[field.String] = true
 		}
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em columns: %v", err)
 	}
 	return out
 }

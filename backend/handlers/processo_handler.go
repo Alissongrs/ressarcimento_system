@@ -338,6 +338,9 @@ func GetProcessosKanban(c *gin.Context) {
 				totaisPorColuna[nomeColuna] = 0.0
 			}
 		}
+		if err := colunasRows.Err(); err != nil {
+			log.Printf("[banco] leitura interrompida em GetProcessosKanban: %v", err)
+		}
 	}
 
 	for rows.Next() {
@@ -386,6 +389,9 @@ func GetProcessosKanban(c *gin.Context) {
 				totaisPorColuna[nomeColunaKanban] += utils.ToFloat64(p.ValorEstimado.Decimal)
 			}
 		}
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em GetProcessosKanban: %v", err)
 	}
 
 	resposta := KanbanResponse{
@@ -1172,25 +1178,25 @@ func GetHistoricoMovimentacoes(c *gin.Context) {
 	defer rows.Close()
 
 	type Item struct {
-  		ID               int64      `json:"id_historico"`
-  		GestorID         int64      `json:"id_usuario_gestor"`
-  		MailGraphMessageID string   `json:"mail_graph_message_id,omitempty"`
-  		StatusAnt        *string    `json:"status_anterior"`
-		StatusNovo       *string    `json:"status_novo"`
-		StatusComp       string     `json:"status_composto"`
-		EtapaAnt         *string    `json:"etapa_anterior"`
-		EtapaNova        *string    `json:"etapa_nova"`
-		SubEtapa         *string    `json:"sub_etapa"`
-		RelAnt           *bool      `json:"relevancia_anterior"`
-		RelNova          *bool      `json:"relevancia_nova"`
-		Comentario       *string    `json:"comentario"`
-		JustAtraso       *string    `json:"justificativa_atraso"`
-		DataMov          *time.Time `json:"data_movimentacao,omitempty"`
-		TipoMov          *string    `json:"tipo_movimentacao,omitempty"`
-		Canais           []string   `json:"canais,omitempty"`
-		CanalComunicacao string     `json:"canal_comunicacao,omitempty"`
-		UsuarioNome      *string    `json:"usuario_nome,omitempty"`
-		Anexos           []AnexoOut `json:"anexos,omitempty"`
+		ID                 int64      `json:"id_historico"`
+		GestorID           int64      `json:"id_usuario_gestor"`
+		MailGraphMessageID string     `json:"mail_graph_message_id,omitempty"`
+		StatusAnt          *string    `json:"status_anterior"`
+		StatusNovo         *string    `json:"status_novo"`
+		StatusComp         string     `json:"status_composto"`
+		EtapaAnt           *string    `json:"etapa_anterior"`
+		EtapaNova          *string    `json:"etapa_nova"`
+		SubEtapa           *string    `json:"sub_etapa"`
+		RelAnt             *bool      `json:"relevancia_anterior"`
+		RelNova            *bool      `json:"relevancia_nova"`
+		Comentario         *string    `json:"comentario"`
+		JustAtraso         *string    `json:"justificativa_atraso"`
+		DataMov            *time.Time `json:"data_movimentacao,omitempty"`
+		TipoMov            *string    `json:"tipo_movimentacao,omitempty"`
+		Canais             []string   `json:"canais,omitempty"`
+		CanalComunicacao   string     `json:"canal_comunicacao,omitempty"`
+		UsuarioNome        *string    `json:"usuario_nome,omitempty"`
+		Anexos             []AnexoOut `json:"anexos,omitempty"`
 	}
 	var out []Item
 
@@ -1201,9 +1207,9 @@ func GetHistoricoMovimentacoes(c *gin.Context) {
 		var usuarioNome sql.NullString
 		var tipoMov sql.NullString
 		var dataMov sql.NullTime
- 		if err := rows.Scan(
- 			&it.ID, &it.GestorID, &it.MailGraphMessageID, &it.StatusAnt, &it.StatusNovo,
- 			&it.EtapaAnt, &it.EtapaNova, &it.SubEtapa,
+		if err := rows.Scan(
+			&it.ID, &it.GestorID, &it.MailGraphMessageID, &it.StatusAnt, &it.StatusNovo,
+			&it.EtapaAnt, &it.EtapaNova, &it.SubEtapa,
 			&relAnt, &relNov, &it.Comentario, &it.JustAtraso, &dataMov,
 			&tipoMov, &usuarioNome, &canaisCSV,
 		); err == nil {

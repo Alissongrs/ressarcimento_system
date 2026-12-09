@@ -10,6 +10,7 @@ package handlers
 
 import (
 	"database/sql"
+	"log"
 	"net/http"
 	"sort"
 	"strconv"
@@ -185,6 +186,9 @@ func CalcularUsinas(db *sql.DB, sel map[string]bool) (*usinasResultado, error) {
 			}
 		}
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em CalcularUsinas: %v", err)
+	}
 	rows.Close()
 
 	ids := make([]string, 0, len(res)+len(achados))
@@ -224,6 +228,9 @@ func CalcularUsinas(db *sql.DB, sel map[string]bool) (*usinasResultado, error) {
 			if er.Scan(&id, &e.cons, &e.vCons, &e.vComp) == nil {
 				en[id] = e
 			}
+		}
+		if err := er.Err(); err != nil {
+			log.Printf("[banco] leitura interrompida em CalcularUsinas: %v", err)
 		}
 		er.Close()
 	}
@@ -388,6 +395,9 @@ func GetUsinasUCHistorico(c *gin.Context) {
 		if rows.Scan(&m.IDFatura, &m.Mes, &m.Ponta, &m.FPonta, &m.Total, &m.Link, &m.Metodo) == nil {
 			out = append(out, m)
 		}
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em GetUsinasUCHistorico: %v", err)
 	}
 	c.JSON(http.StatusOK, gin.H{"uc": uc, "meses": out})
 }

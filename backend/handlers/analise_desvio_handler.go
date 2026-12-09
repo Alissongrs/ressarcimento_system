@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"log"
 	"net/http"
 	"sort"
 	"strconv"
@@ -120,6 +121,9 @@ func ListFaturasComAnalise(c *gin.Context) {
 			f.Cliente = cliente.String
 		}
 		faturas = append(faturas, f)
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em ListFaturasComAnalise: %v", err)
 	}
 
 	c.JSON(http.StatusOK, faturas)
@@ -246,13 +250,13 @@ func ListFaturasFDEAnalise(c *gin.Context) {
 	}
 
 	empresa := strings.TrimSpace(c.Query("empresa"))
-	status := strings.TrimSpace(c.Query("status"))                // CONFIRMADO | INCONCLUSIVO | REFUTADO
-	ficha := strings.ToUpper(strings.TrimSpace(c.Query("ficha"))) // F01..F14
+	status := strings.TrimSpace(c.Query("status"))                                // CONFIRMADO | INCONCLUSIVO | REFUTADO
+	ficha := strings.ToUpper(strings.TrimSpace(c.Query("ficha")))                 // F01..F14
 	passibilidade := strings.ToUpper(strings.TrimSpace(c.Query("passibilidade"))) // PARCELAMENTO_SOBREPOSTO | PASSIVEL_CICLO_INFINITO | COMPENSADO_NEUTRALIZADO | TEM_PARCELAMENTO
-	idFiltro := strings.TrimSpace(c.Query("id"))                   // ⭐ filtro por ID específico (para recarregar 1 fatura)
-	auditadoFiltro := c.Query("auditado") == "1"                   // ⭐ aba Auditados: só verificados; filtra no servidor e BYPASSA score/status (set curado)
-	triagemFiltro := c.Query("triagem") == "1"                     // ⭐ aba Inconclusivos (repurposada): fila de triagem (motor apontou, fora de Auditados); BYPASSA score/status
-	instalacaoFiltro := strings.TrimSpace(c.Query("instalacao"))   // ⭐ OCR-lote "cruzar FDE": todas as faturas de 1 UC (numero_instalacao); BYPASSA score/status
+	idFiltro := strings.TrimSpace(c.Query("id"))                                  // ⭐ filtro por ID específico (para recarregar 1 fatura)
+	auditadoFiltro := c.Query("auditado") == "1"                                  // ⭐ aba Auditados: só verificados; filtra no servidor e BYPASSA score/status (set curado)
+	triagemFiltro := c.Query("triagem") == "1"                                    // ⭐ aba Inconclusivos (repurposada): fila de triagem (motor apontou, fora de Auditados); BYPASSA score/status
+	instalacaoFiltro := strings.TrimSpace(c.Query("instalacao"))                  // ⭐ OCR-lote "cruzar FDE": todas as faturas de 1 UC (numero_instalacao); BYPASSA score/status
 
 	// ⭐ MOTOR MODE (motor=1): a fonte dos apontamentos passa a ser o motor NOVO
 	// (regras_desvio.go rodado ao vivo sobre as colunas da FDE), e NÃO a coluna
@@ -588,79 +592,79 @@ func ListFaturasFDEAnalise(c *gin.Context) {
 	var result []map[string]interface{}
 	for rows.Next() {
 		var (
-			id              int64
-			uid             string
-			codigoUC        string
+			id               int64
+			uid              string
+			codigoUC         string
 			numeroInstalacao string
-			totalRS         sql.NullFloat64
-			mesRef          string
-			codEmpresa      sql.NullInt64
-			linkFatura      string
-			distribuidora   string
-			fichasApontadas sql.NullString
-			resultadoEm     sql.NullTime
-			desvioPctMax    sql.NullFloat64
+			totalRS          sql.NullFloat64
+			mesRef           string
+			codEmpresa       sql.NullInt64
+			linkFatura       string
+			distribuidora    string
+			fichasApontadas  sql.NullString
+			resultadoEm      sql.NullTime
+			desvioPctMax     sql.NullFloat64
 			// ⭐ Texto completo da IA
-			analiseIA       string
+			analiseIA string
 			// ⭐ Identificação
-			numeroFatura       string
-			nomeCliente        string
-			modalidadeTarifa   string
-			tensaoForn         string
-			grupoTarif         string
-			numeroMedidor      string
+			numeroFatura     string
+			nomeCliente      string
+			modalidadeTarifa string
+			tensaoForn       string
+			grupoTarif       string
+			numeroMedidor    string
 			// ⭐ Leituras / consumo
-			consumoP           sql.NullFloat64
-			consumoFP          sql.NullFloat64
-			leitAntP           sql.NullFloat64
-			leitAtuP           sql.NullFloat64
-			leitAntFP          sql.NullFloat64
-			leitAtuFP          sql.NullFloat64
-			constanteK         sql.NullFloat64
+			consumoP   sql.NullFloat64
+			consumoFP  sql.NullFloat64
+			leitAntP   sql.NullFloat64
+			leitAtuP   sql.NullFloat64
+			leitAntFP  sql.NullFloat64
+			leitAtuFP  sql.NullFloat64
+			constanteK sql.NullFloat64
 			// ⭐ v19 — Parcelamento
-			pcX             sql.NullInt64
-			pcY             sql.NullInt64
-			pcAlerta        sql.NullString
-			pcRegime        sql.NullString
-			pcValorUnit     sql.NullFloat64
-			pcValorEfetivo  sql.NullFloat64
-			pcTotalEstim    sql.NullFloat64
-			pcOrigem        sql.NullString
-			pcEncargos      sql.NullFloat64
-			pcJurosPct      sql.NullFloat64
+			pcX            sql.NullInt64
+			pcY            sql.NullInt64
+			pcAlerta       sql.NullString
+			pcRegime       sql.NullString
+			pcValorUnit    sql.NullFloat64
+			pcValorEfetivo sql.NullFloat64
+			pcTotalEstim   sql.NullFloat64
+			pcOrigem       sql.NullString
+			pcEncargos     sql.NullFloat64
+			pcJurosPct     sql.NullFloat64
 			// ⭐ Compensações
-			compAplicada    sql.NullInt64
-			compValorReal   sql.NullFloat64
-			dobroAtiva      sql.NullInt64
+			compAplicada  sql.NullInt64
+			compValorReal sql.NullFloat64
+			dobroAtiva    sql.NullInt64
 			// ⭐ Histórico Art.113
-			ciclosMin       sql.NullInt64
-			ciclosMed       sql.NullInt64
-			cicloInfinito   sql.NullInt64
-			minFP           sql.NullInt64
-			statusLeitura   sql.NullString
+			ciclosMin     sql.NullInt64
+			ciclosMed     sql.NullInt64
+			cicloInfinito sql.NullInt64
+			minFP         sql.NullInt64
+			statusLeitura sql.NullString
 			// ⭐ Cliente / regulação
-			ucPublica       sql.NullInt64
-			mercadoACL      sql.NullInt64
-			detJudicial     sql.NullString
-			dividasAnt      sql.NullInt64
+			ucPublica   sql.NullInt64
+			mercadoACL  sql.NullInt64
+			detJudicial sql.NullString
+			dividasAnt  sql.NullInt64
 			// ⭐ Bandeira / reativos
-			tipoBandeira    sql.NullString
-			valorBandeira   sql.NullFloat64
-			reativoExc      sql.NullFloat64
+			tipoBandeira  sql.NullString
+			valorBandeira sql.NullFloat64
+			reativoExc    sql.NullFloat64
 			// ⭐ Aritmética
-			aritmTotalCalc  sql.NullFloat64
-			aritmDiff       sql.NullFloat64
-			aritmOk         sql.NullInt64
+			aritmTotalCalc sql.NullFloat64
+			aritmDiff      sql.NullFloat64
+			aritmOk        sql.NullInt64
 			// ⭐ Histórico de consumo (JSON)
-			historicoJSON   sql.NullString
+			historicoJSON sql.NullString
 			// ⭐ Score / auditoria
-			scoreExtracao   sql.NullInt64
-			revisadaGPT     sql.NullInt64
-			modeloRevisor   sql.NullString
-			extracaoHash    sql.NullString
-			revisaoEm       sql.NullTime
+			scoreExtracao sql.NullInt64
+			revisadaGPT   sql.NullInt64
+			modeloRevisor sql.NullString
+			extracaoHash  sql.NullString
+			revisaoEm     sql.NullTime
 			// ⭐ Status v2
-			statusPassib    sql.NullString
+			statusPassib sql.NullString
 			// ⭐ base do ressarcimento (energia ativa R$)
 			valorEnergiaAtiva sql.NullFloat64
 			// ⭐ flag de auditado (verificado contra a fatura) — aba "Auditados"
@@ -734,46 +738,117 @@ func ListFaturasFDEAnalise(c *gin.Context) {
 		}
 
 		// Helpers para converter sql.Null* em valores limpos pro JSON
-		nf := func(n sql.NullFloat64) interface{} { if n.Valid { return n.Float64 }; return nil }
-		ni := func(n sql.NullInt64) interface{} { if n.Valid { return n.Int64 }; return nil }
-		ns := func(n sql.NullString) interface{} { if n.Valid && n.String != "" { return n.String }; return nil }
-		nb := func(n sql.NullInt64) interface{} { if n.Valid { return n.Int64 == 1 }; return nil }
+		nf := func(n sql.NullFloat64) interface{} {
+			if n.Valid {
+				return n.Float64
+			}
+			return nil
+		}
+		ni := func(n sql.NullInt64) interface{} {
+			if n.Valid {
+				return n.Int64
+			}
+			return nil
+		}
+		ns := func(n sql.NullString) interface{} {
+			if n.Valid && n.String != "" {
+				return n.String
+			}
+			return nil
+		}
+		nb := func(n sql.NullInt64) interface{} {
+			if n.Valid {
+				return n.Int64 == 1
+			}
+			return nil
+		}
 		nt := func(n sql.NullTime) interface{} {
-			if n.Valid { return n.Time.Format("2006-01-02T15:04:05Z07:00") }
+			if n.Valid {
+				return n.Time.Format("2006-01-02T15:04:05Z07:00")
+			}
 			return nil
 		}
 		njson := func(n sql.NullString) interface{} {
-			if !n.Valid || n.String == "" { return nil }
+			if !n.Valid || n.String == "" {
+				return nil
+			}
 			var v interface{}
-			if json.Unmarshal([]byte(n.String), &v) == nil { return v }
+			if json.Unmarshal([]byte(n.String), &v) == nil {
+				return v
+			}
 			return n.String
 		}
 
 		// Wrapper que mantém compatibilidade com getDecisao() do frontend:
 		// getDecisao lê row.resultado_analises.ia_opus_5_4_decisao
 		row := map[string]interface{}{
-			"id":              id,
-			"uid":             uid,
-			"UC":              codigoUC,
+			"id":                id,
+			"uid":               uid,
+			"UC":                codigoUC,
 			"numero_instalacao": numeroInstalacao,
-			"RS_Total_Fatura": rsTotal,
-			"Mes_Ref":         mesRef,
-			"Cod_Empresa":     codEmp,
-			"cod_empresa":     codEmp,
-			"Link":            linkFatura,
-			"Concessionaria":  distribuidora,
-			"distribuidora":   distribuidora,
-			"auditado":        func() interface{} { if auditadoFlag.Valid { return auditadoFlag.Int64 }; return int64(0) }(),
-			"ressarcimento_estimado": func() interface{} { if ressAuditado.Valid { return ressAuditado.Float64 }; return 0.0 }(),
-			"ressarcimento_base": func() interface{} { if baseRessAud.Valid { return baseRessAud.Float64 }; return 0.0 }(),
-			"observacao_auditado": func() interface{} { if obsAuditado.Valid { return obsAuditado.String }; return "" }(),
-			"observacoes_fatura": func() interface{} { if obsFatura.Valid { return obsFatura.String }; return "" }(),
-			"triagem_explicacao": func() interface{} { if triagemExpl.Valid { return triagemExpl.String }; return "" }(),
-			"data_processamento": func() interface{} { if dataProcess.Valid { return dataProcess.String }; return "" }(), // dia que processamos (extraido_em)
-			"RAZAO_SOCIAL":    nomeCliente,
-			"desvio_pct_max":  func() interface{} { if desvioPctMax.Valid { return desvioPctMax.Float64 }; return 0.0 }(),
-			"valor_energia_ativa": func() interface{} { if valorEnergiaAtiva.Valid { return valorEnergiaAtiva.Float64 }; return 0.0 }(),
-			"peso_alerta_max": 1,
+			"RS_Total_Fatura":   rsTotal,
+			"Mes_Ref":           mesRef,
+			"Cod_Empresa":       codEmp,
+			"cod_empresa":       codEmp,
+			"Link":              linkFatura,
+			"Concessionaria":    distribuidora,
+			"distribuidora":     distribuidora,
+			"auditado": func() interface{} {
+				if auditadoFlag.Valid {
+					return auditadoFlag.Int64
+				}
+				return int64(0)
+			}(),
+			"ressarcimento_estimado": func() interface{} {
+				if ressAuditado.Valid {
+					return ressAuditado.Float64
+				}
+				return 0.0
+			}(),
+			"ressarcimento_base": func() interface{} {
+				if baseRessAud.Valid {
+					return baseRessAud.Float64
+				}
+				return 0.0
+			}(),
+			"observacao_auditado": func() interface{} {
+				if obsAuditado.Valid {
+					return obsAuditado.String
+				}
+				return ""
+			}(),
+			"observacoes_fatura": func() interface{} {
+				if obsFatura.Valid {
+					return obsFatura.String
+				}
+				return ""
+			}(),
+			"triagem_explicacao": func() interface{} {
+				if triagemExpl.Valid {
+					return triagemExpl.String
+				}
+				return ""
+			}(),
+			"data_processamento": func() interface{} {
+				if dataProcess.Valid {
+					return dataProcess.String
+				}
+				return ""
+			}(), // dia que processamos (extraido_em)
+			"RAZAO_SOCIAL": nomeCliente,
+			"desvio_pct_max": func() interface{} {
+				if desvioPctMax.Valid {
+					return desvioPctMax.Float64
+				}
+				return 0.0
+			}(),
+			"valor_energia_ativa": func() interface{} {
+				if valorEnergiaAtiva.Valid {
+					return valorEnergiaAtiva.Float64
+				}
+				return 0.0
+			}(),
+			"peso_alerta_max":  1,
 			"fichas_aplicadas": fichasStr,
 			"resultado_em":     resultadoEmStr,
 			"resultado_analises": map[string]interface{}{
@@ -793,43 +868,43 @@ func ListFaturasFDEAnalise(c *gin.Context) {
 
 			// ⭐ Medição (leituras + consumo + constante)
 			"medicao": map[string]interface{}{
-				"consumo_ponta_kwh":   nf(consumoP),
-				"consumo_fponta_kwh":  nf(consumoFP),
-				"leit_ant_ponta":      nf(leitAntP),
-				"leit_atu_ponta":      nf(leitAtuP),
-				"leit_ant_fponta":     nf(leitAntFP),
-				"leit_atu_fponta":     nf(leitAtuFP),
-				"constante_k":         nf(constanteK),
+				"consumo_ponta_kwh":  nf(consumoP),
+				"consumo_fponta_kwh": nf(consumoFP),
+				"leit_ant_ponta":     nf(leitAntP),
+				"leit_atu_ponta":     nf(leitAtuP),
+				"leit_ant_fponta":    nf(leitAntFP),
+				"leit_atu_fponta":    nf(leitAtuFP),
+				"constante_k":        nf(constanteK),
 			},
 
 			// ⭐ v19 — Parcelamento Art.113/323 (cluster mais importante)
 			"parcelamento": map[string]interface{}{
-				"x":                     ni(pcX),
-				"y":                     ni(pcY),
-				"alerta":                ns(pcAlerta),
-				"regime_norma":          ns(pcRegime),
-				"valor_unitario_rs":     nf(pcValorUnit),
+				"x":                         ni(pcX),
+				"y":                         ni(pcY),
+				"alerta":                    ns(pcAlerta),
+				"regime_norma":              ns(pcRegime),
+				"valor_unitario_rs":         nf(pcValorUnit),
 				"valor_unitario_efetivo_rs": nf(pcValorEfetivo),
-				"total_estimado_rs":     nf(pcTotalEstim),
-				"fatura_origem":         ns(pcOrigem),
-				"encargos_extras_rs":    nf(pcEncargos),
-				"juros_embutidos_pct":   nf(pcJurosPct),
+				"total_estimado_rs":         nf(pcTotalEstim),
+				"fatura_origem":             ns(pcOrigem),
+				"encargos_extras_rs":        nf(pcEncargos),
+				"juros_embutidos_pct":       nf(pcJurosPct),
 			},
 
 			// ⭐ Compensações (anti-dupla-devolução)
 			"compensacao": map[string]interface{}{
-				"ja_aplicada":           nb(compAplicada),
-				"valor_origem_real_rs":  nf(compValorReal),
-				"devolucao_em_dobro":    nb(dobroAtiva),
+				"ja_aplicada":          nb(compAplicada),
+				"valor_origem_real_rs": nf(compValorReal),
+				"devolucao_em_dobro":   nb(dobroAtiva),
 			},
 
 			// ⭐ Histórico Art.113 (violação prolongada)
 			"historico_art113": map[string]interface{}{
-				"ciclos_min_max_consecutivos":  ni(ciclosMin),
-				"ciclos_med_max_consecutivos":  ni(ciclosMed),
-				"ciclo_infinito":               nb(cicloInfinito),
+				"ciclos_min_max_consecutivos":   ni(ciclosMin),
+				"ciclos_med_max_consecutivos":   ni(ciclosMed),
+				"ciclo_infinito":                nb(cicloInfinito),
 				"min_prolongado_falso_positivo": nb(minFP),
-				"status_leitura_mes_atual":     ns(statusLeitura),
+				"status_leitura_mes_atual":      ns(statusLeitura),
 			},
 
 			// ⭐ Cliente / regulação
@@ -842,8 +917,8 @@ func ListFaturasFDEAnalise(c *gin.Context) {
 
 			// ⭐ Bandeira e reativos
 			"bandeira": map[string]interface{}{
-				"tipo":              ns(tipoBandeira),
-				"valor_rs":          nf(valorBandeira),
+				"tipo":                 ns(tipoBandeira),
+				"valor_rs":             nf(valorBandeira),
 				"reativo_excedente_rs": nf(reativoExc),
 			},
 
@@ -859,11 +934,11 @@ func ListFaturasFDEAnalise(c *gin.Context) {
 
 			// ⭐ Score de extração + auditoria (Estratégia B + D)
 			"extracao": map[string]interface{}{
-				"score_confianca":   ni(scoreExtracao),
-				"revisada_por_gpt":  nb(revisadaGPT),
-				"modelo_revisor":    ns(modeloRevisor),
-				"hash":              ns(extracaoHash),
-				"revisao_em":        nt(revisaoEm),
+				"score_confianca":  ni(scoreExtracao),
+				"revisada_por_gpt": nb(revisadaGPT),
+				"modelo_revisor":   ns(modeloRevisor),
+				"hash":             ns(extracaoHash),
+				"revisao_em":       nt(revisaoEm),
 			},
 
 			// ⭐ Status final de passibilidade (computado)
@@ -894,9 +969,9 @@ func ListFaturasFDEAnalise(c *gin.Context) {
 			row["fichas_aplicadas"] = strings.Join(mr.FichasAplicadas, ",")
 			row["desvio_pct_max"] = mr.DesvioPctMax
 			row["classe_desvio"] = mr.ClasseDesvio
-			row["f02_validacao"] = mr.F02Validacao // CONFIRMADO|ATIVACAO|SEM_3_PROXIMAS
+			row["f02_validacao"] = mr.F02Validacao                     // CONFIRMADO|ATIVACAO|SEM_3_PROXIMAS
 			row["classificacao_historico"] = mr.ClassificacaoHistorico // advisory: ELEVADO_REAL|DENTRO_DO_HISTORICO|SAZONAL
-			row["detalhes_f01"] = mr.DetalhesF01      // a "conta" da fórmula (front mostra + oferece print)
+			row["detalhes_f01"] = mr.DetalhesF01                       // a "conta" da fórmula (front mostra + oferece print)
 			row["leitura_suspeita"] = mr.LeituraSuspeita
 			row["detalhamento_motor"] = mr.Detalhamento
 			row["tem_parcelamento"] = mr.TemParcelamento
@@ -925,6 +1000,9 @@ func ListFaturasFDEAnalise(c *gin.Context) {
 		}
 
 		result = append(result, row)
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em ListFaturasFDEAnalise: %v", err)
 	}
 
 	if result == nil {
@@ -1033,6 +1111,9 @@ func GetResumoFDEAnalise(c *gin.Context) {
 				}
 			}
 		}
+		if err := er.Err(); err != nil {
+			log.Printf("[banco] leitura interrompida em GetResumoFDEAnalise: %v", err)
+		}
 		er.Close()
 	}
 	// (c) cross-check via FT_PROCESSOS — mesmo filtro estrutural que motorApontamentos aplica.
@@ -1048,6 +1129,9 @@ func GetResumoFDEAnalise(c *gin.Context) {
 				if jaExisteProcesso(cobertura, numInst, mes) || jaExisteProcesso(cobertura, codUC, mes) {
 					exclRessarc[fid] = true
 				}
+			}
+			if err := pr.Err(); err != nil {
+				log.Printf("[banco] leitura interrompida em GetResumoFDEAnalise: %v", err)
 			}
 			pr.Close()
 		}
@@ -1095,15 +1179,25 @@ func GetResumoFDEAnalise(c *gin.Context) {
 		// segmento (seleciona SÓ um)
 		switch seg {
 		case "gd":
-			if gd != 1 { continue }
+			if gd != 1 {
+				continue
+			}
 		case "grupo_a":
-			if !isA { continue }
+			if !isA {
+				continue
+			}
 		case "branca":
-			if !isBranca { continue }
+			if !isBranca {
+				continue
+			}
 		case "mercado_livre":
-			if ml != 1 { continue }
+			if ml != 1 {
+				continue
+			}
 		case "demais":
-			if gd == 1 || isA || isBranca || ml == 1 { continue }
+			if gd == 1 || isA || isBranca || ml == 1 {
+				continue
+			}
 		}
 		mr, ok := apont[id]
 		if !ok {
@@ -1147,6 +1241,9 @@ func GetResumoFDEAnalise(c *gin.Context) {
 			}
 		}
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em GetResumoFDEAnalise: %v", err)
+	}
 	ticket := 0.0
 	if total > 0 {
 		ticket = ress / float64(total) // ressarcimento estimado médio por fatura apontada
@@ -1169,9 +1266,10 @@ func GetResumoFDEAnalise(c *gin.Context) {
 
 // GetRankingsFDEAnalise — GET /api/v1/faturas/fde-analise/rankings?motor=1
 // Rankings globais (overview de BI) da Auditoria de Faturas:
-//   • top_ressarcimento: 5 clientes (empresas) com maior ressarcimento estimado.
-//   • top_processos:     5 clientes (empresas) com mais apontamentos do FDE (motor),
-//                        NÃO usa FT_PROCESSOS — conta os casos apontados pela Auditoria.
+//   - top_ressarcimento: 5 clientes (empresas) com maior ressarcimento estimado.
+//   - top_processos:     5 clientes (empresas) com mais apontamentos do FDE (motor),
+//     NÃO usa FT_PROCESSOS — conta os casos apontados pela Auditoria.
+//
 // Ressarcimento usa a MESMA base/fórmula/exclusões do KPI (energia × d/(1+d) × fator,
 // fora rejeitadas / já-em-processo / cobertas por processo).
 func GetRankingsFDEAnalise(c *gin.Context) {
@@ -1215,6 +1313,9 @@ func GetRankingsFDEAnalise(c *gin.Context) {
 					excl[fid] = true
 				}
 			}
+			if err := er.Err(); err != nil {
+				log.Printf("[banco] leitura interrompida em GetRankingsFDEAnalise: %v", err)
+			}
 			er.Close()
 		}
 		if cobertura, e := carregarProcessosCobertos(sqlDB); e == nil && len(cobertura) > 0 {
@@ -1227,12 +1328,15 @@ func GetRankingsFDEAnalise(c *gin.Context) {
 						excl[fid] = true
 					}
 				}
+				if err := pr.Err(); err != nil {
+					log.Printf("[banco] leitura interrompida em GetRankingsFDEAnalise: %v", err)
+				}
 				pr.Close()
 			}
 		}
-		acc := map[int64]float64{}     // cod_empresa → ressarcimento
-		cntProc := map[int64]int64{}   // cod_empresa → nº de apontamentos do FDE
-		nomes := map[int64]string{}    // cod_empresa → nome
+		acc := map[int64]float64{}   // cod_empresa → ressarcimento
+		cntProc := map[int64]int64{} // cod_empresa → nº de apontamentos do FDE
+		nomes := map[int64]string{}  // cod_empresa → nome
 		q := `SELECT fde.id, COALESCE(fde.cod_empresa,0),
 		             COALESCE(e.Rz_Social, CONCAT('Empresa ', fde.cod_empresa)),
 		             COALESCE(fde.valor_energia_ativa,0)
@@ -1260,6 +1364,9 @@ func GetRankingsFDEAnalise(c *gin.Context) {
 				if d > 0 && energia > 0 {
 					acc[cod] += energia * (d / (1 + d)) // 100% (retenção -42% removida)
 				}
+			}
+			if err := rows.Err(); err != nil {
+				log.Printf("[banco] leitura interrompida em GetRankingsFDEAnalise: %v", err)
 			}
 			rows.Close()
 		}
@@ -1346,6 +1453,9 @@ func ListEmpresasFDEAnalise(c *gin.Context) {
 						result = append(result, e)
 					}
 				}
+				if err := rows.Err(); err != nil {
+					log.Printf("[banco] leitura interrompida em ListEmpresasFDEAnalise: %v", err)
+				}
 			}
 		}
 		c.JSON(http.StatusOK, result)
@@ -1414,6 +1524,9 @@ func ListEmpresasFDEAnalise(c *gin.Context) {
 		if err := rows.Scan(&e.CodEmpresa, &e.Nome, &e.Qtd); err == nil {
 			result = append(result, e)
 		}
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em ListEmpresasFDEAnalise: %v", err)
 	}
 	c.JSON(http.StatusOK, result)
 }

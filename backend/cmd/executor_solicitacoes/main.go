@@ -103,6 +103,9 @@ func main() {
 		}
 		fila = append(fila, p)
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em main: %v", err)
+	}
 	rows.Close()
 
 	if len(fila) == 0 {
@@ -290,6 +293,9 @@ func opInserirHistorico(db *sql.DB, solID int64, user string, a *procedit.Acao) 
 			if err := rows.Scan(&x.nome, &x.mime, &x.tam, &x.cont); err == nil {
 				lista = append(lista, x)
 			}
+		}
+		if err := rows.Err(); err != nil {
+			log.Printf("[banco] leitura interrompida em opInserirHistorico: %v", err)
 		}
 		rows.Close()
 	}
@@ -517,6 +523,9 @@ func opRepasse(db *sql.DB, solID int64, user, procRef string) (string, string) {
 		}
 		defs = append(defs, d)
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em opRepasse: %v", err)
+	}
 	rows.Close()
 
 	if len(defs) == 0 {
@@ -614,6 +623,9 @@ func percentualCliente(db *sql.DB, cliente string) (float64, float64, error) {
 		if casaNome(nc, nn) {
 			matches[pc{ps.Float64, pd.Float64}] = true
 		}
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em percentualCliente: %v", err)
 	}
 	if len(matches) == 0 {
 		return 0, 0, fmt.Errorf("percentual não cadastrado para o cliente (DM_EMPRESA_PERCENTUAL)")

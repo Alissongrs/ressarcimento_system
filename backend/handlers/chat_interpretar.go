@@ -116,7 +116,9 @@ func InterpretarChat(c *gin.Context) {
 	}
 	ctx, cancel := context.WithTimeout(c.Request.Context(), 15*time.Second)
 	defer cancel()
+	t0 := time.Now()
 	it, err := interpretarChatIA(ctx, body.Mensagem, body.Historico, body.Modo)
+	registrarInterpretacao(c, body.Modo, body.Mensagem, it, err, time.Since(t0))
 	if err != nil {
 		c.JSON(http.StatusOK, gin.H{"ok": false, "erro": err.Error()})
 		return

@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"log"
 	"net/http"
 	"strconv"
 	"strings"
@@ -178,6 +179,9 @@ func CompararMedidoresUCHandler(c *gin.Context) {
 			apontadas = append(apontadas, a)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em CompararMedidoresUCHandler: %v", err)
+	}
 	rows.Close()
 
 	// Cache: id_fatura → medidor extraído (evita chamar IA 2x na mesma fatura)
@@ -326,10 +330,10 @@ func AnalisarMedidorHandler(c *gin.Context) {
 	proxima, err := loadProximaFatura(db, apontada.CodigoUC, apontada.MesReferencia)
 	if err != nil {
 		c.JSON(http.StatusOK, gin.H{
-			"veredicto":     "inconclusivo",
-			"confianca":     0,
-			"justificativa": "Não foi encontrada fatura posterior para a UC " + apontada.CodigoUC + " (mes_ref " + apontada.MesReferencia + "). Sem comparativo, o apontamento não pode ser auditado.",
-			"evidencias":    []string{},
+			"veredicto":       "inconclusivo",
+			"confianca":       0,
+			"justificativa":   "Não foi encontrada fatura posterior para a UC " + apontada.CodigoUC + " (mes_ref " + apontada.MesReferencia + "). Sem comparativo, o apontamento não pode ser auditado.",
+			"evidencias":      []string{},
 			"fatura_apontada": apontada,
 			"fatura_proxima":  nil,
 		})
@@ -369,26 +373,26 @@ func AnalisarMedidorHandler(c *gin.Context) {
 
 // faturaMedidorRow estrutura os campos relevantes para análise de medidor.
 type faturaMedidorRow struct {
-	ID                       int64    `json:"id"`
-	CodigoUC                 string   `json:"codigo_uc"`
-	MesReferencia            string   `json:"mes_referencia"`
-	NumeroMedidor            string   `json:"numero_medidor"`
-	NumeroFatura             string   `json:"numero_fatura,omitempty"`
-	DataLeituraAnterior      string   `json:"data_leitura_anterior,omitempty"`
-	DataLeituraAtual         string   `json:"data_leitura_atual,omitempty"`
-	DiasFaturados            int64    `json:"dias_faturados,omitempty"`
-	LeitAntAtivaPonta        float64  `json:"leit_ant_ativa_ponta"`
-	LeitAtuAtivaPonta        float64  `json:"leit_atu_ativa_ponta"`
-	LeitAntAtivaFPonta       float64  `json:"leit_ant_ativa_fponta"`
-	LeitAtuAtivaFPonta       float64  `json:"leit_atu_ativa_fponta"`
-	ConsumoAtivoPontaKwh     float64  `json:"consumo_ativo_ponta_kwh"`
-	ConsumoAtivoFPontaKwh    float64  `json:"consumo_ativo_fponta_kwh"`
-	IndicacaoTrocaMedidor    *bool    `json:"indicacao_troca_medidor,omitempty"`
-	ObservacoesFatura        string   `json:"observacoes_fatura,omitempty"`
-	InformacoesOperacionais  string   `json:"informacoes_operacionais,omitempty"`
-	TextoMarkdown            string   `json:"texto_markdown,omitempty"`
-	LinkFatura               string   `json:"link_fatura,omitempty"`
-	FichasConfirmadas        []string `json:"fichas_confirmadas,omitempty"`
+	ID                      int64    `json:"id"`
+	CodigoUC                string   `json:"codigo_uc"`
+	MesReferencia           string   `json:"mes_referencia"`
+	NumeroMedidor           string   `json:"numero_medidor"`
+	NumeroFatura            string   `json:"numero_fatura,omitempty"`
+	DataLeituraAnterior     string   `json:"data_leitura_anterior,omitempty"`
+	DataLeituraAtual        string   `json:"data_leitura_atual,omitempty"`
+	DiasFaturados           int64    `json:"dias_faturados,omitempty"`
+	LeitAntAtivaPonta       float64  `json:"leit_ant_ativa_ponta"`
+	LeitAtuAtivaPonta       float64  `json:"leit_atu_ativa_ponta"`
+	LeitAntAtivaFPonta      float64  `json:"leit_ant_ativa_fponta"`
+	LeitAtuAtivaFPonta      float64  `json:"leit_atu_ativa_fponta"`
+	ConsumoAtivoPontaKwh    float64  `json:"consumo_ativo_ponta_kwh"`
+	ConsumoAtivoFPontaKwh   float64  `json:"consumo_ativo_fponta_kwh"`
+	IndicacaoTrocaMedidor   *bool    `json:"indicacao_troca_medidor,omitempty"`
+	ObservacoesFatura       string   `json:"observacoes_fatura,omitempty"`
+	InformacoesOperacionais string   `json:"informacoes_operacionais,omitempty"`
+	TextoMarkdown           string   `json:"texto_markdown,omitempty"`
+	LinkFatura              string   `json:"link_fatura,omitempty"`
+	FichasConfirmadas       []string `json:"fichas_confirmadas,omitempty"`
 }
 
 func loadFaturaForMedidorAnalise(db *sql.DB, id int64) (*faturaMedidorRow, error) {
@@ -663,6 +667,9 @@ func CompararLeiturasUCHandler(c *gin.Context) {
 			apontadas = append(apontadas, a)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em CompararLeiturasUCHandler: %v", err)
+	}
 	rows.Close()
 
 	// Cache: id_fatura → leituras (evita IA 2x na mesma fatura)
@@ -680,15 +687,15 @@ func CompararLeiturasUCHandler(c *gin.Context) {
 	}
 
 	type comparacao struct {
-		IDApontada       int64   `json:"id_apontada"`
-		MesApontada      string  `json:"mes_apontada"`
+		IDApontada           int64   `json:"id_apontada"`
+		MesApontada          string  `json:"mes_apontada"`
 		LeituraAnteriorAtual float64 `json:"leitura_anterior_atual"` // leitura_anterior da fatura atual
-		IDAnterior       int64   `json:"id_anterior"`
-		MesAnterior      string  `json:"mes_anterior"`
+		IDAnterior           int64   `json:"id_anterior"`
+		MesAnterior          string  `json:"mes_anterior"`
 		LeituraAtualAnterior float64 `json:"leitura_atual_anterior"` // leitura_atual da fatura anterior
-		Diferenca        float64 `json:"diferenca"`
-		Veredicto        string  `json:"veredicto"`
-		Motivo           string  `json:"motivo"`
+		Diferenca            float64 `json:"diferenca"`
+		Veredicto            string  `json:"veredicto"`
+		Motivo               string  `json:"motivo"`
 	}
 
 	ctx, cancel := context.WithTimeout(c.Request.Context(), 5*time.Minute)

@@ -107,6 +107,9 @@ func listObjects(db *sql.DB, objectType string) []string {
 		}
 		out = append(out, name)
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em listObjects: %v", err)
+	}
 	return out
 }
 

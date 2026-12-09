@@ -9,6 +9,7 @@ package handlers
 import (
 	"database/sql"
 	"encoding/json"
+	"log"
 	"regexp"
 	"strconv"
 	"strings"
@@ -66,6 +67,9 @@ func carregarProcessosCobertos(sqlDB *sql.DB) (map[string]map[string]bool, error
 			}
 		}
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em carregarProcessosCobertos: %v", err)
+	}
 	return out, nil
 }
 
@@ -83,7 +87,9 @@ func normalizarUC(s string) string {
 }
 
 // mesRefParaYYYYMM aceita formatos de mes_referencia comuns:
-//   "2024-06-01" / "2024-06-01T00:00:00" / "06/2024" / "6/2024" / "202406"
+//
+//	"2024-06-01" / "2024-06-01T00:00:00" / "06/2024" / "6/2024" / "202406"
+//
 // e devolve "YYYY-MM" ("2024-06") ou "" se não reconhecer.
 func mesRefParaYYYYMM(s string) string {
 	s = strings.TrimSpace(s)
@@ -147,10 +153,11 @@ var mesesPtBr = map[string]int{
 
 // extrairMesesYYYYMM parseia o JSON de periodos_irregularidade e devolve
 // lista de meses no formato "YYYY-MM". Aceita as duas convenções:
-//   [{"raw": "2023-05-01 00:00:00"}]
-//   [{"ano": "2024", "mes": "6"}]
-//   [{"raw": "01/05/2023 e 01/06/2023"}]
-//   [{"raw": "01/05/2023 até 01/07/2023"}]  → expande pra 05, 06, 07 do ano
+//
+//	[{"raw": "2023-05-01 00:00:00"}]
+//	[{"ano": "2024", "mes": "6"}]
+//	[{"raw": "01/05/2023 e 01/06/2023"}]
+//	[{"raw": "01/05/2023 até 01/07/2023"}]  → expande pra 05, 06, 07 do ano
 func extrairMesesYYYYMM(jsonStr string) []string {
 	jsonStr = strings.TrimSpace(jsonStr)
 	if jsonStr == "" || jsonStr == "null" || jsonStr == "[]" {
@@ -353,6 +360,9 @@ func filtrarPorProcessosExistentes(sqlDB *sql.DB, res map[int64]ResultadoDesvio)
 		if r, ok := res[id]; ok {
 			out[id] = r
 		}
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em filtrarPorProcessosExistentes: %v", err)
 	}
 	return out
 }

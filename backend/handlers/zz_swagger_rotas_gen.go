@@ -79,6 +79,16 @@ func swaggerRotaPost_api_v1_solicitacoes_interpretar() {}
 // @Router /api/v1/chat/interpretar [post]
 func swaggerRotaPost_api_v1_chat_interpretar() {}
 
+// @Summary Aprovador
+// @Description Qualquer usuário autenticado. Handler: aprovador.
+// @Tags Chat
+// @Produce json
+// @Security BearerAuth
+// @Success 200 {object} map[string]interface{}
+// @Failure 401 {object} map[string]string
+// @Router /api/v1/chat/interpretacoes [get]
+func swaggerRotaGet_api_v1_chat_interpretacoes() {}
+
 // @Summary Sou aprovador
 // @Description Qualquer usuário autenticado. Handler: handlers.SouAprovador.
 // @Tags Solicitações
@@ -88,6 +98,16 @@ func swaggerRotaPost_api_v1_chat_interpretar() {}
 // @Failure 401 {object} map[string]string
 // @Router /api/v1/solicitacoes/sou-aprovador [get]
 func swaggerRotaGet_api_v1_solicitacoes_sou_aprovador() {}
+
+// @Summary Sistema
+// @Description Qualquer usuário autenticado. Handler: sistema.
+// @Tags Solicitações
+// @Produce json
+// @Security BearerAuth
+// @Success 200 {object} map[string]interface{}
+// @Failure 401 {object} map[string]string
+// @Router /api/v1/solicitacoes/paradas [get]
+func swaggerRotaGet_api_v1_solicitacoes_paradas() {}
 
 // @Summary Listar solicitacoes
 // @Description Qualquer usuário autenticado. Handler: handlers.ListarSolicitacoes.

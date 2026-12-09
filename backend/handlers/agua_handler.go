@@ -6,6 +6,7 @@ package handlers
 
 import (
 	"database/sql"
+	"log"
 	"net/http"
 	"strconv"
 	"strings"
@@ -89,6 +90,9 @@ func ListAguaAnalise(c *gin.Context) {
 			"conferencia_evidencia": evidencia.String, "conferencia_aviso": textoAviso.String,
 		})
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em ListAguaAnalise: %v", err)
+	}
 	c.JSON(http.StatusOK, gin.H{"faturas": out, "n": len(out)})
 }
 
@@ -134,6 +138,9 @@ func GetAguaResumo(c *gin.Context) {
 				empresas = append(empresas, gin.H{"cod_empresa": emp, "nome": nome.String, "n": n, "ressarcimento": rs.Float64})
 			}
 		}
+		if err := er.Err(); err != nil {
+			log.Printf("[banco] leitura interrompida em GetAguaResumo: %v", err)
+		}
 	}
 	c.JSON(http.StatusOK, gin.H{
 		"apontamentos": nApont, "ucs": nUC, "ressarcimento_estimado": totalRS.Float64,
@@ -176,6 +183,9 @@ func GetAguaHistorico(c *gin.Context) {
 			hist = append(hist, gin.H{"id": id.Int64, "mes": mes.String, "consumo_m3": consumo.Float64, "rs_total": rs.Float64,
 				"link_fatura": link.String, "sem_consumo": !consumo.Valid || consumo.Float64 == 0})
 		}
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em GetAguaHistorico: %v", err)
 	}
 	c.JSON(http.StatusOK, gin.H{"cod_uc": codUC.Int64, "historico": hist})
 }

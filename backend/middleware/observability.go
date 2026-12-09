@@ -42,13 +42,13 @@ func RequestID() gin.HandlerFunc {
 // ─── Métricas leves, sem dependência externa (P2-7) ──────────────────────────
 
 var (
-	mReqTotal      atomic.Int64
-	mReq2xx        atomic.Int64
-	mReq4xx        atomic.Int64
-	mReq5xx        atomic.Int64
-	mInFlight      atomic.Int64
-	mLatencyNsSum  atomic.Int64
-	mStartUnix     = time.Now().Unix()
+	mReqTotal     atomic.Int64
+	mReq2xx       atomic.Int64
+	mReq4xx       atomic.Int64
+	mReq5xx       atomic.Int64
+	mInFlight     atomic.Int64
+	mLatencyNsSum atomic.Int64
+	mStartUnix    = time.Now().Unix()
 )
 
 // Metrics contabiliza requisições (total, por classe de status, em andamento, latência).

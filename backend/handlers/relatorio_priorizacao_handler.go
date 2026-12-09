@@ -237,6 +237,9 @@ func carregarPriorizacao(db *sql.DB, encerrados bool) (*priorizacaoDados, error)
 				it.Finalizado, it.FonteFinalizacao, it.RefFinalizacao = fmtData(t), "dossiê ao financeiro (e-mail)", assunto.String
 			}
 		}
+		if err := r.Err(); err != nil {
+			log.Printf("[banco] leitura interrompida em carregarPriorizacao: %v", err)
+		}
 		r.Close()
 	} else {
 		log.Printf("carregarPriorizacao dossiês: %v", err)
@@ -268,6 +271,9 @@ func carregarPriorizacao(db *sql.DB, encerrados bool) (*priorizacaoDados, error)
 				definir(idp, parseDataSQL(d), fonte, ref, idc)
 			}
 		}
+		if err := r.Err(); err != nil {
+			log.Printf("[banco] leitura interrompida em carregarPriorizacao: %v", err)
+		}
 		r.Close()
 	} else {
 		log.Printf("GetRelatorioPriorizacao comprovantes: %v", err)
@@ -288,6 +294,9 @@ func carregarPriorizacao(db *sql.DB, encerrados bool) (*priorizacaoDados, error)
 				definir(idp, parseDataSQL(d), "historico", ref, 0)
 			}
 		}
+		if err := r.Err(); err != nil {
+			log.Printf("[banco] leitura interrompida em carregarPriorizacao: %v", err)
+		}
 		r.Close()
 	}
 	if r, err := db.Query(`SELECT id_processo, DATE_FORMAT(MIN(data_envio),'%Y-%m-%d'), MIN(assunto)
@@ -300,6 +309,9 @@ func carregarPriorizacao(db *sql.DB, encerrados bool) (*priorizacaoDados, error)
 			if r.Scan(&idp, &d, &ass) == nil {
 				definir(idp, parseDataSQL(d), "email", ass.String, 0)
 			}
+		}
+		if err := r.Err(); err != nil {
+			log.Printf("[banco] leitura interrompida em carregarPriorizacao: %v", err)
 		}
 		r.Close()
 	}

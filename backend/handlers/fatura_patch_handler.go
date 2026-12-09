@@ -19,17 +19,17 @@ import (
 // Tipo: "string" | "number" | "date" (YYYY-MM-DD)
 var patchWhitelist = map[string]string{
 	// Identificação
-	"distribuidora":              "string",
-	"grupo_tarifario":            "string",
-	"subgrupo_tarifario":         "string",
-	"modalidade_tarifaria":       "string",
-	"classe_consumidor":          "string",
-	"razao_social":               "string",
-	"nome_cliente":               "string",
-	"endereco_uc":                "string",
-	"cep_uc":                     "string",
-	"cnpj_distribuidora_filial":  "string",
-	"uf_distribuidora":           "string",
+	"distribuidora":             "string",
+	"grupo_tarifario":           "string",
+	"subgrupo_tarifario":        "string",
+	"modalidade_tarifaria":      "string",
+	"classe_consumidor":         "string",
+	"razao_social":              "string",
+	"nome_cliente":              "string",
+	"endereco_uc":               "string",
+	"cep_uc":                    "string",
+	"cnpj_distribuidora_filial": "string",
+	"uf_distribuidora":          "string",
 
 	// Consumos (kWh)
 	"consumo_ativo_ponta_kwh":     "number",
@@ -38,9 +38,9 @@ var patchWhitelist = map[string]string{
 	"kwh_total":                   "number",
 
 	// Datas
-	"mes_referencia":         "date",
-	"data_leitura_anterior":  "date",
-	"data_leitura_atual":     "date",
+	"mes_referencia":        "date",
+	"data_leitura_anterior": "date",
+	"data_leitura_atual":    "date",
 
 	// Fatura
 	"valor_total_fatura": "number",

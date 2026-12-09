@@ -3,6 +3,7 @@ package handlers
 import (
 	"database/sql"
 	"fmt"
+	"log"
 	"regexp"
 	"strings"
 	"time"
@@ -61,6 +62,9 @@ SELECT MONTH(e.dt) AS mes,
 		if mes == m.Mes {
 			m.RepasseMes = v
 		}
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em lerMetaRepasse: %v", err)
 	}
 	return m, nil
 }

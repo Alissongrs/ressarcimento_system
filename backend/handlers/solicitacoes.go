@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"html"
 	"io"
+	"log"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -328,6 +329,9 @@ func ListarSolicitacoes(c *gin.Context) {
 			"feedback_solicitante": solStr(fb), "perguntas": perguntas, "anexos": anexos, "conversa": conversa,
 		})
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em ListarSolicitacoes: %v", err)
+	}
 	c.JSON(http.StatusOK, gin.H{"data": out})
 }
 
@@ -521,6 +525,9 @@ func GetProtocolo(c *gin.Context) {
 				"criado_em": solStr(cr), "revertido_em": solStr(rev),
 			})
 		}
+		if err := rows.Err(); err != nil {
+			log.Printf("[banco] leitura interrompida em GetProtocolo: %v", err)
+		}
 	}
 
 	c.JSON(http.StatusOK, gin.H{
@@ -567,6 +574,9 @@ func ReverterSolicitacao(c *gin.Context) {
 		}
 		ch.tabela, ch.pkCol, ch.pkVal, ch.col, ch.va = solStr(tb), solStr(pkc), solStr(pkv), solStr(col), solStr(va)
 		changes = append(changes, ch)
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em ReverterSolicitacao: %v", err)
 	}
 	rows.Close()
 

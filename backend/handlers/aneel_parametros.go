@@ -16,6 +16,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"log"
 	"net/http"
 	"net/url"
 	"os"
@@ -224,6 +225,9 @@ func cnpjsDistribuidoras(db *sql.DB) ([]string, error) {
 			out = append(out, c)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em cnpjsDistribuidoras: %v", err)
+	}
 	rows.Close()
 	// Acer: tabela pode não existir em outro ambiente — sem ela, segue só com as usinas
 	if ar, err := db.Query(`SELECT SUBSTRING(REGEXP_REPLACE(COALESCE(
@@ -238,6 +242,9 @@ func cnpjsDistribuidoras(db *sql.DB) ([]string, error) {
 				out = append(out, c)
 			}
 		}
+		if err := ar.Err(); err != nil {
+			log.Printf("[banco] leitura interrompida em cnpjsDistribuidoras: %v", err)
+		}
 		ar.Close()
 	}
 	// Energia (FDE): CNPJ da distribuidora impresso na fatura
@@ -250,6 +257,9 @@ func cnpjsDistribuidoras(db *sql.DB) ([]string, error) {
 				vistos[c] = true
 				out = append(out, c)
 			}
+		}
+		if err := er.Err(); err != nil {
+			log.Printf("[banco] leitura interrompida em cnpjsDistribuidoras: %v", err)
 		}
 		er.Close()
 	}
@@ -275,6 +285,9 @@ func carregarAneelBanco(db *sql.DB) (*aneelBase, error) {
 			ts = append(ts, t)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em carregarAneelBanco: %v", err)
+	}
 	rows.Close()
 	var bs []bandeiraANEEL
 	if br, err := db.Query(`SELECT DATE_FORMAT(competencia,'%Y-%m'), cor, valor_mwh FROM PARAM_ANEEL_BANDEIRAS`); err == nil {
@@ -283,6 +296,9 @@ func carregarAneelBanco(db *sql.DB) (*aneelBase, error) {
 			if br.Scan(&b.Competencia, &b.Cor, &b.Valor) == nil {
 				bs = append(bs, b)
 			}
+		}
+		if err := br.Err(); err != nil {
+			log.Printf("[banco] leitura interrompida em carregarAneelBanco: %v", err)
 		}
 		br.Close()
 	}

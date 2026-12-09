@@ -80,6 +80,3 @@ ORDER BY created_at DESC
 LIMIT 1`, llmBytes, requestID, filename)
 	return res.Error
 }
-
-
-

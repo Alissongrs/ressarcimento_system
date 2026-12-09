@@ -20,8 +20,8 @@ import (
 )
 
 type avisoPessoal struct {
-	ID          int64     `json:"id"`
-	Mensagem    string    `json:"mensagem"`
+	ID          int64      `json:"id"`
+	Mensagem    string     `json:"mensagem"`
 	Lido        bool       `json:"lido"`
 	DataCriacao time.Time  `json:"data_criacao"`
 	CienteEm    *time.Time `json:"ciente_em"`

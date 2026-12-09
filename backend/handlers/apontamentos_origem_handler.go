@@ -12,6 +12,7 @@ package handlers
 
 import (
 	"database/sql"
+	"log"
 	"net/http"
 	"strconv"
 	"strings"
@@ -32,7 +33,7 @@ func ListApontamentosOrigem(c *gin.Context) {
 		return
 	}
 	empresa := strings.TrimSpace(c.Query("empresa"))
-	ficha := strings.ToUpper(strings.TrimSpace(c.Query("ficha")))     // F01..F05
+	ficha := strings.ToUpper(strings.TrimSpace(c.Query("ficha")))       // F01..F05
 	veredito := strings.ToUpper(strings.TrimSpace(c.Query("veredito"))) // ANOMALIA|ATIVACAO|INFORMAR
 	limit, _ := strconv.Atoi(c.DefaultQuery("limit", "3000"))
 	if limit <= 0 || limit > 10000 {
@@ -77,9 +78,9 @@ func ListApontamentosOrigem(c *gin.Context) {
 	out := []map[string]interface{}{}
 	for rows.Next() {
 		var (
-			id, codEmp                                  sql.NullInt64
-			uc, conc, mes, tp, modal, med, link         sql.NullString
-			rsTot, desv, media, consAtu                 sql.NullFloat64
+			id, codEmp                                   sql.NullInt64
+			uc, conc, mes, tp, modal, med, link          sql.NullString
+			rsTot, desv, media, consAtu                  sql.NullFloat64
 			f01, f02, f03, f04, f05                      sql.NullInt64
 			segF01, segF02, statF02                      sql.NullString
 			serie, veredSeg, vered, detF04, detF05, fich sql.NullString
@@ -90,7 +91,12 @@ func ListApontamentosOrigem(c *gin.Context) {
 			continue
 		}
 		ns := func(n sql.NullString) string { return n.String }
-		nf := func(n sql.NullFloat64) interface{} { if n.Valid { return n.Float64 }; return nil }
+		nf := func(n sql.NullFloat64) interface{} {
+			if n.Valid {
+				return n.Float64
+			}
+			return nil
+		}
 		ni := func(n sql.NullInt64) int64 { return n.Int64 }
 		out = append(out, map[string]interface{}{
 			"id": ni(id), "UC": ns(uc), "cod_empresa": ni(codEmp), "concessionaria": ns(conc),
@@ -102,6 +108,9 @@ func ListApontamentosOrigem(c *gin.Context) {
 			"serie_f02": ns(serie), "veredito_seg_f02": ns(veredSeg), "veredito_f02": ns(vered),
 			"detalhe_f04": ns(detF04), "detalhe_f05": ns(detF05), "fichas_aplicadas": ns(fich),
 		})
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em ListApontamentosOrigem: %v", err)
 	}
 	c.JSON(http.StatusOK, out)
 }
@@ -133,6 +142,9 @@ func ListEmpresasApontamentosOrigem(c *gin.Context) {
 			"cod_empresa": cod.Int64, "concessionaria": conc.String,
 			"qtd": qtd.Int64, "anomalia": anom.Int64, "f01": f01.Int64, "f05": f05.Int64,
 		})
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em ListEmpresasApontamentosOrigem: %v", err)
 	}
 	c.JSON(http.StatusOK, res)
 }

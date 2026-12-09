@@ -268,7 +268,7 @@ func getProcessoSnapshot(idProcesso int) (map[string]interface{}, error) {
 }
 
 func getProcessoSnapshotDynamic(idProcesso int) (map[string]interface{}, error) {
-	rows, err := queryGorm(database.GormDB_App, 
+	rows, err := queryGorm(database.GormDB_App,
 		"SELECT * FROM FT_PROCESSO_SNAPSHOT WHERE id_processo = ?",
 		idProcesso,
 	)
@@ -377,12 +377,12 @@ func getProcessoSnapshotFromOriginal(idProcesso int) (map[string]interface{}, er
 	row := queryRowGorm(database.GormDB_App, queryBase, idProcesso)
 
 	var (
-		idProc                                                              int
-		uc, cliente, concess, etapaNome, subEtapa, suspensoMotivo            sql.NullString
-		creditoSimples, creditoDobro, valorRessarc, valorNF                  sql.NullFloat64
-		dataSimples, dataDobro, dataDevol, dataEmissao, dataVenc, dataPag    sql.NullString
-		formaDevolucao, dataEnvioFinanceiro, numeroNF                        sql.NullString
-		suspenso                                                             sql.NullInt64
+		idProc                                                            int
+		uc, cliente, concess, etapaNome, subEtapa, suspensoMotivo         sql.NullString
+		creditoSimples, creditoDobro, valorRessarc, valorNF               sql.NullFloat64
+		dataSimples, dataDobro, dataDevol, dataEmissao, dataVenc, dataPag sql.NullString
+		formaDevolucao, dataEnvioFinanceiro, numeroNF                     sql.NullString
+		suspenso                                                          sql.NullInt64
 	)
 
 	scanFull := func(r *sql.Row) error {
@@ -392,18 +392,18 @@ func getProcessoSnapshotFromOriginal(idProcesso int) (map[string]interface{}, er
 			&cliente,
 			&concess,
 			&etapaNome,
-		&subEtapa,
-		&suspenso,
-		&suspensoMotivo,
-		&creditoSimples,
-		&dataSimples,
-		&creditoDobro,
-		&dataDobro,
-		&formaDevolucao,
-		&valorRessarc,
-		&dataDevol,
-		&dataEnvioFinanceiro,
-		&numeroNF,
+			&subEtapa,
+			&suspenso,
+			&suspensoMotivo,
+			&creditoSimples,
+			&dataSimples,
+			&creditoDobro,
+			&dataDobro,
+			&formaDevolucao,
+			&valorRessarc,
+			&dataDevol,
+			&dataEnvioFinanceiro,
+			&numeroNF,
 			&dataEmissao,
 			&dataVenc,
 			&dataPag,
@@ -506,29 +506,29 @@ func getProcessoSnapshotFromOriginal(idProcesso int) (map[string]interface{}, er
 	}
 
 	return map[string]interface{}{
-		"id_processo":         idProc,
-		"uc":                  uc.String,
-		"cliente":             cliente.String,
-		"concessionaria":      concess.String,
-		"etapa_nome":          etapaNome.String,
-		"sub_etapa":           subEtapa.String,
-		"suspenso":            suspenso.Int64,
-		"suspenso_motivo":     suspensoMotivo.String,
-		"credito_simples":     creditoSimples.Float64,
-		"data_simples":        dataSimples.String,
-		"credito_dobro":       creditoDobro.Float64,
-		"data_dobro":          dataDobro.String,
-		"repasse_simples":     nil,
-		"repasse_dobro":       nil,
-		"forma_devolucao":     formaDevolucao.String,
-		"valor_ressarcimento": valorRessarc.Float64,
-		"data_devolucao":      dataDevol.String,
+		"id_processo":           idProc,
+		"uc":                    uc.String,
+		"cliente":               cliente.String,
+		"concessionaria":        concess.String,
+		"etapa_nome":            etapaNome.String,
+		"sub_etapa":             subEtapa.String,
+		"suspenso":              suspenso.Int64,
+		"suspenso_motivo":       suspensoMotivo.String,
+		"credito_simples":       creditoSimples.Float64,
+		"data_simples":          dataSimples.String,
+		"credito_dobro":         creditoDobro.Float64,
+		"data_dobro":            dataDobro.String,
+		"repasse_simples":       nil,
+		"repasse_dobro":         nil,
+		"forma_devolucao":       formaDevolucao.String,
+		"valor_ressarcimento":   valorRessarc.Float64,
+		"data_devolucao":        dataDevol.String,
 		"data_envio_financeiro": dataEnvioFinanceiro.String,
-		"numero_nf":           numeroNF.String,
-		"data_emissao":        dataEmissao.String,
-		"data_vencimento":     dataVenc.String,
-		"data_pagamento":      dataPag.String,
-		"valor_nf":            valorNF.Float64,
+		"numero_nf":             numeroNF.String,
+		"data_emissao":          dataEmissao.String,
+		"data_vencimento":       dataVenc.String,
+		"data_pagamento":        dataPag.String,
+		"valor_nf":              valorNF.Float64,
 	}, nil
 }
 

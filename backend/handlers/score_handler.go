@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"os"
 	"ressarcimento-backend/database"
@@ -235,6 +236,9 @@ func PrecalcularScoresHandler(c *gin.Context) {
 			ids = append(ids, id)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em PrecalcularScoresHandler: %v", err)
+	}
 	rows.Close()
 
 	total := len(ids)
@@ -279,10 +283,18 @@ func PrecalcularScoresHandler(c *gin.Context) {
 					return
 				}
 				resp := ScoreResponse{}
-				if v, ok := result["score"].(float64); ok { resp.Score = v }
-				if v, ok := result["label"].(string); ok { resp.Label = v }
-				if v, ok := result["percentual"].(float64); ok { resp.Percentual = v }
-				if v, ok := result["erro"].(string); ok { resp.Erro = v }
+				if v, ok := result["score"].(float64); ok {
+					resp.Score = v
+				}
+				if v, ok := result["label"].(string); ok {
+					resp.Label = v
+				}
+				if v, ok := result["percentual"].(float64); ok {
+					resp.Percentual = v
+				}
+				if v, ok := result["erro"].(string); ok {
+					resp.Erro = v
+				}
 				if resp.Erro == "" {
 					saveScoreCache(fmt.Sprintf("%d", id), resp)
 				}
@@ -295,8 +307,8 @@ func PrecalcularScoresHandler(c *gin.Context) {
 	}(ids)
 
 	c.JSON(http.StatusAccepted, gin.H{
-		"ok":      true,
+		"ok":       true,
 		"mensagem": fmt.Sprintf("Calculando scores de %d processos em background.", total),
-		"total":   total,
+		"total":    total,
 	})
 }

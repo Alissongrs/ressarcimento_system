@@ -167,4 +167,3 @@ func SearchGlobal(c *gin.Context) {
 	}
 	c.JSON(http.StatusOK, gin.H{"results": results, "count": len(results)})
 }
-

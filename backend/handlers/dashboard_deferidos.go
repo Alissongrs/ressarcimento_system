@@ -151,4 +151,3 @@ LEFT JOIN DM_USUARIO u ON u.id_usuario = p.id_responsavel
 		"barra":           bars,
 	})
 }
-

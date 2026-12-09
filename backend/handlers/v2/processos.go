@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"log"
 	"net/http"
 	"strings"
 	"time"
@@ -115,6 +116,9 @@ func ListProcessos(c *gin.Context) {
 			if scanErr := idRows.Scan(&pid); scanErr == nil {
 				ids = append(ids, pid)
 			}
+		}
+		if err := idRows.Err(); err != nil {
+			log.Printf("[banco] leitura interrompida em ListProcessos: %v", err)
 		}
 		idRows.Close()
 		if len(ids) == 0 {
@@ -414,11 +418,11 @@ func GetProcesso(c *gin.Context) {
 		_ = db.QueryRowContext(c.Request.Context(), query, id).Scan(&n)
 		return n
 	}
-	counts["historico"]   = loadCount("SELECT COUNT(*) FROM FT_HISTORICO_MOVIMENTACOES WHERE id_processo=?")
-	counts["anexos"]      = loadCount("SELECT COUNT(*) FROM FT_ANEXOS WHERE id_processo=?")
+	counts["historico"] = loadCount("SELECT COUNT(*) FROM FT_HISTORICO_MOVIMENTACOES WHERE id_processo=?")
+	counts["anexos"] = loadCount("SELECT COUNT(*) FROM FT_ANEXOS WHERE id_processo=?")
 	counts["deferimento"] = loadCount("SELECT COUNT(*) FROM FT_DEFERIMENTOS WHERE id_processo=?")
 	counts["faturamento"] = loadCount("SELECT COUNT(*) FROM FT_FATURAMENTO WHERE id_processo=?")
-	counts["repasse"]     = loadCount("SELECT COUNT(*) FROM FT_FLUXO_RESSARCIMENTO WHERE id_processo=?")
+	counts["repasse"] = loadCount("SELECT COUNT(*) FROM FT_FLUXO_RESSARCIMENTO WHERE id_processo=?")
 	det["counts"] = counts
 
 	c.JSON(http.StatusOK, det)
@@ -566,7 +570,7 @@ WHERE p.id_processo = ?`
 	} else {
 		out["responsavel"] = nil
 	}
-	out["tipo_irregularidade"]    = nilableRef(intFromNull(tipoID), tipoNome)
+	out["tipo_irregularidade"] = nilableRef(intFromNull(tipoID), tipoNome)
 	out["subtipo_irregularidade"] = nilableRef(intFromNull(subID), subNome)
 	if ressNull.Valid {
 		out["ressarcimento_estimado"] = ressNull.Float64

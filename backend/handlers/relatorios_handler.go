@@ -47,20 +47,20 @@ type RelatoriosMetricasResp struct {
 	RepassePorConcs        []map[string]interface{} `json:"repasse_por_concessionaria,omitempty"`
 	TaxaSucessoConcs       []map[string]interface{} `json:"taxa_sucesso_concessionarias,omitempty"`
 	// Novos indicadores
-	TaxaSucessoGeral          float64                  `json:"taxa_sucesso_geral"`
-	DeferidosTotal            int64                    `json:"deferidos_total"`
-	TaxaSucessoPorTipo        []map[string]interface{} `json:"taxa_sucesso_por_tipo,omitempty"`
-	TicketMedio               float64                  `json:"ticket_medio"`
-	TaxaAneelPct              float64                  `json:"taxa_aneel_pct"`
-	BacklogCount              int64                    `json:"backlog_count"`
-	ResultadosRessarcimento   struct {
+	TaxaSucessoGeral        float64                  `json:"taxa_sucesso_geral"`
+	DeferidosTotal          int64                    `json:"deferidos_total"`
+	TaxaSucessoPorTipo      []map[string]interface{} `json:"taxa_sucesso_por_tipo,omitempty"`
+	TicketMedio             float64                  `json:"ticket_medio"`
+	TaxaAneelPct            float64                  `json:"taxa_aneel_pct"`
+	BacklogCount            int64                    `json:"backlog_count"`
+	ResultadosRessarcimento struct {
 		Gerado   float64 `json:"gerado"`
 		Faturado float64 `json:"faturado"`
 		Caixa    float64 `json:"caixa"`
 	} `json:"resultados_ressarcimento"`
-	ResultadosClientes          []map[string]interface{} `json:"resultados_clientes,omitempty"`
-	SucessoPrimeiraAnalisePct   float64                  `json:"sucesso_primeira_analise_pct"`
-	Warnings                    []string                 `json:"warnings,omitempty"`
+	ResultadosClientes        []map[string]interface{} `json:"resultados_clientes,omitempty"`
+	SucessoPrimeiraAnalisePct float64                  `json:"sucesso_primeira_analise_pct"`
+	Warnings                  []string                 `json:"warnings,omitempty"`
 }
 
 type KanbanComposicaoResp struct {

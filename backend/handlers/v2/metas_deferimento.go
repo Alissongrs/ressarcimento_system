@@ -2,6 +2,7 @@ package v2
 
 import (
 	"database/sql"
+	"log"
 	"net/http"
 	"strconv"
 	"time"
@@ -117,6 +118,9 @@ SELECT YEAR(e.dt)  AS ano,
 		}
 		hist = append(hist, m)
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em GetMetasDeferimento: %v", err)
+	}
 
 	now := time.Now()
 	anoAtual, mesAtual := now.Year(), int(now.Month())
@@ -158,6 +162,7 @@ type metaEmpresaOut struct {
 // Resumo por EMPRESA (cliente) dos processos enviados ao financeiro no período:
 //   - com `mes`: só aquele mês;
 //   - sem `mes`: o ano inteiro (até o momento).
+//
 // Mesma regra de data de envio do resumo mensal (envioDtSub).
 func GetMetasDeferimentoDetalhe(c *gin.Context) {
 	db := requireDB(c)
@@ -216,12 +221,15 @@ SELECT COALESCE(NULLIF(TRIM(p.cliente), ''), '(sem cliente)') AS empresa,
 		totQtd += e.Qtd
 		totRepasse += e.Repasse
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em GetMetasDeferimentoDetalhe: %v", err)
+	}
 
 	c.JSON(http.StatusOK, gin.H{
-		"ano":          ano,
-		"mes":          mes, // 0 = ano inteiro
-		"empresas":     out,
-		"total_qtd":    totQtd,
+		"ano":           ano,
+		"mes":           mes, // 0 = ano inteiro
+		"empresas":      out,
+		"total_qtd":     totQtd,
 		"total_repasse": totRepasse,
 	})
 }

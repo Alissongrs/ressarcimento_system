@@ -45,7 +45,7 @@ func StreamAlertas(c *gin.Context) {
 
 	// Envia um boot com contagem de não lidos (mesmo nome de evento do notifyUnread)
 	var unread int
-	_ = queryRowGorm(database.GormDB_App, 
+	_ = queryRowGorm(database.GormDB_App,
 		"SELECT COUNT(*) FROM FT_ALERTAS WHERE id_usuario=? AND lido=0",
 		userID,
 	).Scan(&unread)
@@ -79,4 +79,3 @@ func StreamAlertas(c *gin.Context) {
 		}
 	}
 }
-

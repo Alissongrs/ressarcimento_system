@@ -2,12 +2,13 @@
 // sobre FATURA_CLARO_DADOS_EXTRAIDOS, uma distribuidora por vez. SOMENTE LEITURA.
 //
 // Mapeia as colunas da Claro para o formato da FDE:
-//   consumo_kwh → kwh_total/consumo FP · leit_anterior/leit_atual/constante → leituras FP (só
-//   quando há constante > 0; sem constante as leituras da Claro são lixo de extração — dia da data)
-//   mes_referencia: normaliza 'MM/AAAA', 'DD/MM/AAAA' e 'AAAA-MM[-DD]' → 'MM/AAAA'
-//   duplicadas (mesma instalação+UC+mês+consumo — 2ª via/cópia) contam UMA vez (menor id).
 //
-//	cd backend && go run ./cmd/motor_claro -saida ../backups/motor_claro [-dist "CEMIG"]
+//	  consumo_kwh → kwh_total/consumo FP · leit_anterior/leit_atual/constante → leituras FP (só
+//	  quando há constante > 0; sem constante as leituras da Claro são lixo de extração — dia da data)
+//	  mes_referencia: normaliza 'MM/AAAA', 'DD/MM/AAAA' e 'AAAA-MM[-DD]' → 'MM/AAAA'
+//	  duplicadas (mesma instalação+UC+mês+consumo — 2ª via/cópia) contam UMA vez (menor id).
+//
+//		cd backend && go run ./cmd/motor_claro -saida ../backups/motor_claro [-dist "CEMIG"]
 package main
 
 import (
@@ -125,6 +126,9 @@ func main() {
 			dists = append(dists, dist{n.String, !n.Valid, c})
 		}
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em main: %v", err)
+	}
 	rows.Close()
 	log.Printf("[motor_claro] %d distribuidoras", len(dists))
 
@@ -192,6 +196,9 @@ func main() {
 					&x.Consumo, &x.ValorTotal, &x.Link, &x.UID) == nil {
 					meta[x.ID] = x
 				}
+			}
+			if err := mr.Err(); err != nil {
+				log.Printf("[banco] leitura interrompida em main: %v", err)
 			}
 			mr.Close()
 		}

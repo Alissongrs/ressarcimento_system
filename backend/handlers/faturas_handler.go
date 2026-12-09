@@ -3,6 +3,7 @@ package handlers
 import (
 	"database/sql"
 	"fmt"
+	"log"
 	"math"
 	"net/http"
 	"os"
@@ -133,6 +134,9 @@ func GetFaturas(c *gin.Context) {
 					out = append(out, f)
 				}
 			}
+			if err := rows.Err(); err != nil {
+				log.Printf("[banco] leitura interrompida em GetFaturas: %v", err)
+			}
 			type Item struct {
 				IDFatura     int64   `json:"id_fatura"`
 				MesRef       string  `json:"mes_ref"`
@@ -257,6 +261,9 @@ func GetFaturas(c *gin.Context) {
 			if err := rows.Scan(&f.ID, &f.MesRef, &f.Vencimento, &f.Link, &f.ValorTotal); err == nil {
 				out = append(out, f)
 			}
+		}
+		if err := rows.Err(); err != nil {
+			log.Printf("[banco] leitura interrompida em GetFaturas: %v", err)
 		}
 
 		type Item struct {
@@ -401,6 +408,9 @@ func GetFaturas(c *gin.Context) {
 		}
 		faturas = append(faturas, f)
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em GetFaturas: %v", err)
+	}
 
 	c.JSON(http.StatusOK, gin.H{
 		"faturas":      faturas,
@@ -437,6 +447,9 @@ func GetEmpresasParaFiltro(c *gin.Context) {
 				}
 				empresas = append(empresas, e)
 			}
+			if err := rows.Err(); err != nil {
+				log.Printf("[banco] leitura interrompida em GetEmpresasParaFiltro: %v", err)
+			}
 			if len(empresas) > 0 {
 				c.JSON(http.StatusOK, empresas)
 				return
@@ -455,6 +468,9 @@ func GetEmpresasParaFiltro(c *gin.Context) {
 					continue
 				}
 				empresas = append(empresas, e)
+			}
+			if err := rows.Err(); err != nil {
+				log.Printf("[banco] leitura interrompida em GetEmpresasParaFiltro: %v", err)
 			}
 			if len(empresas) > 0 {
 				c.JSON(http.StatusOK, empresas)
@@ -573,6 +589,9 @@ func GetTensaoParaFiltro(c *gin.Context) {
 			tensoes = append(tensoes, t.String)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em GetTensaoParaFiltro: %v", err)
+	}
 	c.JSON(http.StatusOK, tensoes)
 }
 
@@ -628,6 +647,9 @@ func GetFaturasAnos(c *gin.Context) {
 				out = append(out, int(ano.Int64))
 			}
 		}
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em GetFaturasAnos: %v", err)
 	}
 	c.JSON(http.StatusOK, gin.H{"anos": out})
 }

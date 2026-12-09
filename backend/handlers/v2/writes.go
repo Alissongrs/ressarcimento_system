@@ -16,13 +16,13 @@ import (
 // ============================================================================
 
 type DeferimentoRequest struct {
-	AprovacaoID      *int     `json:"aprovacao_id"`      // opcional
-	InstanciaID      *int     `json:"instancia_id"`      // opcional
-	DataProcedencia  *string  `json:"data_procedencia"`  // opcional, YYYY-MM-DD
-	CreditoSimples   *float64 `json:"credito_simples"`   // opcional
-	CreditoDobro     *float64 `json:"credito_dobro"`     // opcional
-	DataCreditoDobro *string  `json:"data_credito_dobro"`// opcional
-	Observacoes      *string  `json:"observacoes"`       // opcional (persistida em FT_DEFERIMENTOS.observacao)
+	AprovacaoID      *int     `json:"aprovacao_id"`       // opcional
+	InstanciaID      *int     `json:"instancia_id"`       // opcional
+	DataProcedencia  *string  `json:"data_procedencia"`   // opcional, YYYY-MM-DD
+	CreditoSimples   *float64 `json:"credito_simples"`    // opcional
+	CreditoDobro     *float64 `json:"credito_dobro"`      // opcional
+	DataCreditoDobro *string  `json:"data_credito_dobro"` // opcional
+	Observacoes      *string  `json:"observacoes"`        // opcional (persistida em FT_DEFERIMENTOS.observacao)
 }
 
 // SalvarDeferimento — POST /api/v2/processos/:id/deferimento
@@ -272,8 +272,10 @@ func autoPersistRepasse(c *gin.Context, tx *sql.Tx, idProcesso int) {
 // syncDeferimentoFromFull propaga os campos financeiros editados no PUT /processos/:id/full
 // para FT_DEFERIMENTOS — a tabela que a lista/detalhe LÊ (def_raw em processos_repo.go).
 // Sem isso, crédito/repasse editados gravavam só em FT_PROCESSOS e "sumiam" no reload.
-//   A) espelha credito_simples/dobro, data_procedencia, data_credito_dobro e repasse (se manual);
-//   B) se o repasse NÃO veio manual e houve mudança financeira, recalcula repasse = crédito × %.
+//
+//	A) espelha credito_simples/dobro, data_procedencia, data_credito_dobro e repasse (se manual);
+//	B) se o repasse NÃO veio manual e houve mudança financeira, recalcula repasse = crédito × %.
+//
 // Só age quando algum campo financeiro veio no payload.
 func syncDeferimentoFromFull(c *gin.Context, tx *sql.Tx, id int, r ProcessoFullRequest) error {
 	ctx := c.Request.Context()
@@ -722,18 +724,18 @@ func DeletarRepasse(c *gin.Context) {
 // ============================================================================
 
 type EncerramentoRequest struct {
-	DataEncerramento  string `json:"data_encerramento"`
-	Motivo            string `json:"motivo"` // enum
-	AprovacaoFinalID  int    `json:"aprovacao_final_id"`
-	ParecerFinal      string `json:"parecer_final"`
+	DataEncerramento string `json:"data_encerramento"`
+	Motivo           string `json:"motivo"` // enum
+	AprovacaoFinalID int    `json:"aprovacao_final_id"`
+	ParecerFinal     string `json:"parecer_final"`
 }
 
 var motivosValidos = map[string]bool{
-	"repasse_concluido":       true,
-	"acordo_extrajudicial":    true,
-	"indeferido_sem_recurso":  true,
-	"cancelado_cliente":       true,
-	"outro":                   true,
+	"repasse_concluido":      true,
+	"acordo_extrajudicial":   true,
+	"indeferido_sem_recurso": true,
+	"cancelado_cliente":      true,
+	"outro":                  true,
 }
 
 // SalvarEncerramento — POST /api/v2/processos/:id/encerramento

@@ -16,6 +16,7 @@ package procedit
 import (
 	"database/sql"
 	"fmt"
+	"log"
 	"regexp"
 	"strconv"
 	"strings"
@@ -434,6 +435,9 @@ func resolverProcesso(db *sql.DB, ref string) (int64, string, string, error) {
 				c.cli, c.cod, c.encerrado = cl.String, co.String, et.Valid && et.Int64 == 6
 				cs = append(cs, c)
 			}
+		}
+		if err := rows.Err(); err != nil {
+			log.Printf("[banco] leitura interrompida em resolverProcesso: %v", err)
 		}
 		if len(cs) == 0 {
 			return 0, "", "", fmt.Errorf("não encontrei processo para a unidade %s", uc)
@@ -1297,6 +1301,9 @@ func montarEditarHistorico(db *sql.DB, p plano, idProc int64, cliente string) (*
 		if t := normComentario(l.texto); alvo != "" && (t == alvo || strings.Contains(t, alvo)) {
 			achadas = append(achadas, l)
 		}
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em montarEditarHistorico: %v", err)
 	}
 	onde := ""
 	if len(p.dataHist) >= 10 {

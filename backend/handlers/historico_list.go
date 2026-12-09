@@ -1,29 +1,29 @@
 package handlers
 
 import (
-    "net/http"
-    "strconv"
+	"net/http"
+	"strconv"
 
-    "ressarcimento-backend/database"
+	"ressarcimento-backend/database"
 
-    "github.com/gin-gonic/gin"
+	"github.com/gin-gonic/gin"
 )
 
 // HistoricoItemDTO representa um item de histórico padronizado
 type HistoricoItemDTO struct {
-    IDHistorico    int64  `json:"id_historico"`
-    ProcessoID     int64  `json:"id_processo"`
-    MailGraphMessageID string `json:"mail_graph_message_id,omitempty"`
-    UsuarioID      int64  `json:"id_usuario"`
-    UsuarioNome    string `json:"usuario_nome"`
-    StatusAnterior string `json:"status_anterior"`
-    StatusNovo     string `json:"status_novo"`
-    EtapaAnterior  string `json:"etapa_anterior"`
-    EtapaNova      string `json:"etapa_nova"`
-    SubEtapa       string `json:"sub_etapa"`
-    Tipo           string `json:"tipo_movimentacao"`
-    Quando         string `json:"data_movimentacao"`
-    Comentario     string `json:"comentario"`
+	IDHistorico        int64  `json:"id_historico"`
+	ProcessoID         int64  `json:"id_processo"`
+	MailGraphMessageID string `json:"mail_graph_message_id,omitempty"`
+	UsuarioID          int64  `json:"id_usuario"`
+	UsuarioNome        string `json:"usuario_nome"`
+	StatusAnterior     string `json:"status_anterior"`
+	StatusNovo         string `json:"status_novo"`
+	EtapaAnterior      string `json:"etapa_anterior"`
+	EtapaNova          string `json:"etapa_nova"`
+	SubEtapa           string `json:"sub_etapa"`
+	Tipo               string `json:"tipo_movimentacao"`
+	Quando             string `json:"data_movimentacao"`
+	Comentario         string `json:"comentario"`
 }
 
 // GET /api/v1/historico?limit=2000
@@ -35,13 +35,17 @@ type HistoricoItemDTO struct {
 // @Success 200 {array} HistoricoItemDTO
 // @Router /api/v1/historico [get]
 func HistoricoRecent(c *gin.Context) {
-    limStr := c.DefaultQuery("limit", "1000")
-    lim, _ := strconv.Atoi(limStr)
-    if lim <= 0 { lim = 1000 }
-    if lim > 5000 { lim = 5000 }
+	limStr := c.DefaultQuery("limit", "1000")
+	lim, _ := strconv.Atoi(limStr)
+	if lim <= 0 {
+		lim = 1000
+	}
+	if lim > 5000 {
+		lim = 5000
+	}
 
-    // Consulta básica ordenada por data/id desc
-    rows, err := queryGorm(database.GormDB_App, `
+	// Consulta básica ordenada por data/id desc
+	rows, err := queryGorm(database.GormDB_App, `
         SELECT
           h.id_historico,
           h.id_processo,
@@ -60,23 +64,25 @@ func HistoricoRecent(c *gin.Context) {
         LEFT JOIN DM_USUARIO u ON u.id_usuario = h.id_usuario_gestor
         ORDER BY h.data_movimentacao DESC, h.id_historico DESC
         LIMIT ?`, lim)
-    if err != nil {
-        c.JSON(http.StatusOK, []HistoricoItemDTO{})
-        return
-    }
-    defer rows.Close()
+	if err != nil {
+		c.JSON(http.StatusOK, []HistoricoItemDTO{})
+		return
+	}
+	defer rows.Close()
 
-    out := make([]HistoricoItemDTO, 0, lim)
-    for rows.Next() {
-        var it HistoricoItemDTO
-        if err := rows.Scan(
-            &it.IDHistorico, &it.ProcessoID, &it.MailGraphMessageID, &it.UsuarioID, &it.UsuarioNome,
-            &it.StatusAnterior, &it.StatusNovo, &it.EtapaAnterior, &it.EtapaNova, &it.SubEtapa,
-            &it.Tipo, &it.Quando, &it.Comentario,
-        ); err == nil {
-            out = append(out, it)
-        }
-    }
-    if out == nil { out = []HistoricoItemDTO{} }
-    c.JSON(http.StatusOK, out)
+	out := make([]HistoricoItemDTO, 0, lim)
+	for rows.Next() {
+		var it HistoricoItemDTO
+		if err := rows.Scan(
+			&it.IDHistorico, &it.ProcessoID, &it.MailGraphMessageID, &it.UsuarioID, &it.UsuarioNome,
+			&it.StatusAnterior, &it.StatusNovo, &it.EtapaAnterior, &it.EtapaNova, &it.SubEtapa,
+			&it.Tipo, &it.Quando, &it.Comentario,
+		); err == nil {
+			out = append(out, it)
+		}
+	}
+	if out == nil {
+		out = []HistoricoItemDTO{}
+	}
+	c.JSON(http.StatusOK, out)
 }

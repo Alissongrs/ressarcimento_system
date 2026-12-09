@@ -10,6 +10,7 @@ package empresas
 import (
 	"context"
 	"database/sql"
+	"log"
 	"strings"
 	"sync"
 	"time"
@@ -78,6 +79,9 @@ func carregar(ctx context.Context, db *sql.DB) []empresa {
 		e.nome = strings.TrimSpace(e.nome)
 		e.tokens = Tokens(e.nome)
 		l = append(l, e)
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em carregar: %v", err)
 	}
 	cache, cacheEm = l, time.Now()
 	return cache

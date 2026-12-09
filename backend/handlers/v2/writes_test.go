@@ -8,9 +8,9 @@ import (
 // P1-7: trava a fórmula de repasse (credito × percentual / 100), origem do bug de dinheiro.
 func TestCalcRepasse(t *testing.T) {
 	tests := []struct {
-		name           string
-		credito, pct   float64
-		want           float64
+		name         string
+		credito, pct float64
+		want         float64
 	}{
 		{"CLARO simples 25%", 1000, 25, 250},
 		{"CLARO dobro 40%", 1000, 40, 400},

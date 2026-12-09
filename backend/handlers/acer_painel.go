@@ -10,6 +10,7 @@ package handlers
 
 import (
 	"database/sql"
+	"log"
 	"net/http"
 	"sort"
 	"strconv"
@@ -72,6 +73,9 @@ func carregarRejeicoesAcer(db *sql.DB, ids []string) map[string]*Rejeicao {
 				}
 			}
 			r.Usuario, r.Em = usuario, em
+		}
+		if err := rows.Err(); err != nil {
+			log.Printf("[banco] leitura interrompida em carregarRejeicoesAcer: %v", err)
 		}
 		rows.Close()
 	}
@@ -185,6 +189,9 @@ func CalcularAcerPainel(db *sql.DB, sel map[string]bool) (*energiaResultado, err
 			if rows.Scan(&m.x.ID, &m.x.Distribuidora, &m.x.UC, &m.x.Mes, &m.kwh, &m.en, &m.x.Total, &m.x.Link) == nil {
 				metas[m.x.ID] = m
 			}
+		}
+		if err := rows.Err(); err != nil {
+			log.Printf("[banco] leitura interrompida em CalcularAcerPainel: %v", err)
 		}
 		rows.Close()
 	}

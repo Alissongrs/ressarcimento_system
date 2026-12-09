@@ -78,6 +78,9 @@ func dump(db *sql.DB) {
 			fmt.Printf("%s -> col_id=%v col_nome=%v\n", r.etapa, nullI64(r.colID), nullStr(r.colNome))
 		}
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em dump: %v", err)
+	}
 }
 
 func nullI64(v sql.NullInt64) interface{} {

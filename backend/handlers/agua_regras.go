@@ -18,6 +18,7 @@ package handlers
 import (
 	"database/sql"
 	"fmt"
+	"log"
 	"math"
 	"net/http"
 	"os"
@@ -271,6 +272,9 @@ func avaliarRegrasAgua(db *sql.DB, desde time.Time, empresas []int64) (*aguaRegr
 			fa05[[2]int64{emp, uc}] = append(fa05[[2]int64{emp, uc}], e)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em avaliarRegrasAgua: %v", err)
+	}
 	rows.Close()
 	// rejeitados com chave (desde 03/11/2026): não voltam nunca
 	rejeit := map[string]bool{}
@@ -283,6 +287,9 @@ func avaliarRegrasAgua(db *sql.DB, desde time.Time, empresas []int64) (*aguaRegr
 			if rr.Scan(&emp, &uc, &mes, &ficha) == nil {
 				rejeit[ficha+"|"+aguaChave(emp, uc, mes)] = true
 			}
+		}
+		if err := rr.Err(); err != nil {
+			log.Printf("[banco] leitura interrompida em avaliarRegrasAgua: %v", err)
 		}
 		rr.Close()
 	}

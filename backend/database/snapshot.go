@@ -125,6 +125,9 @@ func BackfillSnapshotIfEnabled(db *sql.DB) {
 				ids = append(ids, id)
 			}
 		}
+		if err := rows.Err(); err != nil {
+			log.Printf("[banco] leitura interrompida em func literal: %v", err)
+		}
 		if len(ids) == 0 {
 			log.Println("[snapshot] backfill: no missing snapshot rows")
 			return

@@ -9,6 +9,7 @@ import (
 	"archive/zip"
 	"database/sql"
 	"fmt"
+	"log"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -21,10 +22,10 @@ import (
 )
 
 type faturaUnidade struct {
-	id       int64
-	mes      string
-	link     string
-	numFat   string
+	id     int64
+	mes    string
+	link   string
+	numFat string
 }
 
 // faturasDaUnidade — faturas com link de uma unidade (numero_instalacao), opcional empresa.
@@ -48,6 +49,9 @@ func faturasDaUnidade(sqlDB *sql.DB, inst, empresa string) ([]faturaUnidade, err
 		if rows.Scan(&f.id, &f.mes, &f.link, &f.numFat) == nil {
 			out = append(out, f)
 		}
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em faturasDaUnidade: %v", err)
 	}
 	return out, nil
 }

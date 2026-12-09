@@ -130,6 +130,9 @@ func avisarAdmins(db *gorm.DB, msg string) {
 			ids = append(ids, id)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em avisarAdmins: %v", err)
+	}
 	rows.Close()
 	for _, id := range ids {
 		NotificarNoSistema(db, id, msg)
@@ -342,6 +345,9 @@ func ListarExecucoes(db *gorm.DB, idRotina int64, limite int) ([]Execucao, error
 			}
 		}
 		out = append(out, e)
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em ListarExecucoes: %v", err)
 	}
 	return out, nil
 }
@@ -633,6 +639,9 @@ func SincronizarEmails(db *gorm.DB, de, ate time.Time) ResultadoSync {
 			lista = append(lista, e)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em SincronizarEmails: %v", err)
+	}
 	rows.Close()
 	for _, e := range lista {
 		res.Analisados++
@@ -724,6 +733,9 @@ func DespacharLembretes() {
 			l = append(l, x)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em DespacharLembretes: %v", err)
+	}
 	rows.Close()
 	for _, x := range l {
 		// marca antes de enviar: se o e-mail falhar, não fica reenviando a cada minuto; e só quem
@@ -772,6 +784,9 @@ func HistoricoUsuario(db *gorm.DB, idUsuario int64, limite int) ([]Evento, error
 			e.IDRotina = &v
 		}
 		out = append(out, e)
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em HistoricoUsuario: %v", err)
 	}
 	return out, nil
 }

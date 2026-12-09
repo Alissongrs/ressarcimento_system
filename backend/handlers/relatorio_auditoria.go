@@ -3,6 +3,7 @@ package handlers
 import (
 	"database/sql"
 	"fmt"
+	"log"
 	"sort"
 	"strings"
 )
@@ -25,7 +26,7 @@ type RelAudMes struct {
 	FaturasAnalisadas    int            `json:"faturas_analisadas"`
 	Apontados            int            `json:"apontados"`
 	ApontadosPorFicha    map[string]int `json:"apontados_por_ficha"`
-	Processo             int            `json:"processo"`       // virou processo
+	Processo             int            `json:"processo"` // virou processo
 	ProcessoPorFicha     map[string]int `json:"processo_por_ficha"`
 	Descartado           int            `json:"descartado"`     // rejeitado
 	EmRequisicao         int            `json:"em_requisicao"`  // requisição aberta (sem processo/descarte)
@@ -103,11 +104,11 @@ func ucInSet(set map[string]bool, s string) bool {
 }
 
 type relAcc struct {
-	fat, apont             int
-	proc, desc, emReq, nao int
-	apontF, procF          map[string]int
+	fat, apont              int
+	proc, desc, emReq, nao  int
+	apontF, procF           map[string]int
 	apontEstSum, procEstSum float64
-	apontEstN, procEstN    int
+	apontEstN, procEstN     int
 }
 
 func newRelAcc() *relAcc { return &relAcc{apontF: map[string]int{}, procF: map[string]int{}} }
@@ -176,6 +177,9 @@ func RelatorioAuditoria(sqlDB *sql.DB, iniISO, fimISO string) (*RelAuditoria, er
 			if rows.Scan(&id) == nil {
 				descSet[id] = true
 			}
+		}
+		if err := rows.Err(); err != nil {
+			log.Printf("[banco] leitura interrompida em RelatorioAuditoria: %v", err)
 		}
 		rows.Close()
 	}
@@ -276,6 +280,9 @@ func RelatorioAuditoria(sqlDB *sql.DB, iniISO, fimISO string) (*RelAuditoria, er
 				a.nao++
 			}
 		}
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em RelatorioAuditoria: %v", err)
 	}
 
 	return &RelAuditoria{

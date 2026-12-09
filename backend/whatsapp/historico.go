@@ -121,6 +121,9 @@ func rodarBusca(c *whatsmeow.Client, soChat string) {
 			convs = append(convs, cv)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em rodarBusca: %v", err)
+	}
 	rows.Close()
 	progMu.Lock()
 	prog.Total = len(convs)

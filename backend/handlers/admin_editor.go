@@ -88,7 +88,7 @@ func AdminEditProcesso(c *gin.Context) {
 				snippet = snippet[:400] + "..."
 			}
 			_ = snippet // usado apenas em log interno
-		c.JSON(http.StatusBadRequest, gin.H{"error": "payload inválido"})
+			c.JSON(http.StatusBadRequest, gin.H{"error": "payload inválido"})
 			return
 		}
 	} else {

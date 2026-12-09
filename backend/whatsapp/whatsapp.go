@@ -29,7 +29,6 @@ import (
 	"time"
 
 	"ressarcimento-backend/database"
-	"ressarcimento-backend/rotinas"
 
 	"github.com/skip2/go-qrcode"
 	"go.mau.fi/whatsmeow"
@@ -459,10 +458,8 @@ func gravarRecebida(v *events.Message, alertar bool) bool {
 	if midiaDe(v.Message) != nil {
 		go baixarAnexo(string(info.ID), info, v.Message)
 	}
-	// mensagem nova (não repetida), de outra pessoa, em conversa direta → alerta na tela
-	if alertar && n == 1 && !info.IsFromMe && !info.IsGroup && tipo != "reação" {
-		avisarNovaMensagem(chat, chatNome, texto, tipo)
-	}
+	// 09/12/2026: mensagem recebida não gera mais aviso na tela (pedido do usuário) — ela fica em WhatsApp › Conversas.
+	_ = alertar
 	return n == 1
 }
 
@@ -550,43 +547,6 @@ func nullZero(n int64) any {
 	}
 	return n
 }
-
-// avisarNovaMensagem: alerta na tela dos admins quando chega mensagem de alguém no número do departamento.
-// No máximo um alerta por conversa a cada 30 min, para não lotar a tela numa conversa longa.
-func avisarNovaMensagem(chat types.JID, nome, texto, tipo string) {
-	gdbGorm := database.GormDB_App
-	if gdbGorm == nil {
-		return
-	}
-	mu.Lock()
-	ult, ok := ultimoAviso[chat.String()]
-	if ok && time.Since(ult) < 30*time.Minute {
-		mu.Unlock()
-		return
-	}
-	ultimoAviso[chat.String()] = time.Now()
-	mu.Unlock()
-
-	quem := nome
-	if quem == "" {
-		quem = "+" + chat.User
-	}
-	trecho := texto
-	if tipo != "texto" {
-		trecho = strings.TrimSpace(tipo + " " + texto)
-	}
-	if r := []rune(trecho); len(r) > 120 {
-		trecho = string(r[:120]) + "…"
-	}
-	msg := fmt.Sprintf("WhatsApp do departamento — nova mensagem de %s: %s (ver em WhatsApp › Conversas)", quem, trecho)
-	var ids []int64
-	_ = gdbGorm.Raw("SELECT id_usuario FROM DM_USUARIO WHERE usuario_ativo = 1 AND perfil = 'admin'").Scan(&ids).Error
-	for _, id := range ids {
-		rotinas.NotificarNoSistema(gdbGorm, id, msg)
-	}
-}
-
-var ultimoAviso = map[string]time.Time{}
 
 // ── grupo dos avisos ────────────────────────────────────────────────────────
 

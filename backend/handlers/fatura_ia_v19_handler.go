@@ -298,11 +298,11 @@ func extrairDadosEstruturadosV19(resposta string) map[string]any {
 // veredictoV19 é o resumo estruturado extraído da resposta do prompt v19:
 // se o caso é apontado (CONFIRMADO) e o ressarcimento estimado em R$.
 type veredictoV19 struct {
-	Apontado             bool    `json:"apontado"`
-	Decisao              string  `json:"decisao"`
+	Apontado              bool    `json:"apontado"`
+	Decisao               string  `json:"decisao"`
 	RessarcimentoEstimado float64 `json:"ressarcimento_estimado"`
-	PercentualRess       float64 `json:"percentual_ressarcimento"`
-	Confianca            int     `json:"confianca"`
+	PercentualRess        float64 `json:"percentual_ressarcimento"`
+	Confianca             int     `json:"confianca"`
 }
 
 var (

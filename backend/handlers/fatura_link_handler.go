@@ -93,13 +93,13 @@ func BuscarLinkFaturaSgeeasy(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{
-		"uc":            uc.String,
-		"periodo":       periodo,
-		"mes_ref":       mesRef.String,
-		"uid":           uid.String,
-		"cod_empresa":   cod.Int64,
-		"razao_social":  razao.String,
-		"link":          link.String,
+		"uc":           uc.String,
+		"periodo":      periodo,
+		"mes_ref":      mesRef.String,
+		"uid":          uid.String,
+		"cod_empresa":  cod.Int64,
+		"razao_social": razao.String,
+		"link":         link.String,
 	})
 }
 
@@ -140,13 +140,13 @@ func BuscarDadosUCSgeeasy(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{
-		"uc":               uc.String,
-		"razao_social":     razao.String,
-		"cliente":          razao.String,
-		"concessionaria":   conc.String,
-		"cod_empresa":      cod.Int64,
-		"ultimo_mes_ref":   mesRef.String,
-		"ultimo_link":      link.String,
-		"uid":              uid.String,
+		"uc":             uc.String,
+		"razao_social":   razao.String,
+		"cliente":        razao.String,
+		"concessionaria": conc.String,
+		"cod_empresa":    cod.Int64,
+		"ultimo_mes_ref": mesRef.String,
+		"ultimo_link":    link.String,
+		"uid":            uid.String,
 	})
 }

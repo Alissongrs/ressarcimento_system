@@ -18,6 +18,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"log"
 	"math"
 	"net/http"
 	"regexp"
@@ -101,6 +102,9 @@ func selecaoRegras(db *sql.DB, conjunto string) (map[string]bool, bool) {
 				sel[c] = true
 			}
 		}
+		if err := rows.Err(); err != nil {
+			log.Printf("[banco] leitura interrompida em selecaoRegras: %v", err)
+		}
 		rows.Close()
 		var n int
 		_ = db.QueryRow(`SELECT COUNT(*) FROM DM_REGRAS_CONJUNTO WHERE conjunto = ?`, conjunto).Scan(&n)
@@ -123,6 +127,9 @@ func catalogoRegras(db *sql.DB) []fichaRegra {
 			if rows.Scan(&f.Codigo, &f.Ordem, &f.Nome, &f.Grupo) == nil {
 				out = append(out, f)
 			}
+		}
+		if err := rows.Err(); err != nil {
+			log.Printf("[banco] leitura interrompida em catalogoRegras: %v", err)
 		}
 		rows.Close()
 	}
@@ -293,7 +300,7 @@ type uFat struct {
 	rtc, rtp, kMedidor, kTecKWh float64
 	// F63 (regras_enquadramento.go): usina (pasta), titular, potência de geração e a modalidade GD impressa
 	usina, titCNPJ, modGD string
-	potGer               float64
+	potGer                float64
 	// conf (17/11/2026, worker/engine/confirmacao.py → FDE.confianca_json): por coluna, quantas fontes independentes
 	// confirmam o valor (extrator, física da fatura, itens, histórico, dígito verificador, origem sgeeasy, fatura
 	// anterior da UC). nil = base sem essa informação (vale o comportamento antigo: `extraida` rebaixa para ALERTA).
@@ -370,6 +377,9 @@ func carregarFaturasUsinasOnde(db *sql.DB, onde string, args ...any) (map[string
 			fats[f.id] = f
 		}
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em carregarFaturasUsinasOnde: %v", err)
+	}
 	rows.Close()
 	ir, err := db.Query(`SELECT i.id_fatura, COALESCE(i.descricao,''), COALESCE(i.componente,''), COALESCE(i.posto,''),
 		COALESCE(i.unidade,''), i.quantidade_faturada, i.tarifa_com_tributos, i.valor, i.tarifa_sem_tributos
@@ -384,6 +394,9 @@ func carregarFaturasUsinasOnde(db *sql.DB, onde string, args ...any) (map[string
 		if ir.Scan(&id, &x.desc, &x.comp, &x.posto, &x.unid, &x.qtd, &x.tarifa, &x.valor, &x.tsem) == nil && fats[id] != nil {
 			fats[id].itens = append(fats[id].itens, x)
 		}
+	}
+	if err := ir.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em carregarFaturasUsinasOnde: %v", err)
 	}
 	ir.Close()
 	mr, err := db.Query(`SELECT m.id_fatura, COALESCE(m.grandeza,''), COALESCE(m.posto,''), COALESCE(m.medidor,''),
@@ -401,6 +414,9 @@ func carregarFaturasUsinasOnde(db *sql.DB, onde string, args ...any) (map[string
 			fats[id].meds = append(fats[id].meds, x)
 		}
 	}
+	if err := mr.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em carregarFaturasUsinasOnde: %v", err)
+	}
 	mr.Close()
 	gr, err := db.Query(`SELECT g.id_fatura, COALESCE(g.tipo,''), COALESCE(g.posto,''), g.kwh, COALESCE(g.ref_expiracao,''),
 		COALESCE(g.mes_ref,''), COALESCE(g.rotulo,'')
@@ -415,6 +431,9 @@ func carregarFaturasUsinasOnde(db *sql.DB, onde string, args ...any) (map[string
 		if gr.Scan(&id, &x.tipo, &x.posto, &x.kwh, &x.ref, &x.mes, &x.rotulo) == nil && fats[id] != nil {
 			fats[id].gd = append(fats[id].gd, x)
 		}
+	}
+	if err := gr.Err(); err != nil {
+		log.Printf("[banco] leitura interrompida em carregarFaturasUsinasOnde: %v", err)
 	}
 	gr.Close()
 	for _, f := range fats {

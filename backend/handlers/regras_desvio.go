@@ -37,17 +37,17 @@ const (
 	// concessionária estima o mínimo por muitos meses e depois faz uma leitura
 	// única cobrando tudo acumulado. Reduz falso positivo do F03 original (94%)
 	// porque exige o par piso-longo + pico-após.
-	F03BPisoMinSeq = 10  // nº de meses seguidos no piso ANTES do catch-up
-	F03BJanelaPos  = 3   // pico deve vir dentro dessa janela após a sequência de piso
+	F03BPisoMinSeq = 10 // nº de meses seguidos no piso ANTES do catch-up
+	F03BJanelaPos  = 3  // pico deve vir dentro dessa janela após a sequência de piso
 	// F03B leitura-confirmado (17/07/2026) — CERTEZA pelo medidor: um run de meses
 	// faturados no piso onde o MEDIDOR NÃO ANDOU (leit_atu≈leit_ant = estimado),
 	// fechado por um mês de catch-up com leitura real (delta grande) = faturamento
 	// pela média com prova física. Independe de base anterior (pega UC piso-desde-o-início).
-	F03BFloorMax    = 100.0 // mês faturado <= isso = piso/estimado
-	F03BMeterStill  = 20.0  // avanço do medidor <= isso no mês = medidor não lido (estimado)
-	F03BMinRunLeit  = 3     // meses de (piso + medidor parado) p/ configurar estimativa
-	F03BCatchupMin  = 300.0 // catch-up: mês com delta do medidor >= isso (leitura real recuperando)
-	F05TolUnid  = 2.0   // tolerância de 2 unidades na continuidade de leitura
+	F03BFloorMax   = 100.0 // mês faturado <= isso = piso/estimado
+	F03BMeterStill = 20.0  // avanço do medidor <= isso no mês = medidor não lido (estimado)
+	F03BMinRunLeit = 3     // meses de (piso + medidor parado) p/ configurar estimativa
+	F03BCatchupMin = 300.0 // catch-up: mês com delta do medidor >= isso (leitura real recuperando)
+	F05TolUnid     = 2.0   // tolerância de 2 unidades na continuidade de leitura
 	// Teto de sanidade do consumo por posto (kWh/mês). Acima disso = lixo de
 	// extração (ex.: leitura concatenada caindo no campo consumo — id 273383
 	// Energisa RO: 72 trilhões). Nenhuma UC real chega perto de 1 bilhão de kWh/mês.
@@ -72,22 +72,22 @@ type PostoLeitura struct {
 // FaturaDesvio — tudo que o motor precisa de UMA fatura pra avaliar as 5 regras.
 // O backend preenche a partir das colunas da FATURA_DADOS_EXTRAIDOS + histórico.
 type FaturaDesvio struct {
-	ID             int64
-	UC             string
-	Concessionaria string
-	Segmento       string // posto principal do consumo p/ F02/F04 (ex "FP")
-	Medidor        string
-	MedidorAnt     string  // medidor da fatura anterior (mesma UC/seg)
+	ID                int64
+	UC                string
+	Concessionaria    string
+	Segmento          string // posto principal do consumo p/ F02/F04 (ex "FP")
+	Medidor           string
+	MedidorAnt        string  // medidor da fatura anterior (mesma UC/seg)
 	LeitAnteriorAtual float64 // leitura ANTERIOR registrada na fatura ATUAL  (p/ F05)
 	LeitAtualAnterior float64 // leitura ATUAL registrada na fatura ANTERIOR  (p/ F05)
-	Postos         []PostoLeitura
+	Postos            []PostoLeitura
 
 	// agregados de histórico (calculados pelo backend antes de chamar)
-	ConsumoAtual    float64   // consumo do segmento na fatura atual (p/ F02/F04)
-	MediaHistorica  float64   // média dos últimos até 12 meses (> 50 kWh)
-	BaseMeses       int       // nº de meses válidos na base
-	Ultimas4Iguais  bool      // F03: 4 faturas anteriores idênticas (>0) E mês atual quebra a sequência pra cima (catch-up)
-	MesConsecutivo  bool      // F05: a fatura anterior é o mês IMEDIATAMENTE anterior (sem buraco no histórico)
+	ConsumoAtual   float64 // consumo do segmento na fatura atual (p/ F02/F04)
+	MediaHistorica float64 // média dos últimos até 12 meses (> 50 kWh)
+	BaseMeses      int     // nº de meses válidos na base
+	Ultimas4Iguais bool    // F03: 4 faturas anteriores idênticas (>0) E mês atual quebra a sequência pra cima (catch-up)
+	MesConsecutivo bool    // F05: a fatura anterior é o mês IMEDIATAMENTE anterior (sem buraco no histórico)
 
 	// F05 — confiabilidade das leituras (preenchido pelo backend). Só aponta
 	// quebra de continuidade se as leituras das DUAS faturas (atual e anterior)
@@ -148,10 +148,10 @@ type ResultadoDesvio struct {
 	// o próprio histórico da UC. "ELEVADO_REAL" (acima do histórico e sem padrão sazonal),
 	// "DENTRO_DO_HISTORICO" (já atingiu esse patamar antes), "SAZONAL" (mesmo mês de outros
 	// anos é alto — safra/entressafra). Ajuda o analista a triar; o front mostra o rótulo.
-	ClassificacaoHistorico string `json:"classificacao_historico"`
-	Detalhamento    []string `json:"detalhamento"`   // texto por ficha (vai pro prompt/front)
-	PostosF01       []string `json:"postos_f01"`     // postos que divergiram em F01
-	LeituraSuspeita bool     `json:"leitura_suspeita"` // F01 calc >50% off = leitura corrompida na extração (não é erro de fatura)
+	ClassificacaoHistorico string   `json:"classificacao_historico"`
+	Detalhamento           []string `json:"detalhamento"`     // texto por ficha (vai pro prompt/front)
+	PostosF01              []string `json:"postos_f01"`       // postos que divergiram em F01
+	LeituraSuspeita        bool     `json:"leitura_suspeita"` // F01 calc >50% off = leitura corrompida na extração (não é erro de fatura)
 	// DetalhesF01: a "conta" de cada posto que disparou F01 — o front MOSTRA isso
 	// (constante, leituras, calc vs faturado) + oferece o print da fatura p/ conferência humana.
 	DetalhesF01 []DetalheFormulaF01 `json:"detalhes_f01"`
@@ -165,12 +165,12 @@ type DetalheFormulaF01 struct {
 	Posto           string  `json:"posto"`
 	LeituraAnterior float64 `json:"leitura_anterior"`
 	LeituraAtual    float64 `json:"leitura_atual"`
-	Constante       float64 `json:"constante"`            // K
-	CalcSemPerda    float64 `json:"calc_sem_perda"`       // |atu-ant| × K
-	CalcComPerda    float64 `json:"calc_com_perda"`       // × 1,025
+	Constante       float64 `json:"constante"`      // K
+	CalcSemPerda    float64 `json:"calc_sem_perda"` // |atu-ant| × K
+	CalcComPerda    float64 `json:"calc_com_perda"` // × 1,025
 	ConsumoFaturado float64 `json:"consumo_faturado"`
-	DivergenciaPct  float64 `json:"divergencia_pct"`      // menor div (%) vs faturado
-	RequerPrint     bool    `json:"requer_print"`         // F01 é duvidoso → front oferece print da fatura
+	DivergenciaPct  float64 `json:"divergencia_pct"` // menor div (%) vs faturado
+	RequerPrint     bool    `json:"requer_print"`    // F01 é duvidoso → front oferece print da fatura
 }
 
 // ---- Avaliação das regras (puras, sem banco) --------------------------------
