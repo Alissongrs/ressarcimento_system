@@ -180,7 +180,8 @@ func SetupRouter(gdb *gorm.DB) *gin.Engine {
 	r.Use(middleware.Gzip())
 
 	// Arquivos estÃ¡ticos
-	r.Static("/uploads", "./uploads")
+	// 09/12/2026: /uploads exige login (cookie auth_token ou ?token=); antes qualquer um com o link baixava o arquivo
+	r.Group("/uploads", middleware.AuthOrQueryToken()).Static("/", "./uploads")
 
 	// ===== SSE pÃºblicas (aliases DEV) =====
 	// Aceitam ?token= porque EventSource nÃ£o envia Authorization
@@ -246,11 +247,7 @@ func SetupRouter(gdb *gorm.DB) *gin.Engine {
 		// /uc/:numero, /uc/:numero/faturas e /faturas-uc movidos para authRequired
 		// (segurança: expunham razão social/CNPJ/endereço/link de fatura a chamadas anônimas)
 
-		// Faturas Implantadas (por id_uc)
-		apiV1.GET("/faturas-implantadas", handlers.GetFaturasImplantadasByIdUC)
-		apiV1.GET("/faturas-implantadas/count", handlers.CountFaturasImplantadasByIdUC)
-		apiV1.GET("/faturas-implantadas/meses", handlers.GetFaturasImplantadasMeses)
-		apiV1.GET("/faturas-implantadas/todas", handlers.GetFaturasImplantadasAllByIdUC)
+		// Faturas Implantadas: movidas para authRequired em 09/12/2026 (eram públicas)
 
 		apiV1.GET("/departamentos", handlers.GetDepartamentos)
 
@@ -258,6 +255,12 @@ func SetupRouter(gdb *gorm.DB) *gin.Engine {
 		authRequired := apiV1.Group("/")
 		authRequired.Use(middleware.AuthMiddleware())
 		{
+			// Faturas Implantadas (por id_uc) — exigem login desde 09/12/2026
+			authRequired.GET("/faturas-implantadas", handlers.GetFaturasImplantadasByIdUC)
+			authRequired.GET("/faturas-implantadas/count", handlers.CountFaturasImplantadasByIdUC)
+			authRequired.GET("/faturas-implantadas/meses", handlers.GetFaturasImplantadasMeses)
+			authRequired.GET("/faturas-implantadas/todas", handlers.GetFaturasImplantadasAllByIdUC)
+
 			// /historico (geral) e /requisicoes/historico (alias) movidos para adminOnly abaixo —
 			// só admin tem acesso à página Histórico global
 
@@ -272,6 +275,8 @@ func SetupRouter(gdb *gorm.DB) *gin.Engine {
 			authRequired.POST("/solicitacoes/interpretar", handlers.InterpretarSolicitacao)
 			authRequired.POST("/chat/interpretar", handlers.InterpretarChat)            // camada OpenAI: intenção + pedido reescrito c/ contexto (não grava)
 			authRequired.GET("/chat/interpretacoes", handlers.ListarInterpretacoesChat) // o que a camada OpenAI entendeu (só aprovador)
+			authRequired.POST("/tempos-telas", handlers.RegistrarTemposTelas)           // tempo de carga das telas (navegador)
+			authRequired.GET("/tempos-telas/resumo", handlers.ResumoTemposTelas)        // telas mais lentas (só aprovador)
 			authRequired.GET("/solicitacoes/sou-aprovador", handlers.SouAprovador)
 			authRequired.GET("/solicitacoes/paradas", handlers.ListarSolicitacoesParadas) // parados >24h, erro, reprovados (Tarefas do sistema)
 			authRequired.GET("/solicitacoes", handlers.ListarSolicitacoes)
@@ -876,19 +881,20 @@ func SetupRouter(gdb *gorm.DB) *gin.Engine {
 			})
 		})
 
-		api.POST("/register", handlers.Register)
-		api.POST("/login", handlers.Login)
+		// 09/12/2026: mesmo limite por endereço do /api/v1 (antes a rota antiga contornava o limite)
+		api.POST("/register", middleware.AuthRateLimit(), handlers.Register)
+		api.POST("/login", middleware.AuthRateLimit(), handlers.Login)
 		api.POST("/logout", handlers.Logout)
 
 		// /uc/:numero e /uc/:numero/faturas movidos para o grupo autenticado abaixo
 		api.GET("/departamentos", handlers.GetDepartamentos)
 
-		api.PUT("/alertas/:id", handlers.UpdateAlerta)
-		api.DELETE("/alertas/:id", handlers.DeleteAlerta)
-
 		authRequired := api.Group("/")
 		authRequired.Use(middleware.AuthMiddleware())
 		{
+			// 09/12/2026: alterar/apagar alerta exigem login (eram públicas na rota antiga /api)
+			authRequired.PUT("/alertas/:id", handlers.UpdateAlerta)
+			authRequired.DELETE("/alertas/:id", handlers.DeleteAlerta)
 			// /historico e /requisicoes/historico movidos para adminOnly (legado também)
 			authRequired.POST("/requisicoes", handlers.CreateRequisicaoPersist)
 			authRequired.GET("/requisicoes/departamento", handlers.GetRequisicoesDepartamento)

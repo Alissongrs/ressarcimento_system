@@ -383,6 +383,20 @@ func runAdditiveMigrations(db *sql.DB) error {
 	addColumnIfMissing(db, "FT_RELATORIO_PRIORIZACAO", "observacao", "VARCHAR(1000) NULL")
 	// 09/12/2026: o que a camada OpenAI entendeu de cada frase dos chats (intenção, pedido reescrito, filtros),
 	// para achar frase que cai no caminho errado e virar caso de teste (frontend/src/lib/chatRoteamento.test.js).
+	// 09/12/2026: tempo de carga das telas medido no navegador (handlers/tempos_telas.go). Log: só INSERT/SELECT.
+	createTableIfNotExists(db, "FT_TEMPOS_TELAS", `
+		CREATE TABLE IF NOT EXISTS FT_TEMPOS_TELAS (
+		  id          BIGINT       AUTO_INCREMENT PRIMARY KEY,
+		  id_usuario  INT          NULL,
+		  tela        VARCHAR(60)  NOT NULL,
+		  aba         VARCHAR(60)  NOT NULL DEFAULT '',
+		  ms          INT          NOT NULL,
+		  ok          TINYINT(1)   NOT NULL DEFAULT 1,
+		  criado_em   DATETIME     NOT NULL,
+		  KEY idx_tempos_telas_criado (criado_em),
+		  KEY idx_tempos_telas_tela (tela, aba)
+		) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`)
+
 	createTableIfNotExists(db, "FT_CHAT_INTERPRETACOES", `
 		CREATE TABLE IF NOT EXISTS FT_CHAT_INTERPRETACOES (
 		  id                 INT          AUTO_INCREMENT PRIMARY KEY,

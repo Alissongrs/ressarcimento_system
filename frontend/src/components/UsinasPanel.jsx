@@ -6,6 +6,7 @@ import { abrirDossie } from './dossieApontamento';
 import { useCarteira, dividirCarteira, casaBusca, BarraBusca, CelulaProcesso } from './carteira';
 import Paginacao from './Paginacao';
 import { paginar } from '../lib/paginacao';
+import { medirTela } from '../lib/tempoTela';
 
 // ⚡ Auditoria das faturas das USINAS (Thopen) — aba dentro de /analise-desvio.
 // Somente leitura: o backend aplica SÓ as regras marcadas no botão Regras (o motor F01–F05 só se marcado)
@@ -287,13 +288,17 @@ export default function UsinasPanel() {
   const carregar = useCallback(async (refresh) => {
     setLoading(true);
     setErro('');
+    const fim = medirTela('auditoria', 'usinas');
+    let ok = false;
     try {
       const { data } = await apiClient.get('/api/v1/usinas/apontamentos', { params: refresh ? { refresh: 1 } : {} });
       setDados(data);
+      ok = true;
     } catch (e) {
       setErro(e?.response?.data?.error || e.message);
     } finally {
       setLoading(false);
+      fim(ok);
     }
   }, []);
   useEffect(() => { carregar(false); }, [carregar]);

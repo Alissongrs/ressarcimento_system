@@ -18,6 +18,7 @@ import { useCarteira, CelulaProcesso } from '../components/carteira';
 import './controleProcessosV2.css'; // design system cpv2 (mesmo visual do Controle de Processos)
 // Reaproveita a linguagem visual do "Controle de Processos" (classes cpv2-*)
 // usadas pelo ModalFaturaMontada. Só importamos o css — não editamos nada nele.
+import { medirTela } from '../lib/tempoTela';
 import './controleProcessosV2.css';
 
 /* ────────────────────────────────────────────────────────────────────────────
@@ -2554,6 +2555,8 @@ export default function AnaliseDesvio() {
   // Carrega rows ao mudar tab/ficha/filtros — fonte: FATURA_DADOS_EXTRAIDOS via /fde-analise
   const reload = useCallback(async () => {
     setLoading(true); setError('');
+    const fimMedicao = medirTela('auditoria', tab); // lib/tempoTela.js
+    let medicaoOk = false;
     try {
       // ⭐ FRC_MODE: fonte = Faturas_Registradas_Cache (sgeeasy) via /desvio/frc.
       // "todos" traz todas empresas de uma vez (backend remove filtro Cod_Empresa).
@@ -2575,6 +2578,7 @@ export default function AnaliseDesvio() {
         if (filtros.periodoIni) data = data.filter(r => String(r.Mes_Ref ?? '') >= filtros.periodoIni);
         if (filtros.periodoFim) data = data.filter(r => String(r.Mes_Ref ?? '') <= filtros.periodoFim);
         setRows(data);
+        medicaoOk = true;
         return;
       }
 
@@ -2614,6 +2618,7 @@ export default function AnaliseDesvio() {
         if (filtros.periodoFim) data = data.filter(r => String(r.Mes_Ref ?? '') <= filtros.periodoFim);
         setRawCount(data.length);
         setRows(data);
+        medicaoOk = true;
         return;
       }
 
@@ -2712,11 +2717,13 @@ export default function AnaliseDesvio() {
       // (casados à fatura do FDE por uid). Apontamentos = só motor FDE.
 
       setRows(data);
+      medicaoOk = true;
     } catch (e) {
       setError(e?.response?.data?.error || 'Falha ao carregar faturas.');
       setRows([]);
     } finally {
       setLoading(false);
+      fimMedicao(medicaoOk);
     }
   }, [tab, ficha, filtros, empresaSelecionada, limitAtual, segmento, fichaSel, pageServidor, carregaTudo, clientPag]);
 

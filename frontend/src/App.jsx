@@ -61,6 +61,14 @@ import FloatingEmailComposer from './components/FloatingEmailComposer.jsx';
 import { SureMark } from './components/SureLogo.jsx';
 import GlobalChatWidget from './components/GlobalChatWidget.jsx';
 import InformativoModal from './components/InformativoModal.jsx';
+import apiClient from './services/apiClient.js';
+import { configurarEnvio, descarregar } from './lib/tempoTela.js';
+
+// Tempo de carga das telas (lib/tempoTela.js): envia em lote e, ao sair da aba do navegador, manda o que faltou.
+configurarEnvio((medicoes) => apiClient.post('/api/v1/tempos-telas', { medicoes }));
+if (typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') descarregar(); });
+}
 import { EmailComposeProvider } from './context/EmailComposeContext.jsx';
 
 // Pages

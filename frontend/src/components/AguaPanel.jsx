@@ -3,6 +3,7 @@ import apiClient from '../services/apiClient';
 import { useCarteira, dividirCarteira, casaBusca, BarraBusca, CelulaProcesso } from './carteira';
 import Paginacao from './Paginacao';
 import { paginar } from '../lib/paginacao';
+import { medirTela } from '../lib/tempoTela';
 import {
   ResponsiveContainer, ComposedChart, Bar, XAxis, YAxis, Tooltip, ReferenceLine, Cell, CartesianGrid,
 } from 'recharts';
@@ -81,6 +82,8 @@ export default function AguaPanel({ admin = false }) {
 
   async function carregar() {
     setLoading(true); setErro('');
+    const fim = medirTela('auditoria', 'agua');
+    let ok = false;
     try {
       const params = empresa !== 'todos' ? { empresa } : {};
       if (admin && todos) params.todos = 1;
@@ -91,9 +94,10 @@ export default function AguaPanel({ admin = false }) {
       ]);
       setResumo(r1.data);
       setRows(r2.data?.faturas || []);
+      ok = true;
     } catch (e) {
       setErro(e?.response?.data?.error || 'Falha ao carregar faturas de água.');
-    } finally { setLoading(false); }
+    } finally { setLoading(false); fim(ok); }
   }
   useEffect(() => { carregar();   }, [empresa, todos]);
 

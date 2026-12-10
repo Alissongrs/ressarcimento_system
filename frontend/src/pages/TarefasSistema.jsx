@@ -10,6 +10,7 @@ import BaixarExtensao from '../components/BaixarExtensao.jsx';
 import CartaoDivergencias from './tarefas/CartaoDivergencias.jsx';
 import CartaoPedidosParados from './tarefas/CartaoPedidosParados.jsx';
 import CartaoInterpretacoesChat from './tarefas/CartaoInterpretacoesChat.jsx';
+import CartaoTemposTelas from './tarefas/CartaoTemposTelas.jsx';
 import CartaoRotinas from './tarefas/CartaoRotinas.jsx';
 
 const card = { borderColor: 'var(--border)', background: 'var(--card)' };
@@ -369,6 +370,7 @@ export default function TarefasSistema() {
             ))}
             <CartaoPedidosParados />
             <CartaoInterpretacoesChat />
+            <CartaoTemposTelas />
             <CartaoDivergencias />
             <CartaoRotinas />
           </div>

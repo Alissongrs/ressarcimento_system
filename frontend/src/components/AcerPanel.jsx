@@ -7,6 +7,7 @@ import ModalFaturaMontada from './ModalFaturaMontada';
 import { RegrasModal } from './UsinasPanel';
 import Paginacao from './Paginacao';
 import { paginar } from '../lib/paginacao';
+import { medirTela } from '../lib/tempoTela';
 
 // 🅰️ Aba ACER (empresa 2028) — dentro de /analise-desvio.
 // Fonte: FATURA_ACER_DADOS_EXTRAIDOS (normalizador JSON). Mesmo motor F01–F05 do resto,
@@ -147,14 +148,17 @@ export default function AcerPanel() {
     const params = { limit: 1000 }; // teto do servidor; a tela mostra 30 por página (09/12/2026)
     if (ficha) params.ficha = ficha;
     if (dist.trim()) params.dist = dist.trim();
+    const fim = medirTela('auditoria', 'acer_antiga');
     Promise.all([
       apiClient.get('/api/v1/acer/resumo'),
       apiClient.get('/api/v1/acer/apontamentos', { params }),
     ]).then(([r1, r2]) => {
+      fim(true);
       if (!vivo) return;
       setResumo(r1.data);
       setRows(r2.data?.rows || []);
     }).catch((e) => {
+      fim(false);
       if (!vivo) return;
       setErro(e?.response?.data?.error || 'Falha ao carregar dados da Acer.');
     }).finally(() => { if (vivo) setLoading(false); });

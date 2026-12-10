@@ -89,6 +89,28 @@ func swaggerRotaPost_api_v1_chat_interpretar() {}
 // @Router /api/v1/chat/interpretacoes [get]
 func swaggerRotaGet_api_v1_chat_interpretacoes() {}
 
+// @Summary Navegador
+// @Description Qualquer usuário autenticado. Handler: navegador.
+// @Tags tempos-telas
+// @Accept json
+// @Produce json
+// @Param body body object false "Corpo da requisição (JSON)"
+// @Security BearerAuth
+// @Success 200 {object} map[string]interface{}
+// @Failure 401 {object} map[string]string
+// @Router /api/v1/tempos-telas [post]
+func swaggerRotaPost_api_v1_tempos_telas() {}
+
+// @Summary Aprovador
+// @Description Qualquer usuário autenticado. Handler: aprovador.
+// @Tags tempos-telas
+// @Produce json
+// @Security BearerAuth
+// @Success 200 {object} map[string]interface{}
+// @Failure 401 {object} map[string]string
+// @Router /api/v1/tempos-telas/resumo [get]
+func swaggerRotaGet_api_v1_tempos_telas_resumo() {}
+
 // @Summary Sou aprovador
 // @Description Qualquer usuário autenticado. Handler: handlers.SouAprovador.
 // @Tags Solicitações

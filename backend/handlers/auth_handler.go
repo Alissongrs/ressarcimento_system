@@ -5,9 +5,11 @@ import (
 	"crypto/sha256"
 	"database/sql"
 	"encoding/hex"
+	"fmt"
 	"log"
 	"net/http"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -173,6 +175,22 @@ func Login(c *gin.Context) {
 
 	log.Printf("Tentativa de login para o email: %s", input.Email)
 
+	// bloqueio por conta (login_bloqueio.go): 5 senhas erradas em 15 min → 15 min bloqueado
+	if ate, bloqueado := loginBloqueado(input.Email, time.Now()); bloqueado {
+		min := minutosRestantes(ate, time.Now())
+		log.Printf("Login bloqueado para '%s' por %d min (senhas erradas demais)", input.Email, min)
+		c.Header("Retry-After", strconv.Itoa(min*60))
+		c.JSON(http.StatusTooManyRequests, gin.H{
+			"error": fmt.Sprintf("Muitas tentativas com senha errada. Tente de novo em %d minuto(s) ou use \"Esqueci a senha\".", min),
+		})
+		return
+	}
+	falhou := func() {
+		if registrarFalhaLogin(input.Email, time.Now()) {
+			log.Printf("Login de '%s' bloqueado por %s após %d senhas erradas", input.Email, loginBloqueio, loginMaxFalhas)
+		}
+	}
+
 	var user models.User
 	var hashedPasswordFromDB string
 
@@ -184,6 +202,7 @@ func Login(c *gin.Context) {
 	if err != nil {
 		if err == sql.ErrNoRows {
 			log.Printf("Falha no login: Usuário '%s' não encontrado ou inativo.", input.Email)
+			falhou() // conta igual a senha errada: não revela se a conta existe
 			c.JSON(http.StatusUnauthorized, gin.H{"error": "Email ou senha inválidos"})
 			return
 		}
@@ -202,9 +221,11 @@ func Login(c *gin.Context) {
 
 	if !passwordValid {
 		log.Printf("Falha na verificaÃ§ão da senha para '%s'", input.Email)
+		falhou()
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "Email ou senha inválidos"})
 		return
 	}
+	limparFalhasLogin(input.Email)
 
 	// Monta campos para as claims
 	userName := strings.TrimSpace(user.Nome)

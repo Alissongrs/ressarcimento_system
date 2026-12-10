@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { medirTela } from '../lib/tempoTela';
 import * as XLSX from 'xlsx';
 import apiClient from '../services/apiClient';
 import ModalFaturaMontada from './ModalFaturaMontada';
@@ -80,8 +81,12 @@ export default function EnergiaPanel({ base = 'energia' }) {
   const [removidas, setRemovidas] = useState({}); // rejeitadas nesta sessão (o servidor já tirou do resultado)
   const carteira = useCarteira(); // UC + mês já em processo/requisição → sai do total de oportunidades
 
+  // tempo até a tela ter dados, contando a espera do "calculando" (lib/tempoTela.js)
+  const medicao = useRef(null);
   const carregar = useCallback((refresh) => {
     setErro('');
+    if (!medicao.current) medicao.current = medirTela('auditoria', base);
+    const terminar = (ok) => { if (medicao.current) { medicao.current(ok); medicao.current = null; } };
     apiClient.get(B.url, { params: refresh ? { refresh: 1 } : {}, timeout: 600000 })
       .then(({ status, data }) => {
         if (status === 202 || data?.calculando) {
@@ -91,9 +96,10 @@ export default function EnergiaPanel({ base = 'energia' }) {
         }
         setCalculando(false);
         setDados(data);
+        terminar(true);
       })
-      .catch((e) => { setCalculando(false); setErro(e?.response?.data?.error || e.message); });
-  }, [B.url]);
+      .catch((e) => { setCalculando(false); setErro(e?.response?.data?.error || e.message); terminar(false); });
+  }, [B.url, base]);
   useEffect(() => { carregar(false); }, [carregar, tentativa]);
   const recalcular = () => { setDados(null); setRemovidas({}); carregar(true); };
 
