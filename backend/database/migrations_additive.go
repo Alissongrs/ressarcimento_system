@@ -415,6 +415,18 @@ func runAdditiveMigrations(db *sql.DB) error {
 		  KEY idx_chat_interp_intencao (intencao)
 		) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`)
 
+	// 11/12/2026: dois status de monitoramento da Conciliação (FP03) — a espera pelo ressarcimento
+	// efetivo DEPOIS do deferimento, nas duas formas de devolução: depósito bancário e compensação/
+	// crédito em fatura. São irmãos de "Aguardando retorno" (id 3), mas ficam FORA de Prazos/Cobrança
+	// (essas usam só id_status=3). Aditivo e idempotente (ids fixos, como os demais status).
+	if _, err := db.Exec(`
+		INSERT INTO DM_STATUS_PROCESSO (id_status, nome) VALUES
+		  (8, 'Aguardando depósito bancário'),
+		  (9, 'Aguardando compensação em fatura')
+		ON DUPLICATE KEY UPDATE nome = VALUES(nome)`); err != nil {
+		log.Printf("[migrate-aditivo] aviso: seed status 8/9: %v", err)
+	}
+
 	// ↑ Próximas mudanças ADITIVAS entram acima desta linha.
 	log.Println("[migrate-aditivo] concluído")
 	return nil

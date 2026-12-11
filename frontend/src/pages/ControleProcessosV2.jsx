@@ -121,6 +121,8 @@ const STATUS_CHIP = {
   'Em análise': 'cpv2-chip cpv2-chip--info',
   'Em elaboração': 'cpv2-chip cpv2-chip--info',
   'Aguardando retorno': 'cpv2-chip cpv2-chip--warning',
+  'Aguardando depósito bancário': 'cpv2-chip cpv2-chip--warning',
+  'Aguardando compensação em fatura': 'cpv2-chip cpv2-chip--warning',
   Pendente: 'cpv2-chip cpv2-chip--warning',
   Suspenso: 'cpv2-chip cpv2-chip--neutral',
   Cancelado: 'cpv2-chip cpv2-chip--danger',

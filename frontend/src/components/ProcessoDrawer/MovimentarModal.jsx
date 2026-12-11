@@ -20,18 +20,20 @@ const POSDEF_IDS = new Set([4, 5, 6]); // Faturamento, Repasse, Encerramento
 //   Aprovação:  null = pré-def · 1 = Deferido · 2 = Indeferido (livre — só Encerramento)
 //   Instâncias: 1=Distribuidora, 2=Ouvidoria, 3=ANEEL, 4=SMA
 //   Etapas:     1=Reclamação, 2=Contestação, 3=Conciliação (4-6 pós-def, sem instância)
-//   Status:     1=Em análise, 2=Em elaboração, 3=Aguardando retorno, 4=Pendente
+//   Status:     1=Em análise, 2=Em elaboração, 3=Aguardando retorno, 4=Pendente,
+//               8=Aguardando depósito bancário, 9=Aguardando compensação em fatura (só na Conciliação)
 const REGRAS_FLUXO = {
   // PRÉ-DEFERIMENTO
-  'null:1': { etapas: [1],    statusPorEtapa: { 1: [3, 1, 4] } },                       // Distribuidora → Reclamação (sem Em elaboração)
-  'null:2': { etapas: [2],    statusPorEtapa: { 2: [2, 3, 1, 4] } },                    // Ouvidoria → Contestação (4)
-  'null:3': { etapas: [2],    statusPorEtapa: { 2: [2, 3, 1, 4] } },                    // ANEEL → Contestação (4)
-  'null:4': { etapas: [2],    statusPorEtapa: { 2: [2, 3, 1, 4] } },                    // SMA → Contestação (4)
-  // PÓS-DEFERIMENTO (Deferido) — instância mantida + abre Contestação/Conciliação
-  '1:1':    { etapas: [2, 3], statusPorEtapa: { 2: [2, 3, 1, 4], 3: [2, 3, 1, 4] } },   // Distribuidora deferida
-  '1:2':    { etapas: [2, 3], statusPorEtapa: { 2: [2, 3, 1, 4], 3: [2, 3, 1, 4] } },   // Ouvidoria deferida
-  '1:3':    { etapas: [2, 3], statusPorEtapa: { 2: [2, 3, 1, 4], 3: [2, 3, 1, 4] } },   // ANEEL deferida
-  '1:4':    { etapas: [2],    statusPorEtapa: { 2: [2, 3, 1, 4] } },                    // SMA deferida (sem Conciliação)
+  'null:1': { etapas: [1],    statusPorEtapa: { 1: [3, 1, 4] } },                             // Distribuidora → Reclamação (sem Em elaboração)
+  'null:2': { etapas: [2],    statusPorEtapa: { 2: [2, 3, 1, 4] } },                          // Ouvidoria → Contestação (4)
+  'null:3': { etapas: [2],    statusPorEtapa: { 2: [2, 3, 1, 4] } },                          // ANEEL → Contestação (4)
+  'null:4': { etapas: [2],    statusPorEtapa: { 2: [2, 3, 1, 4] } },                          // SMA → Contestação (4)
+  // PÓS-DEFERIMENTO (Deferido) — instância mantida + abre Contestação/Conciliação.
+  // Na Conciliação (etapa 3) entram os status de espera do ressarcimento: 8 (depósito) e 9 (compensação em fatura).
+  '1:1':    { etapas: [2, 3], statusPorEtapa: { 2: [2, 3, 1, 4], 3: [2, 3, 1, 4, 8, 9] } },   // Distribuidora deferida
+  '1:2':    { etapas: [2, 3], statusPorEtapa: { 2: [2, 3, 1, 4], 3: [2, 3, 1, 4, 8, 9] } },   // Ouvidoria deferida
+  '1:3':    { etapas: [2, 3], statusPorEtapa: { 2: [2, 3, 1, 4], 3: [2, 3, 1, 4, 8, 9] } },   // ANEEL deferida
+  '1:4':    { etapas: [2],    statusPorEtapa: { 2: [2, 3, 1, 4] } },                          // SMA deferida (sem Conciliação)
 };
 
 // Encerramento (etapa 6) está sempre disponível — é onde se aplica Deferido/Indeferido final.
