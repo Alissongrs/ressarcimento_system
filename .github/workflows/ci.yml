@@ -269,6 +269,7 @@ jobs:
   #   VPS_APP_DIR     -> caminho do projeto na VPS (ex.: /opt/ressarcimento_system)
   #   ENV_FILE        -> conteúdo inteiro do backend/.env (opcional: vazio = mantém o .env que já está na VPS)
   #   ENV_FILE_RAIZ   -> conteúdo inteiro do .env da raiz, usado pelo docker compose (opcional)
+  #   ENV_DETECTOR    -> conteúdo do worker/.env.detector (Estágio 1 Thopen): export THOPEN_USER/THOPEN_PASS (opcional)
   # A cada deploy o .env anterior vai para .env_backups/ na VPS (guarda os 10 últimos); se o healthcheck
   # falhar, volta o código E o .env anterior.
   # Lembrete: p/ HTTPS + cookie seguro, defina CADDY_DOMAIN no .env (senão COOKIE_SECURE=false), senão o login quebra.
@@ -301,14 +302,15 @@ jobs:
           echo "Chave OK."
 
       # o conteúdo vai pelo stdin do ssh: não aparece em log nem em linha de comando
-      - name: Enviar .env (ENV_FILE / ENV_FILE_RAIZ) para a VPS
+      - name: Enviar .env (ENV_FILE / ENV_FILE_RAIZ / ENV_DETECTOR) para a VPS
         env:
           ENV_FILE: ${{ secrets.ENV_FILE }}
           ENV_FILE_RAIZ: ${{ secrets.ENV_FILE_RAIZ }}
+          ENV_DETECTOR: ${{ secrets.ENV_DETECTOR }}
         run: |
           set -e
           SSH="ssh -i $HOME/.ssh/deploy_key -o BatchMode=yes $VPS_USER@$VPS_HOST"
-          if [ -z "$ENV_FILE" ] && [ -z "$ENV_FILE_RAIZ" ]; then
+          if [ -z "$ENV_FILE" ] && [ -z "$ENV_FILE_RAIZ" ] && [ -z "$ENV_DETECTOR" ]; then
             echo "ENV_FILE não configurado: o .env da VPS fica como está."
             exit 0
           fi
@@ -319,6 +321,10 @@ jobs:
           if [ -n "$ENV_FILE_RAIZ" ]; then
             tr -d '\r' <<<"$ENV_FILE_RAIZ" | $SSH "umask 077; cat > '$VPS_APP_DIR/.env.novo'"
             echo ".env da raiz novo enviado."
+          fi
+          if [ -n "$ENV_DETECTOR" ]; then
+            tr -d '\r' <<<"$ENV_DETECTOR" | $SSH "umask 077; cat > '$VPS_APP_DIR/worker/.env.detector.novo'"
+            echo "worker/.env.detector novo enviado."
           fi
 
       - name: Deploy via SSH com gate de healthcheck
@@ -335,7 +341,7 @@ jobs:
           STAMP=$(date +%Y%m%d_%H%M%S)
           mkdir -p .env_backups && chmod 700 .env_backups
           TROCOU=""
-          for alvo in backend/.env .env; do
+          for alvo in backend/.env .env worker/.env.detector; do
             if [ -f "$alvo.novo" ]; then
               nome=$(echo "$alvo" | tr '/' '_')
               [ -f "$alvo" ] && cp -p "$alvo" ".env_backups/${nome}.$STAMP"
