@@ -69,3 +69,9 @@ W=/opt/ressarcimento/ressarcimento_system/worker
 #     SURE_VISUAL_GRAVAR=0 só registra em FT_LEITURA_VISUAL; 1 preenche vazios confirmados pela origem/física+item.
 45 * * * *   $W/job_disco.sh >/dev/null 2>&1
 15 * * * *   SURE_LLM_POR_HORA=20 SURE_VISUAL_GRAVAR=0 $W/job_llm_confianca.sh >/dev/null 2>&1
+
+# 12) Detector diário de faturas novas das usinas (Thopen) — todo dia 06:00. SÓ LEITURA: loga no portal (headless),
+#     lê os lançamentos das nossas usinas (DM_USINAS) e compara com FT_USINAS_ACESSO_LANCAMENTOS. Novidades vão pro
+#     log (worker/detectar_usinas.log) e pra tela Tarefas. Precisa Playwright+Chromium na VPS e das credenciais
+#     THOPEN_USER/THOPEN_PASS em worker/.env.detector (fora do Git). Estágios 2/3 (coleta+extração, SEFAZ) vêm depois.
+0 6 * * *    $W/job_detectar_usinas.sh >/dev/null 2>&1
