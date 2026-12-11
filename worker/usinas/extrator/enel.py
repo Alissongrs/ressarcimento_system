@@ -160,6 +160,37 @@ def parse(doc, fid, caminho):
         if mm:
             ref.update({'leitura_anterior': data_br(mm[1]), 'leitura_atual': data_br(mm[2]),
                         'dias_faturados': int(mm[3]), 'proxima_leitura': data_br(mm[4])})
+    # 10/12/2026: fallbacks p/ layout monofásico/retrato (Enel CE autoconsumo etc.): nesse layout a linha
+    # de classificação é um RÓTULO e as datas de leitura caem num y diferente. Só disparam se o caminho
+    # normal (acima) não preencheu — portanto não alteram nenhuma fatura do layout largo (gerador).
+    if not uc_.get('subgrupo'):
+        # nível de palavra: a classificação ("B3 OUTROS-CONV. Comercial") e a subclasse ("Serviço de
+        # comunicação...") ficam em y quase iguais e o agrupador de linhas as intercala; isola pela linha
+        # da palavra do subgrupo ([AB]\d).
+        cw = next((w for w in t1 if 60 < w.y1 < 100 and 36 < w.x0 < 200 and re.fullmatch(r'[AB]\d\w?', w.t)), None)
+        if cw:
+            cls = _txt(sorted([w for w in t1 if abs(w.y1 - cw.y1) < 2 and 36 < w.x0 < 200], key=lambda w: w.x0))
+            uc_['classificacao'] = cls
+            mm = re.match(r'([AB]\d\w?)\s+(\S+(?:\s+(?:VERDE|AZUL))?)\s+(.*)', cls)
+            if mm:
+                uc_['subgrupo'], uc_['grupo'] = mm[1], mm[1][0]
+                uc_['tipo_tarifa_impresso'] = f'{mm[1]} {mm[2]}'
+                mod = mm[2].upper()
+                uc_['modalidade_tarifaria'] = 'Verde' if 'VERDE' in mod else 'Azul' if 'AZUL' in mod else \
+                    'Convencional' if 'CONV' in mod else 'Branca' if 'BRANCA' in mod else None
+                p = mm[3].split(None, 1)
+                uc_['classe'] = p[0] if p else None
+                uc_['subclasse'] = p[1] if len(p) > 1 else None
+    if not uc_.get('tipo_fornecimento'):
+        mm = re.search(r'(MONOF\S+|BIF\S+|TRIF\S+)', ' '.join(l.texto(180, 320) for l in ls if 70 < l.y < 100))
+        if mm:
+            uc_['tipo_fornecimento'] = mm[1]
+    if not ref.get('leitura_atual'):
+        mm = re.search(r'(\d\d/\d\d/\d{4})\s+(\d\d/\d\d/\d{4})\s+(\d{1,3})\s+(\d\d/\d\d/\d{4})',
+                       ' '.join(l.texto(300, 600) for l in ls if 50 < l.y < 110))
+        if mm:
+            ref.update({'leitura_anterior': data_br(mm[1]), 'leitura_atual': data_br(mm[2]),
+                        'dias_faturados': int(mm[3]), 'proxima_leitura': data_br(mm[4])})
     # titular (x≈40, y 90–125)
     bt = [l.texto(36, 180).strip() for l in ls if 90 < l.y < 125 and l.entre(36, 180)]
     bt = [x for x in bt if x and not x.startswith('CPF/CNPJ')]
@@ -212,27 +243,35 @@ def parse(doc, fid, caminho):
     else:  # variante com blocos rotulados: MÊS/ANO, VENCIMENTO, UC / TOTAL A PAGAR (coluna x≈200–260)
         col = sorted([w for w in t1 if 60 < w.x0 < 270 and 95 < w.y1 < 185], key=lambda w: w.y1)
         def apos(rot, rx):
-            lab = next((w for w in col if w.t == rot), None)
-            if lab:
-                return next((w.t for w in col if lab.y1 < w.y1 < lab.y1 + 20 and abs(w.x0 - lab.x0) < 25
-                             and re.fullmatch(rx, w.t)), None)
+            # 10/12/2026: o layout monofásico repete os rótulos MÊS/ANO e VENCIMENTO (quadro de cima com
+            # valor + rótulo de baixo sem valor). Percorre todos os rótulos e devolve o 1º que tem valor.
+            for lab in [w for w in col if w.t == rot]:
+                v = next((w.t for w in col if lab.y1 < w.y1 < lab.y1 + 20 and abs(w.x0 - lab.x0) < 25
+                          and re.fullmatch(rx, w.t)), None)
+                if v:
+                    return v
             return None
         ma = apos('MÊS/ANO', r'\d\d/\d{4}')
         if ma:
             ref['mes_referencia'] = f'{ma[3:]}-{ma[:2]}'
         vc = apos('VENCIMENTO', r'\d\d/\d\d/\d{4}')
         ref['data_vencimento'] = data_br(vc) if vc else None
-        mt = re.search(r'R\$\s*([\d.]+,\d\d)', ' '.join(l.texto(195, 270) for l in ls if 165 < l.y < 185))
+        # y até 192: no layout monofásico os valores de UC e TOTAL caem em y≈185.7, logo abaixo do rótulo
+        mt = re.search(r'R\$\s*([\d.]+,\d\d)', ' '.join(l.texto(195, 270) for l in ls if 165 < l.y < 192))
         tot['total_a_pagar'] = num(mm_[1]) if (mm_ := mt) else None
-        mu = re.search(r'\b(\d{6,10})\s*/\s*(\d{6,10})\b', ' '.join(l.texto(60, 160) for l in ls if 165 < l.y < 185))
+        mu = re.search(r'\b(\d{6,10})\s*/\s*(\d{6,10})\b', ' '.join(l.texto(60, 160) for l in ls if 165 < l.y < 192))
         if mu:
-            uc_['uc'], uc_['instalacao'] = mu[1], mu[2]
+            # 10/12/2026: o quadro "UC" imprime "UC / nº do cliente" (no modelo 2025 os dois têm rótulo:
+            # "INSTALAÇÃO / UNID. CONSUMIDORA" e "Nº DO CLIENTE"). Antes gravava o nº do cliente como instalação.
+            uc_['uc'] = uc_['instalacao'] = mu[1]
+            tit['codigo_cliente'] = mu[2]
     _itens(t1, d)
     _medicoes(t1, d)
     _rodape(t1, d, ls)
     _mensagens(t1, d)
     _pagamento(brutos, d)
-    ilum = [i['valor'] for i in d['itens'] if i['componente'] == 'ILUMINACAO_PUBLICA' and i['valor'] is not None]
+    _resolver_uc(d, brutos)
+    ilum =[i['valor'] for i in d['itens'] if i['componente'] == 'ILUMINACAO_PUBLICA' and i['valor'] is not None]
     tot['valor_cosip_cip'] = round(sum(ilum), 2) if ilum else None
     uc_['geracao']['e_gerador'] = any(i['componente'] in ('DEMANDA_GERACAO', 'GD_INJETADA') for i in d['itens']) or \
         any(m['grandeza'] and 'Injetada' in m['grandeza'] for m in d['medicoes'])
@@ -240,7 +279,10 @@ def parse(doc, fid, caminho):
 
 
 def _itens(t1, d):
-    cab = next((w for w in t1 if w.t == 'Itens' and w.x0 > 250), None)
+    # 10/12/2026: ancorar no cabeçalho "Itens ... Fatura" em qualquer x (o layout monofásico/retrato
+    # de consumidor — ex. Enel CE autoconsumo — põe a tabela à esquerda, x≈45, não à direita x>250).
+    cab = next((w for w in t1 if w.t == 'Itens'
+                and any(v.t == 'Fatura' and abs(v.y1 - w.y1) < 2 and 0 < v.x0 - w.x1 < 40 for v in t1)), None)
     if not cab:
         return
     x_it = cab.x0 - 3
@@ -249,27 +291,40 @@ def _itens(t1, d):
     def x1(pred):
         c = [w.x1 for w in hdr if pred(w.t)]
         return max(c) if c else None
+    tar = x1(lambda t: t == 'Tarifa')
+    # base_icms / icms: posição relativa às colunas vizinhas (não x fixo), p/ servir aos dois layouts
+    calc = next((w for w in hdr if w.t == 'Calc'), None)
+    base_icms = max((w.x1 for w in hdr if w.t == '(R$)' and abs(w.y1 - calc.y1) < 8
+                     and calc.x0 - 6 <= w.x0 < calc.x1 + 12), default=None) if calc else None
+    ali = next((w for w in hdr if w.t.startswith('Alíquota')), None)
+    icms = max((w.x1 for w in hdr if w.t == 'ICMS' and (ali is None or w.x0 > ali.x0)
+                and (tar is None or w.x1 < tar)), default=None)
     anc = {'quant': x1(lambda t: t.startswith('Quant')), 'preco': x1(lambda t: t == 'tributos'),
            'valor': None, 'pis_cofins': x1(lambda t: 'COFINS' in t),
-           'base_icms': max((w.x1 for w in hdr if w.t == '(R$)' and 455 < w.x0 < 485), default=None),
+           'base_icms': base_icms,
            'aliquota_icms': x1(lambda t: t.startswith('Alíquota') or t == '(%)' or (t == 'ICMS' and False)),
-           'icms': None, 'tarifa': x1(lambda t: t == 'Tarifa')}
+           'icms': icms, 'tarifa': tar}
     v = next((w for w in hdr if w.t == 'Valor'), None)
     if v:
         anc['valor'] = next((w.x1 for w in hdr if w.t == '(R$)' and abs(w.y1 - v.y1) < 2 and w.x0 > v.x0), v.x1 + 9)
-    xi = [w for w in hdr if w.t == 'ICMS' and 505 < w.x0 < 525]
-    anc['icms'] = xi[0].x1 if xi else 521
+    if anc['icms'] is None:
+        anc['icms'] = 521
     if anc['aliquota_icms'] is None:
         anc['aliquota_icms'] = 502
     anc = {k: v for k, v in anc.items() if v}
+    # limites da coluna de descrição / unidade / números, derivados do cabeçalho "Unid." (não x fixo)
+    unid_h = next((w for w in hdr if w.t == 'Unid.'), None)
+    x_desc = unid_h.x0 - 2 if unid_h else 355
+    x_num0 = unid_h.x1 if unid_h else 370
+    x_num1 = tar + 15 if tar else 1e9
     tot_w = next((w for w in t1 if w.t == 'TOTAL' and w.x0 >= x_it and w.y1 > cab.y1), None)
     y_fim = tot_w.y1 + 1 if tot_w else 470
     y_ini = max(w.y1 for w in hdr) + 1
     tot = d['totais']
     for y, g in _grupos([w for w in t1 if y_ini < w.y1 < y_fim and w.x0 >= x_it]):
-        desc = [w for w in g if w.x0 < 355 and not e_numero(w.t)]
-        nums = [w for w in g if w.x0 >= 370 and e_numero(w.t)]
-        unid = next((w.t for w in g if 355 <= w.x0 < 372 and not e_numero(w.t)), None)
+        desc = [w for w in g if w.x1 <= x_desc and not e_numero(w.t)]
+        nums = [w for w in g if x_num0 < w.x0 < x_num1 and e_numero(w.t)]
+        unid = next((w.t for w in g if x_desc < w.x0 <= x_num0 + 4 and not e_numero(w.t)), None)
         t = _txt(desc)
         cols = _col(nums, anc)
         if not t:
@@ -464,6 +519,48 @@ def _gd_mensagens(bloco, d):
                                        'mes_ref': None,
                                        'ref_expiracao': 'próximo mês' if tipo == 'a_expirar' else None,
                                        'unidade_impressa': 'kWh', 'rotulo': re.sub(r'\s+', ' ', m[0]).strip()})
+
+
+def _resolver_uc(d, brutos):
+    """UC × nº do cliente por EVIDÊNCIAS, não só pela posição (10/12/2026).
+
+    A Enel imprime o nº do cliente também na frase do débito automático ("...utilizando o código N"). Essa é uma
+    prova independente do layout: se a UC lida for igual a esse código, os dois números estão trocados → destroca;
+    se o nº do cliente lido divergir do código, a leitura é ambígua → extracao.alerta_uc (a carga recusa a fatura
+    em vez de gravar UC errada). As provas usadas ficam em extracao.provas_uc.
+    """
+    uc_, tit, ext = d['unidade_consumidora'], d['titular'], d['extracao']
+    tudo = re.sub(r'\s+', ' ', ' '.join(brutos))
+    m = re.search(r'utilizando o c\S{0,3}digo\s+(\d{6,12})\b', tudo)
+    deb = m[1] if m else None
+    # ATENÇÃO: o boleto antigo imprime "No. da UC N", mas N é o nº do CLIENTE (o cabeçalho do mesmo PDF rotula
+    # "INSTALAÇÃO / UNID. CONSUMIDORA" = outro número e "Nº DO CLIENTE" = N; a plataforma Acesso usa a instalação).
+    # Por isso o número do boleto vale só como 2ª prova do nº do cliente.
+    m = re.search(r'No\. da UC\s+(\d{6,12})\b', tudo)
+    cli_boleto = m[1] if m else None
+    provas = []
+    uc, cli = uc_.get('uc'), tit.get('codigo_cliente')
+    if cli_boleto and deb and cli_boleto != deb:
+        ext['alerta_uc'] = f'boleto ({cli_boleto}) e débito automático ({deb}) mostram nº do cliente diferentes'
+    if deb:
+        provas.append(f'código do débito automático = {deb} (nº do cliente)')
+        if uc == deb and cli and cli != deb:
+            uc_['uc'] = uc_['instalacao'] = cli
+            tit['codigo_cliente'] = deb
+            provas.append(f'UC lida era o nº do cliente; trocada para {cli}')
+        elif uc == deb and (cli in (None, deb)):
+            # contratos antigos: UC e nº do cliente são o mesmo número (ex.: 8338057) — só aceito com outra prova
+            if cli == deb:
+                provas.append('UC e nº do cliente impressos com o mesmo número')
+            else:
+                ext['alerta_uc'] = f'UC lida ({uc}) é o código do débito automático e nada confirma que seja também a UC'
+            tit['codigo_cliente'] = deb
+        elif cli is None:
+            tit['codigo_cliente'] = deb
+            provas.append('nº do cliente preenchido pelo débito automático')
+        elif cli != deb:
+            ext['alerta_uc'] = f'nº do cliente lido ({cli}) ≠ código do débito automático ({deb})'
+    ext['provas_uc'] = provas
 
 
 def _pagamento(brutos, d):
