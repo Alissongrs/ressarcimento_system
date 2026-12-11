@@ -35,6 +35,12 @@ from datetime import datetime
 AQUI = os.path.dirname(os.path.abspath(__file__))
 SAIDA = os.path.join(AQUI, 'deteccao')
 
+# Com `python -I` (modo isolado) o diretório do script NÃO é prepended ao sys.path
+# (e -I implica -E, que ignora PYTHONPATH). Insere o próprio diretório — confiável,
+# é o nosso — pra garantir o import dos módulos irmãos (detectar.py).
+if AQUI not in sys.path:
+    sys.path.insert(0, AQUI)
+
 CFG = {
     'url': os.environ.get('THOPEN_URL', 'https://rzk.acessoenergia.com.br').rstrip('/'),
     # --- LOGIN (seletores confirmados na tela real 11/12/2026) ---
