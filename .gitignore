@@ -34,10 +34,6 @@ backend/.env
 backend/.env.local
 .env.novo
 **/.env.novo
-.env.detector
-**/.env.detector
-.env.detector.novo
-**/.env.detector.novo
 .env_backups/
 
 # ========================================
