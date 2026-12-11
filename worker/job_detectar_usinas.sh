@@ -15,6 +15,11 @@ BUNDLE="$(cd "$(dirname "$0")" && pwd)"
 REPO="${SURE_REPO:-$(dirname "$BUNDLE")}"
 TOOLS="$BUNDLE/usinas/tools"
 PYTHON="${SURE_PYTHON:-python3}"
+# detectar.py -> pdf_pipeline importa fitz e usa mysql.connector; o python3 do sistema não tem.
+# Reusa o venv do OCR (worker/.venv_ocr), que já traz fitz + mysql.connector (mesmo padrão do
+# job_ocr_sem_texto.sh). O Playwright é instalado dentro desse venv.
+VENV="${SURE_OCR_VENV:-$BUNDLE/.venv_ocr}"
+[ -x "$VENV/bin/python" ] && PYTHON="$VENV/bin/python"
 LOG="${SURE_DETECTAR_LOG:-$BUNDLE/detectar_usinas.log}"
 LOCK="/tmp/sure_detectar_usinas.lock"
 
@@ -47,18 +52,18 @@ fi
 # rode uma vez como root na VPS:  python3 -m playwright install --with-deps chromium
 if ! "$PYTHON" -c 'import playwright' >/dev/null 2>&1; then
   log "playwright ausente — instalando…"
-  "$PYTHON" -m pip install --user --quiet playwright >> "$LOG" 2>&1 \
+  "$PYTHON" -m pip install --quiet playwright >> "$LOG" 2>&1 \
     || log "aviso: pip install playwright falhou"
 fi
 if ! "$PYTHON" -c 'import playwright; from playwright.sync_api import sync_playwright' >/dev/null 2>&1; then
-  log "playwright não importável — abortando (rode na VPS: $PYTHON -m pip install --user playwright && $PYTHON -m playwright install --with-deps chromium)"
+  log "playwright não importável — abortando (rode na VPS: $PYTHON -m pip install playwright && $PYTHON -m playwright install --with-deps chromium)"
   rotina_fim 1 "playwright indisponível"
   exit 0
 fi
 # garante o browser baixado (idempotente; barato se já existe)
 "$PYTHON" -m playwright install chromium >> "$LOG" 2>&1 || log "aviso: playwright install chromium retornou erro"
 
-log "rodando detector (SURE_IA_DIR=$SURE_IA_DIR)…"
+log "rodando detector (python=$PYTHON, SURE_IA_DIR=$SURE_IA_DIR)…"
 cd "$TOOLS" || { log "pasta não encontrada: $TOOLS"; rotina_fim 1 "pasta não encontrada: $TOOLS"; exit 0; }
 HEADLESS=1 PYTHONUTF8=1 "$PYTHON" -I -X utf8 detectar_vps.py >> "$LOG" 2>&1
 RC=$?
