@@ -269,6 +269,8 @@ jobs:
   #   VPS_APP_DIR     -> caminho do projeto na VPS (ex.: /opt/ressarcimento_system)
   #   ENV_FILE        -> conteúdo inteiro do backend/.env (opcional: vazio = mantém o .env que já está na VPS)
   #   ENV_FILE_RAIZ   -> conteúdo inteiro do .env da raiz, usado pelo docker compose (opcional)
+  #   THOPEN_USER     -> login do portal Thopen/Acesso Energia (Estágio 1 detector de usinas) (opcional)
+  #   THOPEN_PASS     -> senha do portal Thopen (Estágio 1). Com os dois, o deploy grava worker/.env.detector na VPS.
   # A cada deploy o .env anterior vai para .env_backups/ na VPS (guarda os 10 últimos); se o healthcheck
   # falhar, volta o código E o .env anterior.
   # Lembrete: p/ HTTPS + cookie seguro, defina CADDY_DOMAIN no .env (senão COOKIE_SECURE=false), senão o login quebra.
@@ -301,14 +303,16 @@ jobs:
           echo "Chave OK."
 
       # o conteúdo vai pelo stdin do ssh: não aparece em log nem em linha de comando
-      - name: Enviar .env (ENV_FILE / ENV_FILE_RAIZ) para a VPS
+      - name: Enviar .env (ENV_FILE / ENV_FILE_RAIZ / THOPEN) para a VPS
         env:
           ENV_FILE: ${{ secrets.ENV_FILE }}
           ENV_FILE_RAIZ: ${{ secrets.ENV_FILE_RAIZ }}
+          THOPEN_USER: ${{ secrets.THOPEN_USER }}
+          THOPEN_PASS: ${{ secrets.THOPEN_PASS }}
         run: |
           set -e
           SSH="ssh -i $HOME/.ssh/deploy_key -o BatchMode=yes $VPS_USER@$VPS_HOST"
-          if [ -z "$ENV_FILE" ] && [ -z "$ENV_FILE_RAIZ" ]; then
+          if [ -z "$ENV_FILE" ] && [ -z "$ENV_FILE_RAIZ" ] && [ -z "$THOPEN_USER" ] && [ -z "$THOPEN_PASS" ]; then
             echo "ENV_FILE não configurado: o .env da VPS fica como está."
             exit 0
           fi
@@ -319,6 +323,17 @@ jobs:
           if [ -n "$ENV_FILE_RAIZ" ]; then
             tr -d '\r' <<<"$ENV_FILE_RAIZ" | $SSH "umask 077; cat > '$VPS_APP_DIR/.env.novo'"
             echo ".env da raiz novo enviado."
+          fi
+          # Estágio 1 (Thopen): monta o worker/.env.detector a partir dos secrets. %q deixa o valor
+          # seguro pra 'source' em bash (aspas/espaços/caracteres especiais). Vai pelo stdin do ssh,
+          # não aparece em log. Precisa dos DOIS (user e senha) pra gerar o arquivo.
+          if [ -n "$THOPEN_USER" ] && [ -n "$THOPEN_PASS" ]; then
+            printf 'export THOPEN_USER=%q\nexport THOPEN_PASS=%q\nexport THOPEN_URL=%q\n' \
+              "$THOPEN_USER" "$THOPEN_PASS" "https://rzk.acessoenergia.com.br" \
+              | $SSH "umask 077; cat > '$VPS_APP_DIR/worker/.env.detector.novo'"
+            echo "worker/.env.detector novo enviado."
+          elif [ -n "$THOPEN_USER$THOPEN_PASS" ]; then
+            echo "::warning::THOPEN_USER ou THOPEN_PASS faltando — worker/.env.detector não enviado."
           fi
 
       - name: Deploy via SSH com gate de healthcheck
@@ -335,7 +350,7 @@ jobs:
           STAMP=$(date +%Y%m%d_%H%M%S)
           mkdir -p .env_backups && chmod 700 .env_backups
           TROCOU=""
-          for alvo in backend/.env .env; do
+          for alvo in backend/.env .env worker/.env.detector; do
             if [ -f "$alvo.novo" ]; then
               nome=$(echo "$alvo" | tr '/' '_')
               [ -f "$alvo" ] && cp -p "$alvo" ".env_backups/${nome}.$STAMP"
