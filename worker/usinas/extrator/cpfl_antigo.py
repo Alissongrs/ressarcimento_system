@@ -123,7 +123,7 @@ def parse(doc, fid, caminho):
     if doc_['distribuidora_sigla'] == 'OUTRA' and uc_.get('uc'):
         # sem emitente em texto: distribuidora da mesma instalação nas faturas DANF3E (CNPJ da chave de acesso)
         import json as _json, os as _os
-        mp = _os.path.join(r'C:\usinas_thopen\dados', 'uc_distribuidora.json')
+        mp = _os.path.join(_os.environ.get('USINAS_DIR', r'C:\usinas_thopen'), 'dados', 'uc_distribuidora.json')
         mapa = _json.load(open(mp, encoding='utf-8')) if _os.path.exists(mp) else {}
         if uc_['uc'] in mapa:
             doc_['distribuidora_sigla'], doc_['distribuidora_cnpj'] = mapa[uc_['uc']]

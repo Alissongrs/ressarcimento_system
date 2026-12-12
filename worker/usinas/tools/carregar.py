@@ -9,11 +9,18 @@ Aceita JSON v1 (piloto) e v2 (ESPECIFICACAO_JSON.md).
 import csv, glob, json, os, re, sys
 from datetime import date, datetime
 
-sys.path.insert(0, r'C:\Users\AlissonGonçalvesRodr\OneDrive - AMEnergia\Área de Trabalho\Docker\ressarcimento_system\ia\Copia\essencial')
+# Resolve o banco pelo pdf_pipeline do ressarcimento_system (credenciais ficam lá, fora deste projeto).
+# Mesmo padrão candidato do detectar.py — funciona no Windows e na VPS (SURE_IA_DIR / /opt / /app).
+for _p in (os.environ.get('SURE_IA_DIR'),
+           r'C:\Users\AlissonGonçalvesRodr\OneDrive - AMEnergia\Área de Trabalho\Docker\ressarcimento_system\ia\Copia\essencial',
+           '/opt/ressarcimento/ressarcimento_system/ia/Copia/essencial',
+           '/app/ia/Copia/essencial', '/app'):
+    if _p and os.path.isdir(_p):
+        sys.path.insert(0, _p)
 from pdf_pipeline import DB  # noqa: E402  (credenciais do banco ficam lá, fora deste projeto)
 import mysql.connector  # noqa: E402
 
-RAIZ = r'C:\usinas_thopen'
+RAIZ = os.environ.get('USINAS_DIR', r'C:\usinas_thopen')
 JSON_DIR = os.path.join(RAIZ, 'dados', 'json')
 DRIVE = 'gdrive:Faturas Usinas Thopen/'
 

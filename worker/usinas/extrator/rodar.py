@@ -8,7 +8,9 @@ Cada saída passa pelo mesmo validar.conferir do fluxo visual; a fatura só é "
 import csv, glob, json, os, sys, traceback
 
 sys.path.insert(0, os.path.dirname(__file__))
-sys.path.insert(0, r'C:\usinas_thopen\tools')
+# tools é irmão de extrator nas duas árvores (C:\usinas_thopen\ e worker/usinas/) — resolve relativo.
+sys.path.insert(0, os.environ.get('USINAS_TOOLS',
+                                  os.path.join(os.path.dirname(__file__), os.pardir, 'tools')))
 import base
 import equatorial
 import equatorial_a4
@@ -29,7 +31,7 @@ import celesc
 import cemig
 from validar import conferir
 
-B = r'C:\usinas_thopen'
+B = os.environ.get('USINAS_DIR', r'C:\usinas_thopen')
 PARSERS = {'LIGHT': [light], 'EQUATORIAL GO': [equatorial, equatorial_a4], 'EQUATORIAL AL': [equatorial_a4],
            'EQUATORIAL PA': [equatorial_a4], 'EQUATORIAL MA': [equatorial_a4], 'EQUATORIAL PI': [equatorial_a4],
            'CPFL PAULISTA': [cpfl, cpfl_antigo], 'CPFL PIRATININGA': [cpfl, cpfl_antigo],
@@ -105,6 +107,9 @@ def main(sigla, alvo):
         if not d['itens']:
             d['extracao']['aceita'] = False
             d['extracao']['problemas'].append('nenhum item lido')
+        if d['extracao'].get('alerta_uc'):  # 10/12/2026: provas contraditórias de UC × nº do cliente (enel.py)
+            d['extracao']['aceita'] = False
+            d['extracao']['problemas'].append('UC ambígua: ' + d['extracao']['alerta_uc'])
         # campos essenciais: sem eles a fatura não serve para as regras
         essenciais = ['referencia.mes_referencia', 'totais.total_a_pagar', 'documento.nota_fiscal.numero',
                       'unidade_consumidora.uc', 'referencia.leitura_atual']
