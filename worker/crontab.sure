@@ -78,7 +78,7 @@ W=/opt/ressarcimento/ressarcimento_system/worker
 
 # 13) Fase B das usinas (coleta+extração+SEFAZ) — todo dia 06:30, 30 min após o detector (lê o relatório dele).
 #     Raspa as URLs dos meses NOVOS, baixa os PDFs, extrai com o robô de layouts e confere no SEFAZ (gate de
-#     reconciliação NF3e ao vivo): gravaria as que batem, retém as divergentes/substituídas como revisao_sefaz.
-#     EM SOMBRA (dry-run): sem SURE_USINAS_APLICAR nada é gravado — só gera relatório/log (worker/processar_usinas.log).
-#     Depois de avaliar uns dias, ligue a gravação trocando para:  SURE_USINAS_APLICAR=1 $W/job_processar_usinas.sh …
-30 6 * * *   $W/job_processar_usinas.sh >/dev/null 2>&1
+#     reconciliação NF3e ao vivo): GRAVA as que batem, retém as divergentes/substituídas como revisao_sefaz.
+#     GRAVANDO (SURE_USINAS_APLICAR=1), validado ao vivo em 12/12/2026 (10/10 Borda idênticas). Log: worker/processar_usinas.log.
+#     Para voltar a SOMBRA (não gravar), remova o SURE_USINAS_APLICAR=1 desta linha e reinstale o crontab.
+30 6 * * *   SURE_USINAS_APLICAR=1 $W/job_processar_usinas.sh >/dev/null 2>&1
