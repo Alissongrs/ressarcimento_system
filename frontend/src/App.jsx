@@ -42,6 +42,7 @@ import {
   MessageCircle,
   Server,
   FileSpreadsheet,
+  Sun,
 } from 'lucide-react';
 
 import FeedbackModal from './components/FeedbackModal.jsx';
@@ -83,6 +84,7 @@ const Relatorios = lazy(() => import('./pages/Relatorios.jsx'));
 const RelatoriosLista = lazy(() => import('./pages/RelatoriosLista.jsx'));
 const CaixaDeEmail = lazy(() => import('./pages/CaixaDeEmail.jsx'));
 const AnaliseDesvio = lazy(() => import('./pages/AnaliseDesvio.jsx'));
+const Usinas = lazy(() => import('./pages/Usinas.jsx'));
 const Regras = lazy(() => import('./pages/Regras.jsx'));
 const Auditoria = lazy(() => import('./pages/Auditoria.jsx'));
 const HomeGestorAdmin = lazy(() => import('./pages/HomeGestorAdmin.jsx'));
@@ -162,6 +164,7 @@ function TopNav({ role, unread, mailUnread, onOpenAlertCalendar, onLogout, user 
     { to: '/backlog', label: 'Backlog', Icon: Archive },
     { to: '/auditoria', label: 'Processos (gestão)', Icon: ShieldCheck },
     { to: '/analise-desvio', label: 'Auditoria de Faturas', Icon: TrendingUp },
+    { to: '/usinas', label: 'Usinas', Icon: Sun },
     { to: '/regras', label: 'Regras', Icon: Settings2 },
     { to: '/relatorios', label: 'Relatórios', Icon: FileSpreadsheet },
     { to: '/dashboard', label: 'Métricas', Icon: BarChart3, adminOnly: true },
@@ -720,6 +723,21 @@ function App() {
             <span className={`text-sm font-medium sidebar-label ${solicitanteClass('analise')}`}>Auditoria de Faturas</span>
           </NavLink>
 
+          <NavLink
+            to="/usinas"
+            className={({ isActive }) =>
+              `w-full flex items-center gap-3 px-3 py-2 rounded-md ${
+                isActive
+                  ? 'bg-[var(--menu-hover)] text-[var(--menu-fg)]'
+                  : 'hover:bg-[var(--menu-hover)]'
+              }`
+            }
+            title="Usinas"
+          >
+            <Sun className="w-5 h-5" strokeWidth={1.25} />
+            <span className="text-sm font-medium sidebar-label">Usinas</span>
+          </NavLink>
+
           {role === 'admin' && (
             <NavLink
               to="/historico"
@@ -1085,6 +1103,21 @@ function App() {
             <TrendingUp className="sidebar-icon shrink-0" strokeWidth={1.25} />
             <span className={`text-sm font-medium sidebar-label ${solicitanteClass('analise')}`}>Auditoria de Faturas</span>
           </NavLink>
+
+          <NavLink
+            to="/usinas"
+            className={({ isActive }) =>
+              `w-full flex items-center gap-3 px-3 py-2 rounded-md ${
+                isActive
+                  ? 'bg-[var(--menu-hover)] text-[var(--menu-fg)]'
+                  : 'hover:bg-[var(--menu-hover)]'
+              }`
+            }
+            title="Usinas"
+          >
+            <Sun className="sidebar-icon shrink-0" strokeWidth={1.25} />
+            <span className="text-sm font-medium sidebar-label">Usinas</span>
+          </NavLink>
         </nav>
 
         <div className="mt-auto space-y-2">
@@ -1170,6 +1203,7 @@ function App() {
                         <Route path="/controle-processos-v2" element={<ControleProcessosV2 />} />
                         <Route path="/controle-processos-v2/:id" element={<ProcessoDetalhePage />} />
                         <Route path="/analise-desvio" element={<AnaliseDesvio />} />
+                        <Route path="/usinas" element={<Usinas />} />
                         <Route path="/ocr-lote" element={<OcrLote />} />
                         <Route path="/analise-desvio/:id" element={<AnaliseDesvio />} />
                         <Route path="/regras" element={<Regras />} />
@@ -1209,6 +1243,7 @@ function App() {
                         <Route path="/processos" element={<Navigate to="/" replace />} />
                         <Route path="/processos/:id" element={<Navigate to="/" replace />} />
                         <Route path="/analise-desvio" element={<Navigate to="/" replace />} />
+                        <Route path="/usinas" element={<Navigate to="/" replace />} />
                         <Route path="/analise-desvio/:id" element={<Navigate to="/" replace />} />
                         <Route path="/caixa-de-email" element={<Navigate to="/" replace />} />
                       </>
