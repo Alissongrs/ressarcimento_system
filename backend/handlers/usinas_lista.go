@@ -159,8 +159,8 @@ type UsinaFaturaResumo struct {
 // os eventos de documentação (ligação/conexão, vistoria, parecer de acesso) entram quando a aba
 // "Anexos" do portal for ingerida (tabela DM_USINAS_DOCUMENTOS) — ver fonte="anexo".
 type UsinaEvento struct {
-	Tipo    string `json:"tipo"`  // primeira_fatura | ultima_fatura | fatura | ligacao | vistoria | documento ...
-	Data    string `json:"data"`  // YYYY-MM-DD ou YYYY-MM
+	Tipo    string `json:"tipo"` // primeira_fatura | ultima_fatura | fatura | ligacao | vistoria | documento ...
+	Data    string `json:"data"` // YYYY-MM-DD ou YYYY-MM
 	Titulo  string `json:"titulo"`
 	Detalhe string `json:"detalhe,omitempty"`
 	Fonte   string `json:"fonte"` // fatura | anexo

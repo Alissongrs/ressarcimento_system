@@ -484,8 +484,8 @@ func SetupRouter(gdb *gorm.DB) *gin.Engine {
 			// 💧 Auditoria de Faturas de ÁGUA (fase 1 — sobre FATURA_AGUA_DADOS + snapshot)
 			// ⚡ Auditoria das faturas das USINAS (Thopen) — motor F01–F05 ao vivo sobre FATURA_USINA* (somente leitura)
 			authRequired.GET("/usinas/apontamentos", handlers.GetUsinasApontamentos)
-			authRequired.GET("/usinas/lista", handlers.GetUsinasLista)             // tela usina-first: 1 linha por usina + contagens
-			authRequired.GET("/usinas/detalhe", handlers.GetUsinaDetalhe)          // dossiê de 1 usina: faturas + linha do tempo de eventos
+			authRequired.GET("/usinas/lista", handlers.GetUsinasLista)    // tela usina-first: 1 linha por usina + contagens
+			authRequired.GET("/usinas/detalhe", handlers.GetUsinaDetalhe) // dossiê de 1 usina: faturas + linha do tempo de eventos
 			authRequired.GET("/usinas/uc-historico", handlers.GetUsinasUCHistorico)
 			authRequired.GET("/regras-conjunto/:conjunto", handlers.GetRegrasConjunto)
 			authRequired.PUT("/regras-conjunto/:conjunto", handlers.SalvarRegrasConjunto)
