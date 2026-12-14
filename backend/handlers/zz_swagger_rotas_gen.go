@@ -1655,6 +1655,26 @@ func swaggerRotaGet_api_v1_claro_uc_cobertura() {}
 // @Router /api/v1/usinas/apontamentos [get]
 func swaggerRotaGet_api_v1_usinas_apontamentos() {}
 
+// @Summary Get usinas lista
+// @Description Qualquer usuário autenticado. Handler: handlers.GetUsinasLista.
+// @Tags usinas
+// @Produce json
+// @Security BearerAuth
+// @Success 200 {object} map[string]interface{}
+// @Failure 401 {object} map[string]string
+// @Router /api/v1/usinas/lista [get]
+func swaggerRotaGet_api_v1_usinas_lista() {}
+
+// @Summary Get usina detalhe
+// @Description Qualquer usuário autenticado. Handler: handlers.GetUsinaDetalhe.
+// @Tags usinas
+// @Produce json
+// @Security BearerAuth
+// @Success 200 {object} map[string]interface{}
+// @Failure 401 {object} map[string]string
+// @Router /api/v1/usinas/detalhe [get]
+func swaggerRotaGet_api_v1_usinas_detalhe() {}
+
 // @Summary Get usinas uc historico
 // @Description Qualquer usuário autenticado. Handler: handlers.GetUsinasUCHistorico.
 // @Tags usinas
