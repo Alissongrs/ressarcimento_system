@@ -95,6 +95,7 @@ func GetUsinasLista(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
+	defer rows.Close()
 	idx := map[string]*UsinaResumo{}
 	lista := []*UsinaResumo{}
 	for rows.Next() {
@@ -104,7 +105,10 @@ func GetUsinasLista(c *gin.Context) {
 			idx[u.Chave] = u
 		}
 	}
-	rows.Close()
+	if err := rows.Err(); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
 
 	// contagem de irregularidades: agrega os apontamentos (motor + regras selecionadas) por UC
 	if res, err := usinasCacheGet(db); err == nil && res != nil {
@@ -215,6 +219,7 @@ func GetUsinaDetalhe(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
+	defer rows.Close()
 	d := usinaDetalhe{Chave: chave, Faturas: []UsinaFaturaResumo{}, Eventos: []UsinaEvento{}}
 	for rows.Next() {
 		var f UsinaFaturaResumo
@@ -236,7 +241,10 @@ func GetUsinaDetalhe(c *gin.Context) {
 			}
 		}
 	}
-	rows.Close()
+	if err := rows.Err(); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
 	if len(d.Faturas) == 0 {
 		c.JSON(http.StatusNotFound, gin.H{"error": "usina não encontrada"})
 		return
@@ -321,6 +329,7 @@ func GetUsinaDetalhe(c *gin.Context) {
 		if dr, err := db.Query(`SELECT nome_arquivo, COALESCE(tipo_arquivo,''), COALESCE(url_download,''),
 			DATE_FORMAT(data_upload,'%Y-%m-%d') FROM DM_USINAS_DOCUMENTOS
 			WHERE id_usina = ? ORDER BY data_upload DESC, id`, idUsina.Int64); err == nil {
+			defer dr.Close()
 			for dr.Next() {
 				var doc UsinaDocumento
 				var dt sql.NullString
@@ -331,7 +340,9 @@ func GetUsinaDetalhe(c *gin.Context) {
 					d.Documentos = append(d.Documentos, doc)
 				}
 			}
-			dr.Close()
+			if err := dr.Err(); err != nil {
+				d.Documentos = []UsinaDocumento{}
+			}
 		}
 	}
 	c.JSON(http.StatusOK, d)
