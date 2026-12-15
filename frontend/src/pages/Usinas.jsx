@@ -226,37 +226,234 @@ function DossieUsina({ usinaLista, onVoltar, onAbrirFatura }) {
   );
 }
 
-// ---------- FATURA (Fase 3 — placeholder: resumo + dossiê PDF; layout destacado em construção) ----------
-function ModalFaturaUsina({ fatura, usina, onClose }) {
-  const [msg, setMsg] = useState('');
+// ---------- FATURA MONTADA (Fase 3) ----------
+// Remonta a fatura da usina campo a campo (cabeçalho, medições, demanda, GD, tributos, itens,
+// histórico) com os campos do erro DESTACADOS. Fonte: GET /usinas/fatura?id= (FATURA_USINA*).
+const vMoney = (v) => (v === null || v === undefined ? '—' : brl(v));
+const vNum = (v, d = 2) => (v === null || v === undefined ? '—' : num(v, d));
+const vTxt = (v) => (v === null || v === undefined || v === '' ? '—' : v);
+const ehURL = (s) => /^https?:\/\//.test(String(s || ''));
+
+// Célula rótulo/valor; `erro` desenha a moldura de destaque.
+function Campo({ rotulo, valor, erro = false }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50" onClick={onClose}>
-      <div className="w-[min(700px,95vw)] max-h-[90vh] overflow-auto rounded-xl p-5 bg-[var(--cpv2-surface)] border border-[var(--cpv2-border)]"
+    <div className={`rounded-md px-2 py-1.5 border ${erro ? '' : 'border-[var(--cpv2-border)]'}`}
+      style={erro ? { borderColor: '#dc2626', background: 'rgba(220,38,38,0.07)' } : undefined}>
+      <div className="text-[10px] uppercase tracking-wide opacity-55">{rotulo}</div>
+      <div className="text-xs font-semibold break-words">{valor}</div>
+    </div>
+  );
+}
+function Secao({ titulo, children, n }) {
+  if (n === 0) return null;
+  return (
+    <div className="mt-3">
+      <div className="text-xs font-bold uppercase tracking-wide opacity-70 mb-1.5">{titulo}</div>
+      {children}
+    </div>
+  );
+}
+const NIVEL_COR = { ERRO: '#dc2626', ALERTA: '#d97706', OPORTUNIDADE: '#16a34a' };
+
+function ModalFaturaUsina({ fatura, usina, onClose }) {
+  const [d, setD] = useState(null);
+  const [erro, setErro] = useState('');
+  const [msg, setMsg] = useState('');
+  useEffect(() => {
+    let vivo = true;
+    setD(null); setErro('');
+    apiClient.get('/api/v1/usinas/fatura', { params: { id: fatura.id_fatura } })
+      .then(({ data }) => { if (vivo) setD(data); })
+      .catch((e) => { if (vivo) setErro(e?.response?.data?.error || e.message); });
+    return () => { vivo = false; };
+  }, [fatura.id_fatura]);
+
+  const ap = d?.apontamento;
+  // texto agregado dos achados (minúsculo) p/ destacar os itens citados no erro.
+  const textoErro = useMemo(
+    () => (ap?.achados || VAZIO).map((a) => (a.detalhe || '').toLowerCase()).join(' | '),
+    [ap],
+  );
+  const itemEhErro = useCallback((it) => {
+    const comp = String(it.componente || '').toLowerCase().trim();
+    if (comp && comp.length >= 3 && textoErro.includes(comp)) return true;
+    const desc = String(it.descricao || '').toLowerCase().trim();
+    return !!(desc && desc.length >= 4 && textoErro.includes(desc));
+  }, [textoErro]);
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/50 p-4 overflow-y-auto" onClick={onClose}>
+      <div className="w-[min(1040px,96vw)] my-4 rounded-xl bg-[var(--cpv2-surface)] border border-[var(--cpv2-border)]"
         onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <div className="text-lg font-bold">{usina.usina || usina.titular} — {mesBR(fatura.mes_referencia)}</div>
-            <div className="text-xs opacity-70">{usina.distribuidora} · UC {usina.uc} · total {brl(fatura.total_a_pagar)}</div>
+        {/* cabeçalho */}
+        <div className="flex items-start justify-between gap-4 p-4 border-b border-[var(--cpv2-border)]">
+          <div className="min-w-0">
+            <div className="text-lg font-bold truncate">{usina.usina || d?.titular || usina.titular}</div>
+            <div className="text-xs opacity-70">
+              {(d?.distribuidora_sigla || usina.distribuidora)} · UC {d?.uc || usina.uc}
+              {d?.instalacao && d.instalacao !== (d?.uc) ? ` · inst. ${d.instalacao}` : ''} · ref. {mesBR(d?.mes_referencia || fatura.mes_referencia)}
+            </div>
+            <div className="mt-1.5 flex flex-wrap gap-1.5 text-[11px]">
+              {[d?.grupo && `${d.grupo}${d.subgrupo ? ` ${d.subgrupo}` : ''}`, d?.modalidade_tarifaria, d?.modalidade_gd,
+                d?.metodo && `extração ${d.metodo}`, d?.sefaz_situacao && `SEFAZ: ${d.sefaz_situacao}`]
+                .filter(Boolean).map((t) => (
+                  <span key={t} className="px-2 py-0.5 rounded-full border border-[var(--cpv2-border)] opacity-80">{t}</span>
+                ))}
+            </div>
           </div>
-          <button onClick={onClose} className="text-sm opacity-70 hover:opacity-100">✕ fechar</button>
+          <div className="flex items-center gap-3 shrink-0">
+            <div className="text-right">
+              <div className="text-[10px] uppercase tracking-wide opacity-55">total a pagar</div>
+              <div className="text-lg font-extrabold">{vMoney(d?.total_a_pagar ?? fatura.total_a_pagar)}</div>
+              {d?.data_vencimento && <div className="text-[11px] opacity-60">venc. {new Date(d.data_vencimento).toLocaleDateString('pt-BR')}</div>}
+            </div>
+            <button onClick={onClose} className="text-sm opacity-70 hover:opacity-100">✕</button>
+          </div>
         </div>
-        <div className="mt-3 text-sm">
-          {(fatura.fichas || VAZIO).length > 0 && <div><b style={{ color: '#dc2626' }}>Erros:</b> {fatura.fichas.join(', ')}</div>}
-          {(fatura.alertas || VAZIO).length > 0 && <div><b style={{ color: '#d97706' }}>Alertas:</b> {fatura.alertas.join(', ')}</div>}
-          {(fatura.oportunidades || VAZIO).length > 0 && <div><b style={{ color: '#16a34a' }}>Oportunidades:</b> {fatura.oportunidades.join(', ')}</div>}
-          {!(fatura.fichas || VAZIO).length && !(fatura.alertas || VAZIO).length && !(fatura.oportunidades || VAZIO).length &&
-            <div className="opacity-70">Nenhum apontamento nesta fatura.</div>}
+
+        <div className="p-4">
+          {erro && <div className="text-sm text-[var(--danger)]">Erro: {erro}</div>}
+          {!d && !erro && <div className="text-sm opacity-70">montando a fatura…</div>}
+
+          {d && (
+            <>
+              {/* o erro em destaque */}
+              <div className="rounded-lg p-3 border" style={{
+                borderColor: ap?.achados?.length ? '#dc2626' : 'var(--cpv2-border)',
+                background: ap?.achados?.length ? 'rgba(220,38,38,0.06)' : 'transparent',
+              }}>
+                <div className="text-sm font-bold mb-1">Apontamentos desta fatura</div>
+                {!ap?.achados?.length && <div className="text-xs opacity-70">Nenhum apontamento — fatura sem erro detectado pelas regras.</div>}
+                {(ap?.achados || VAZIO).map((a, i) => (
+                  <div key={i} className="flex items-start gap-2 text-xs py-0.5">
+                    <span className="shrink-0 px-1.5 py-0.5 rounded font-bold text-white" style={{ background: NIVEL_COR[a.nivel] || '#64748b' }}>{a.codigo}</span>
+                    <span className="opacity-90">{a.detalhe}{a.valor > 0 ? <b> — {brl(a.valor)}</b> : null}</span>
+                  </div>
+                ))}
+                {ap?.valor_erros > 0 && <div className="mt-1 text-xs font-semibold" style={{ color: '#dc2626' }}>Total em erro: {brl(ap.valor_erros)}</div>}
+              </div>
+
+              {/* identificação & documento fiscal */}
+              <Secao titulo="Identificação & documento fiscal" n={1}>
+                <div className="grid gap-1.5" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(170px, 1fr))' }}>
+                  <Campo rotulo="Titular" valor={vTxt(d.titular)} />
+                  <Campo rotulo="CNPJ/CPF" valor={vTxt(d.titular_cnpj_cpf)} />
+                  <Campo rotulo="Classificação" valor={vTxt(d.classificacao)} />
+                  <Campo rotulo="Distribuidora" valor={vTxt(d.distribuidora || d.distribuidora_sigla)} />
+                  <Campo rotulo="NF nº / série" valor={d.nf_numero ? `${d.nf_numero}${d.nf_serie ? ` / ${d.nf_serie}` : ''}` : '—'} />
+                  <Campo rotulo="Emissão" valor={d.data_emissao ? new Date(d.data_emissao).toLocaleDateString('pt-BR') : '—'} />
+                  <Campo rotulo="Chave de acesso" valor={vTxt(d.nf_chave_acesso)} />
+                </div>
+              </Secao>
+
+              {/* período & medições */}
+              <Secao titulo="Período & medição" n={1}>
+                <div className="grid gap-1.5 mb-2" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))' }}>
+                  <Campo rotulo="Leitura anterior" valor={d.leitura_anterior ? new Date(d.leitura_anterior).toLocaleDateString('pt-BR') : '—'} />
+                  <Campo rotulo="Leitura atual" valor={d.leitura_atual ? new Date(d.leitura_atual).toLocaleDateString('pt-BR') : '—'} />
+                  <Campo rotulo="Dias faturados" valor={d.dias_faturados || '—'} />
+                </div>
+                {d.medicoes.length > 0 && (
+                  <TabelaUsina cabecalho={['Grandeza', 'Posto', 'Medidor', 'Leit. ant.', 'Leit. atu.', 'Const.', 'Consumo', 'FP']}
+                    linhas={d.medicoes.map((m) => [vTxt(m.grandeza), vTxt(m.posto), vTxt(m.medidor),
+                      vNum(m.leitura_anterior), vNum(m.leitura_atual), vNum(m.constante), vNum(m.consumo), vNum(m.fator_potencia, 3)])} />
+                )}
+              </Secao>
+
+              {/* demanda */}
+              <Secao titulo="Demanda" n={d.demanda.length}>
+                <TabelaUsina cabecalho={['Tipo', 'Posto', 'Contratada (kW)', 'Medida (kW)', 'Faturada (kW)', 'Ultrapass. (kW)']}
+                  linhas={d.demanda.map((x) => [vTxt(x.tipo), vTxt(x.posto), vNum(x.contratada_kw, 3), vNum(x.medida_kw, 3),
+                    vNum(x.faturada_kw, 3), vNum(x.ultrapassagem_kw, 3)])}
+                  destaque={d.demanda.map((x) => x.ultrapassagem_kw > 0)} />
+              </Secao>
+
+              {/* GD / compensação */}
+              <Secao titulo="Geração distribuída / compensação" n={1}>
+                <div className="grid gap-1.5 mb-2" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(170px, 1fr))' }}>
+                  <Campo rotulo="Energia injetada (kWh)" valor={vNum(d.kwh_injetada_total, 3)} />
+                  <Campo rotulo="Energia compensada (kWh)" valor={vNum(d.kwh_compensada_total, 3)} />
+                  <Campo rotulo="Demanda de geração (kW)" valor={vNum(d.demanda_geracao_kw, 3)} />
+                </div>
+                {d.gd.length > 0 && (
+                  <TabelaUsina cabecalho={['Tipo', 'Posto', 'kWh', 'Ref.', 'UC beneficiária', 'Detalhe']}
+                    linhas={d.gd.map((g) => [vTxt(g.tipo), vTxt(g.posto), vNum(g.kwh, 3), vTxt(g.mes_ref), vTxt(g.uc_beneficiaria), vTxt(g.rotulo)])} />
+                )}
+              </Secao>
+
+              {/* tributos & totais */}
+              <Secao titulo="Tributos & totais" n={1}>
+                <div className="grid gap-1.5" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))' }}>
+                  <Campo rotulo="Total da nota" valor={vMoney(d.total_nota_fiscal)} />
+                  <Campo rotulo="ICMS" valor={vMoney(d.total_icms)} />
+                  <Campo rotulo="PIS" valor={vMoney(d.total_pis)} />
+                  <Campo rotulo="COFINS" valor={vMoney(d.total_cofins)} />
+                  <Campo rotulo="COSIP/CIP" valor={vMoney(d.cosip)} />
+                  <Campo rotulo="Soma dos itens" valor={vMoney(d.soma_itens)} />
+                  <Campo rotulo="Total a pagar" valor={vMoney(d.total_a_pagar)} />
+                </div>
+              </Secao>
+
+              {/* itens da fatura — linhas citadas no erro ficam destacadas */}
+              <Secao titulo={`Itens da fatura (${d.itens.length})`} n={d.itens.length}>
+                <TabelaUsina cabecalho={['Descrição', 'Componente', 'Posto', 'Qtd', 'Tarifa', 'Valor (R$)']}
+                  linhas={d.itens.map((it) => [vTxt(it.descricao), vTxt(it.componente), vTxt(it.posto),
+                    vNum(it.quantidade, 3), vNum(it.tarifa, 6), vMoney(it.valor)])}
+                  destaque={d.itens.map(itemEhErro)}
+                  alinhaDir={[3, 4, 5]} />
+              </Secao>
+
+              {/* histórico impresso */}
+              <Secao titulo="Histórico impresso de consumo" n={d.historico.length}>
+                <TabelaUsina cabecalho={['Mês', 'Série', 'Posto', 'Valor', 'Un.', 'Pela média']}
+                  linhas={d.historico.map((h) => [vTxt(h.mes), vTxt(h.serie), vTxt(h.posto), vNum(h.valor), vTxt(h.unidade), h.faturado_pela_media ? 'sim' : ''])}
+                  destaque={d.historico.map((h) => !!h.faturado_pela_media)} />
+              </Secao>
+
+              {/* ações */}
+              <div className="mt-4 flex flex-wrap gap-2 items-center">
+                <button onClick={async () => { const m = await abrirDossie('usinas', fatura.id_fatura); if (m) setMsg(m); }}
+                  className="px-3 py-1.5 rounded-md text-white text-sm font-semibold" style={{ background: 'var(--accent)' }}>📑 Dossiê (PDF)</button>
+                {ehURL(d.link_drive) && (
+                  <a href={d.link_drive} target="_blank" rel="noreferrer" className="px-3 py-1.5 rounded-md text-sm font-semibold border border-[var(--cpv2-border)]">🔗 Abrir fatura original</a>
+                )}
+                {msg && <span className="text-xs text-[var(--danger)]">{msg}</span>}
+              </div>
+            </>
+          )}
         </div>
-        <div className="mt-4 rounded-md border border-dashed border-[var(--cpv2-border)] p-3 text-xs opacity-70">
-          🚧 A visão “fatura como o layout original, com os campos do erro destacados” é a próxima etapa (Fase 3).
-          Por enquanto, abra o dossiê (PDF) que marca os valores na fatura.
-        </div>
-        <div className="mt-3 flex gap-2">
-          <button onClick={async () => { const m = await abrirDossie('usinas', fatura.id_fatura); if (m) setMsg(m); }}
-            className="px-3 py-1.5 rounded-md text-white text-sm font-semibold" style={{ background: 'var(--accent)' }}>📑 Abrir dossiê (PDF)</button>
-        </div>
-        {msg && <div className="mt-2 text-xs text-[var(--danger)]">{msg}</div>}
       </div>
+    </div>
+  );
+}
+
+// Tabela compacta reutilizável. `destaque[i]=true` pinta a linha de vermelho; `alinhaDir` = índices de coluna à direita.
+function TabelaUsina({ cabecalho, linhas, destaque = VAZIO, alinhaDir = VAZIO }) {
+  if (!linhas.length) return null;
+  const dir = new Set(alinhaDir);
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full text-[11px]" style={{ borderCollapse: 'collapse' }}>
+        <thead>
+          <tr className="opacity-60">
+            {cabecalho.map((h, i) => (
+              <th key={i} className="text-left font-semibold px-2 py-1 border-b border-[var(--cpv2-border)]"
+                style={dir.has(i) ? { textAlign: 'right' } : undefined}>{h}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {linhas.map((ln, ri) => (
+            <tr key={ri} style={destaque[ri] ? { background: 'rgba(220,38,38,0.08)' } : undefined}>
+              {ln.map((cel, ci) => (
+                <td key={ci} className="px-2 py-1 border-b border-[var(--cpv2-border)]"
+                  style={{ textAlign: dir.has(ci) ? 'right' : 'left', fontVariantNumeric: dir.has(ci) ? 'tabular-nums' : undefined,
+                    fontWeight: destaque[ri] && ci === 0 ? 700 : undefined }}>{cel}</td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }
