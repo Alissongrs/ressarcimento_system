@@ -508,6 +508,83 @@
   );
 }
 
+/* ===== PRETO (escuro quase-preto) ===== */
+[data-theme='preto'] {
+  --bg: #0e1420;
+  --fg: #e6edf6;
+  --card: #171f2e;
+  --border: #2a3547;
+  --accent: #4f8cff;
+  --accent-2: #6ea0ff;
+  --accent-3: #93c5fd;
+
+  --success: #2fb574;
+  --danger: #e5484d;
+  --warning: #f0a020;
+
+  --panel: #141b29;
+  --panel-border: #26324a;
+  --panel-processos: #131a27;
+  --panel-processos-border: #253149;
+  --bg-texture: radial-gradient(1200px 520px at 10% -10%, rgba(79,140,255,0.08) 0%, transparent 60%), radial-gradient(900px 520px at 90% 0%, rgba(110,160,255,0.05) 0%, transparent 60%), linear-gradient(180deg, #0b0f17 0%, #0e1420 100%);
+  --bg-image: var(--bg-texture);
+
+  --menu-bg: #0a0e16;
+  --menu-border: #223049;
+  --menu-hover: #182236;
+  --menu-fg: #c7d4ec;
+
+  --header-bg: #0a0e16;
+  --header-border: #223049;
+  --header-fg: #e6edf6;
+
+  --gradient-card: linear-gradient(140deg, #171f2e 0%, #1a2334 45%, #0e1420 100%);
+  --gradient-primary: linear-gradient(135deg, #3b6fe0, #4f8cff);
+  --gradient-success: linear-gradient(135deg, #1f9d6b, #2fb574);
+  --transition-smooth: all 180ms ease;
+  --transition-bounce: all 240ms cubic-bezier(.2,.8,.2,1);
+  --shadow-soft: 0 6px 16px rgba(0,0,0,0.5);
+  --shadow-medium: 0 14px 26px rgba(0,0,0,0.6);
+  --shadow-elevated: 0 24px 40px rgba(0,0,0,0.7);
+
+  color-scheme: dark;
+}
+
+/* Preto: força classes Tailwind de texto escuro a usar a cor clara do tema */
+[data-theme='preto'] .text-black,
+[data-theme='preto'] .text-gray-950,
+[data-theme='preto'] .text-gray-900,
+[data-theme='preto'] .text-gray-800,
+[data-theme='preto'] .text-gray-700,
+[data-theme='preto'] .text-gray-600,
+[data-theme='preto'] .text-slate-950,
+[data-theme='preto'] .text-slate-900,
+[data-theme='preto'] .text-slate-800,
+[data-theme='preto'] .text-slate-700,
+[data-theme='preto'] .text-slate-600,
+[data-theme='preto'] .text-neutral-950,
+[data-theme='preto'] .text-neutral-900,
+[data-theme='preto'] .text-neutral-800,
+[data-theme='preto'] .text-neutral-700,
+[data-theme='preto'] .text-neutral-600,
+[data-theme='preto'] .text-zinc-950,
+[data-theme='preto'] .text-zinc-900,
+[data-theme='preto'] .text-zinc-800,
+[data-theme='preto'] .text-zinc-700,
+[data-theme='preto'] .text-stone-900,
+[data-theme='preto'] .text-stone-800,
+[data-theme='preto'] .text-stone-700 {
+  color: var(--fg) !important;
+}
+
+/* Skeleton shimmer para o preto */
+[data-theme='preto'] .skeleton {
+  background: color-mix(in srgb, var(--border) 60%, transparent);
+}
+[data-theme='preto'] .skeleton::after {
+  background: linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.04) 50%, transparent 100%);
+}
+
 /* Orange + purple + green */
 [data-theme='orange-purple-green'] {
   --bg: #f6f4f2;

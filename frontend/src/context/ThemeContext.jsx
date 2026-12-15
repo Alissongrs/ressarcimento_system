@@ -1,23 +1,40 @@
-﻿import React, { createContext, useContext, useEffect, useMemo } from 'react';
+﻿import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 
-const ThemeContext = createContext({ theme: 'sap', setTheme: () => {} });
+// Dois temas no sistema: 'sap' (padrão claro) e 'preto' (escuro). O botão na barra superior
+// alterna entre eles e a escolha persiste em localStorage.
+const TEMAS = ['sap', 'preto'];
+const PADRAO = 'sap';
 
-// Padrão único do sistema: SAP. Seletor de tema removido — não há mais escolha do
-// usuário, sempre carrega nesse tema (mesmo que o navegador tenha um 'theme' antigo
-// salvo em localStorage de antes dessa decisão).
-const THEME = 'sap';
+const ThemeContext = createContext({ theme: PADRAO, setTheme: () => {}, toggleTheme: () => {} });
+
+function temaSalvo() {
+  try {
+    const t = localStorage.getItem('theme');
+    return TEMAS.includes(t) ? t : PADRAO;
+  } catch {
+    return PADRAO;
+  }
+}
 
 export function ThemeProvider({ children }) {
-  useEffect(() => {
-    document.documentElement.setAttribute('data-theme', THEME);
-    localStorage.setItem('theme', THEME);
-  }, []);
+  const [theme, setThemeState] = useState(temaSalvo);
 
-  const value = useMemo(() => ({ theme: THEME, setTheme: () => {} }), []);
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+    try {
+      localStorage.setItem('theme', theme);
+    } catch {
+      /* ignore */
+    }
+  }, [theme]);
+
+  const setTheme = useCallback((t) => setThemeState(TEMAS.includes(t) ? t : PADRAO), []);
+  const toggleTheme = useCallback(() => setThemeState((p) => (p === 'preto' ? 'sap' : 'preto')), []);
+
+  const value = useMemo(() => ({ theme, setTheme, toggleTheme }), [theme, setTheme, toggleTheme]);
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }
 
 export function useTheme() {
   return useContext(ThemeContext);
 }
-

@@ -11,7 +11,7 @@ import {
 } from 'react-router-dom';
 
 import { useAuth } from './context/AuthContext.jsx';
-import { ThemeProvider } from './context/ThemeContext.jsx';
+import { ThemeProvider, useTheme } from './context/ThemeContext.jsx';
 import './theme.css';
 
 import {
@@ -43,6 +43,7 @@ import {
   Server,
   FileSpreadsheet,
   Sun,
+  Moon,
 } from 'lucide-react';
 
 import FeedbackModal from './components/FeedbackModal.jsx';
@@ -85,6 +86,23 @@ const RelatoriosLista = lazy(() => import('./pages/RelatoriosLista.jsx'));
 const CaixaDeEmail = lazy(() => import('./pages/CaixaDeEmail.jsx'));
 const AnaliseDesvio = lazy(() => import('./pages/AnaliseDesvio.jsx'));
 const Usinas = lazy(() => import('./pages/Usinas.jsx'));
+
+// Botão de alternância de tema (sap ⇄ preto) na barra superior.
+function ThemeToggle() {
+  const { theme, toggleTheme } = useTheme();
+  const preto = theme === 'preto';
+  return (
+    <button
+      type="button"
+      onClick={toggleTheme}
+      className="top-nav-link"
+      title={preto ? 'Tema claro' : 'Tema preto'}
+      aria-label={preto ? 'Mudar para tema claro' : 'Mudar para tema preto'}
+    >
+      {preto ? <Sun className="top-nav-icon" /> : <Moon className="top-nav-icon" />}
+    </button>
+  );
+}
 const Regras = lazy(() => import('./pages/Regras.jsx'));
 const Auditoria = lazy(() => import('./pages/Auditoria.jsx'));
 const HomeGestorAdmin = lazy(() => import('./pages/HomeGestorAdmin.jsx'));
@@ -254,6 +272,7 @@ function TopNav({ role, unread, mailUnread, onOpenAlertCalendar, onLogout, user 
           )}
         </nav>
         <div className="top-nav-actions">
+          <ThemeToggle />
           {role !== 'solicitante' && <AvisosBell />}
           {(role === 'admin' || role === 'gestor') && (
             <>
