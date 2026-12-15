@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import * as XLSX from 'xlsx';
 import apiClient from '../services/apiClient';
 import { abrirDossie } from '../components/dossieApontamento';
 
@@ -45,6 +46,54 @@ function ListaUsinas({ onAbrir }) {
     erros: a.erros + u.n_erro, valor: a.valor + (u.valor_erros || 0),
   }), { usinas: 0, comErro: 0, erros: 0, valor: 0 }), [dados]);
 
+  // Exporta o que está na tela (respeita busca/filtro): aba "Resumo por usina" (1 linha/usina + TOTAIS)
+  // e aba "Por distribuidora" (agregado). Reaproveita a lib xlsx (SheetJS), igual ao Excel da aba antiga.
+  const exportarExcel = useCallback(() => {
+    const rows = linhas;
+    if (!rows.length) return;
+    const T = rows.reduce((a, u) => ({
+      nf: a.nf + (u.n_faturas || 0), e: a.e + (u.n_erro || 0), al: a.al + (u.n_alerta || 0),
+      op: a.op + (u.n_oportunidade || 0), ve: a.ve + (u.valor_erros || 0), vo: a.vo + (u.valor_oportunidade || 0),
+      comErro: a.comErro + (u.n_erro ? 1 : 0),
+    }), { nf: 0, e: 0, al: 0, op: 0, ve: 0, vo: 0, comErro: 0 });
+
+    const porUsina = rows.map((u) => ({
+      Usina: u.usina || '', Titular: u.titular || '', Distribuidora: u.distribuidora || '', UC: u.uc || '',
+      'Nº faturas': u.n_faturas || 0, '1ª fatura': mesBR(u.primeira_fatura), 'Última fatura': mesBR(u.ultima_fatura),
+      Erros: u.n_erro || 0, Alertas: u.n_alerta || 0, Oportunidades: u.n_oportunidade || 0,
+      'R$ em erro': Number((u.valor_erros || 0).toFixed(2)), 'R$ oportunidade': Number((u.valor_oportunidade || 0).toFixed(2)),
+    }));
+    porUsina.push({
+      Usina: 'TOTAIS', Titular: '', Distribuidora: '', UC: '', 'Nº faturas': T.nf, '1ª fatura': '', 'Última fatura': '',
+      Erros: T.e, Alertas: T.al, Oportunidades: T.op, 'R$ em erro': Number(T.ve.toFixed(2)), 'R$ oportunidade': Number(T.vo.toFixed(2)),
+    });
+
+    const porDistMap = {};
+    rows.forEach((u) => {
+      const k = u.distribuidora || '—';
+      const g = porDistMap[k] || (porDistMap[k] = { usinas: 0, comErro: 0, faturas: 0, erros: 0, alertas: 0, ve: 0 });
+      g.usinas += 1; g.faturas += (u.n_faturas || 0); if (u.n_erro) g.comErro += 1;
+      g.erros += (u.n_erro || 0); g.alertas += (u.n_alerta || 0); g.ve += (u.valor_erros || 0);
+    });
+    const porDist = Object.entries(porDistMap).sort((a, b) => b[1].ve - a[1].ve).map(([k, g]) => ({
+      Distribuidora: k, 'Nº usinas': g.usinas, 'Usinas com erro': g.comErro, 'Nº faturas': g.faturas,
+      Erros: g.erros, Alertas: g.alertas, 'R$ em erro': Number(g.ve.toFixed(2)),
+    }));
+    porDist.push({
+      Distribuidora: 'TOTAIS', 'Nº usinas': rows.length, 'Usinas com erro': T.comErro, 'Nº faturas': T.nf,
+      Erros: T.e, Alertas: T.al, 'R$ em erro': Number(T.ve.toFixed(2)),
+    });
+
+    const wb = XLSX.utils.book_new();
+    const ws1 = XLSX.utils.json_to_sheet(porUsina);
+    ws1['!cols'] = [{ wch: 28 }, { wch: 26 }, { wch: 16 }, { wch: 14 }, { wch: 9 }, { wch: 10 }, { wch: 12 }, { wch: 7 }, { wch: 8 }, { wch: 13 }, { wch: 13 }, { wch: 15 }];
+    XLSX.utils.book_append_sheet(wb, ws1, 'Resumo por usina');
+    const ws2 = XLSX.utils.json_to_sheet(porDist);
+    ws2['!cols'] = [{ wch: 18 }, { wch: 10 }, { wch: 15 }, { wch: 11 }, { wch: 8 }, { wch: 8 }, { wch: 14 }];
+    XLSX.utils.book_append_sheet(wb, ws2, 'Por distribuidora');
+    XLSX.writeFile(wb, `usinas_resumo_${new Date().toISOString().slice(0, 10)}.xlsx`);
+  }, [linhas]);
+
   if (erro) return <div className="p-6 text-sm text-[var(--danger)]">Erro: {erro}</div>;
   if (!dados) return <div className="p-6 text-sm opacity-70">Carregando usinas…</div>;
 
@@ -55,6 +104,9 @@ function ListaUsinas({ onAbrir }) {
           <h1 className="text-xl font-bold">Usinas</h1>
           <div className="text-xs opacity-60">{tot.usinas} usinas · {tot.comErro} com possível irregularidade · {brl(tot.valor)} em erros</div>
         </div>
+        <button onClick={exportarExcel} disabled={!linhas.length}
+          className="px-3 py-1.5 rounded-md text-sm font-semibold border border-[var(--cpv2-border)] hover:border-[var(--accent)] disabled:opacity-40"
+          title="Baixar Excel: resumo por usina (das que estão na tela) + aba por distribuidora">⬇ Excel</button>
       </div>
 
       <div className="flex flex-wrap gap-3 items-center text-xs">
