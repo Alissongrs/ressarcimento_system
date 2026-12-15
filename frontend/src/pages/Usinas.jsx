@@ -16,12 +16,35 @@ const VAZIO = [];
 
 const cardCls = 'rounded-lg p-3 border border-[var(--cpv2-border)] bg-[var(--cpv2-surface)]';
 
+// Colunas da planilha de usinas. `num` = alinha à direita; `sort(u)` = valor de ordenação;
+// `cell(u)` = conteúdo da célula; `total(T)` = valor na linha de TOTAIS (opcional).
+const COLS_USINA = [
+  { key: 'usina', rotulo: 'Usina', sort: (u) => (u.usina || u.titular || u.uc || '').toLowerCase(),
+    cell: (u) => <span className="font-semibold">{u.usina || u.titular || `UC ${u.uc}`}</span> },
+  { key: 'titular', rotulo: 'Titular', sort: (u) => (u.titular || '').toLowerCase(), cell: (u) => u.titular || '—' },
+  { key: 'distribuidora', rotulo: 'Concessionária', sort: (u) => (u.distribuidora || '').toLowerCase(), cell: (u) => u.distribuidora || '—' },
+  { key: 'uc', rotulo: 'UC', sort: (u) => (u.uc || '').toLowerCase(), cell: (u) => u.uc || '—' },
+  { key: 'n_faturas', rotulo: 'Faturas', num: true, sort: (u) => u.n_faturas || 0, cell: (u) => u.n_faturas || 0, total: (T) => T.nf },
+  { key: 'primeira_fatura', rotulo: 'Período', sort: (u) => u.primeira_fatura || '', cell: (u) => `${mesBR(u.primeira_fatura)} → ${mesBR(u.ultima_fatura)}` },
+  { key: 'n_erro', rotulo: 'Erros', num: true, cor: '#dc2626', sort: (u) => u.n_erro || 0,
+    cell: (u) => (u.n_erro ? <b style={{ color: '#dc2626' }}>{u.n_erro}</b> : <span className="opacity-30">0</span>), total: (T) => T.e },
+  { key: 'n_alerta', rotulo: 'Alertas', num: true, cor: '#d97706', sort: (u) => u.n_alerta || 0,
+    cell: (u) => (u.n_alerta ? <span style={{ color: '#d97706' }}>{u.n_alerta}</span> : <span className="opacity-30">0</span>), total: (T) => T.al },
+  { key: 'n_oportunidade', rotulo: 'Oport.', num: true, cor: '#16a34a', sort: (u) => u.n_oportunidade || 0,
+    cell: (u) => (u.n_oportunidade ? <span style={{ color: '#16a34a' }}>{u.n_oportunidade}</span> : <span className="opacity-30">0</span>), total: (T) => T.op },
+  { key: 'valor_erros', rotulo: 'R$ em erro', num: true, sort: (u) => u.valor_erros || 0,
+    cell: (u) => (u.valor_erros ? <b>{brl(u.valor_erros)}</b> : <span className="opacity-30">—</span>), total: (T) => brl(T.ve) },
+  { key: 'valor_oportunidade', rotulo: 'R$ oport.', num: true, sort: (u) => u.valor_oportunidade || 0,
+    cell: (u) => (u.valor_oportunidade ? brl(u.valor_oportunidade) : <span className="opacity-30">—</span>), total: (T) => brl(T.vo) },
+];
+
 // ---------- LISTA (Fase 1) ----------
 function ListaUsinas({ onAbrir }) {
   const [dados, setDados] = useState(null);
   const [erro, setErro] = useState('');
   const [busca, setBusca] = useState('');
   const [so, setSo] = useState('todas'); // todas | com_erro | limpas
+  const [ord, setOrd] = useState({ col: 'n_erro', dir: 'desc' }); // ordenação da planilha
 
   useEffect(() => {
     let vivo = true;
@@ -40,6 +63,23 @@ function ListaUsinas({ onAbrir }) {
       return [u.usina, u.titular, u.distribuidora, u.uc].some((x) => (x || '').toLowerCase().includes(q));
     });
   }, [dados, busca, so]);
+
+  const linhasOrd = useMemo(() => {
+    const col = COLS_USINA.find((c) => c.key === ord.col);
+    if (!col) return linhas;
+    const dir = ord.dir === 'desc' ? -1 : 1;
+    const arr = [...linhas];
+    arr.sort((a, b) => {
+      let va = col.sort(a), vb = col.sort(b);
+      if (typeof va === 'string' || typeof vb === 'string') {
+        return String(va).localeCompare(String(vb), 'pt-BR') * dir;
+      }
+      return ((va || 0) - (vb || 0)) * dir;
+    });
+    return arr;
+  }, [linhas, ord]);
+
+  const clicarCol = (key) => setOrd((o) => (o.col === key ? { col: key, dir: o.dir === 'asc' ? 'desc' : 'asc' } : { col: key, dir: 'desc' }));
 
   const tot = useMemo(() => (dados || VAZIO).reduce((a, u) => ({
     usinas: a.usinas + 1, comErro: a.comErro + (u.n_erro ? 1 : 0),
@@ -121,32 +161,63 @@ function ListaUsinas({ onAbrir }) {
         <span className="opacity-60">{linhas.length} usina(s)</span>
       </div>
 
-      <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))' }}>
-        {linhas.map((u) => (
-          <button key={u.chave} type="button" onClick={() => onAbrir(u)}
-            className={`${cardCls} text-left hover:border-[var(--accent)] transition-colors`}>
-            <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0">
-                <div className="font-semibold truncate" title={u.usina || u.titular}>{u.usina || u.titular || `UC ${u.uc}`}</div>
-                <div className="text-[11px] opacity-60 truncate">{u.distribuidora} · UC {u.uc}</div>
-              </div>
-              {u.n_erro > 0
-                ? <span className="shrink-0 px-2 py-0.5 rounded-full text-white text-xs font-bold" style={{ background: '#dc2626' }}>{u.n_erro}</span>
-                : <span className="shrink-0 px-2 py-0.5 rounded-full text-xs" style={{ background: 'var(--cpv2-surface)', border: '1px solid var(--cpv2-border)', color: '#1f9d6b' }}>ok</span>}
-            </div>
-            <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[11px]">
-              <span className="opacity-70">{u.n_faturas} faturas</span>
-              <span className="opacity-70">{mesBR(u.primeira_fatura)} → {mesBR(u.ultima_fatura)}</span>
-            </div>
-            <div className="mt-1 flex flex-wrap gap-2 text-[11px]">
-              {u.n_erro > 0 && <span style={{ color: '#dc2626' }}>● {u.n_erro} erro</span>}
-              {u.n_alerta > 0 && <span style={{ color: '#d97706' }}>● {u.n_alerta} alerta</span>}
-              {u.n_oportunidade > 0 && <span style={{ color: '#16a34a' }}>● {u.n_oportunidade} oportunidade</span>}
-              {u.valor_erros > 0 && <span className="ml-auto font-semibold">{brl(u.valor_erros)}</span>}
-            </div>
-          </button>
-        ))}
-        {!linhas.length && <div className="opacity-60 text-sm p-4">nenhuma usina com esse filtro</div>}
+      <div className="w-full overflow-auto border border-[var(--cpv2-border)] rounded-lg" style={{ maxHeight: '72vh' }}>
+        <table className="w-full text-xs" style={{ borderCollapse: 'separate', borderSpacing: 0 }}>
+          <thead>
+            <tr>
+              {COLS_USINA.map((c) => {
+                const ativo = ord.col === c.key;
+                return (
+                  <th key={c.key} onClick={() => clicarCol(c.key)}
+                    className="px-2.5 py-2 border-b border-[var(--cpv2-border)] cursor-pointer select-none whitespace-nowrap hover:text-[var(--accent)]"
+                    style={{ textAlign: c.num ? 'right' : 'left', position: 'sticky', top: 0, zIndex: 1,
+                      background: 'var(--cpv2-surface)', color: ativo ? 'var(--accent)' : undefined, fontWeight: 600 }}
+                    title="clique para ordenar">
+                    {c.rotulo}{ativo ? (ord.dir === 'asc' ? ' ▲' : ' ▼') : ''}
+                  </th>
+                );
+              })}
+            </tr>
+          </thead>
+          <tbody>
+            {linhasOrd.map((u, i) => (
+              <tr key={u.chave} onClick={() => onAbrir(u)}
+                className="cursor-pointer hover:bg-[var(--cpv2-surface)]"
+                style={{ background: i % 2 ? 'color-mix(in srgb, var(--cpv2-border) 16%, transparent)' : undefined }}>
+                {COLS_USINA.map((c) => (
+                  <td key={c.key} className="px-2.5 py-1.5 border-b border-[var(--cpv2-border)] whitespace-nowrap"
+                    style={{ textAlign: c.num ? 'right' : 'left', fontVariantNumeric: c.num ? 'tabular-nums' : undefined }}>
+                    {c.cell(u)}
+                  </td>
+                ))}
+              </tr>
+            ))}
+            {!linhasOrd.length && (
+              <tr><td colSpan={COLS_USINA.length} className="p-4 text-center opacity-60">nenhuma usina com esse filtro</td></tr>
+            )}
+          </tbody>
+          {linhasOrd.length > 0 && (
+            <tfoot>
+              {(() => {
+                const T = linhas.reduce((a, u) => ({
+                  nf: a.nf + (u.n_faturas || 0), e: a.e + (u.n_erro || 0), al: a.al + (u.n_alerta || 0),
+                  op: a.op + (u.n_oportunidade || 0), ve: a.ve + (u.valor_erros || 0), vo: a.vo + (u.valor_oportunidade || 0),
+                }), { nf: 0, e: 0, al: 0, op: 0, ve: 0, vo: 0 });
+                return (
+                  <tr style={{ fontWeight: 700 }}>
+                    {COLS_USINA.map((c, ci) => (
+                      <td key={c.key} className="px-2.5 py-2 whitespace-nowrap"
+                        style={{ textAlign: c.num ? 'right' : 'left', fontVariantNumeric: c.num ? 'tabular-nums' : undefined,
+                          position: 'sticky', bottom: 0, background: 'var(--cpv2-surface)', borderTop: '2px solid var(--cpv2-border)' }}>
+                        {ci === 0 ? `TOTAIS · ${linhas.length} usina(s)` : (c.total ? c.total(T) : '')}
+                      </td>
+                    ))}
+                  </tr>
+                );
+              })()}
+            </tfoot>
+          )}
+        </table>
       </div>
     </div>
   );
