@@ -205,11 +205,11 @@ type usinaDetalhe struct {
 	PrimeiraFaturaAtrasada bool `json:"primeira_fatura_atrasada,omitempty"`
 
 	// Apontamento de ciclo (saldo na 1ª fatura / faturou antes de ligar) — evidência na própria usina.
-	AlertaCiclo        string  `json:"alerta_ciclo,omitempty"` // "saldo_sem_geracao" | "fatura_antes_ligacao" | ""
-	TextoCiclo         string  `json:"texto_ciclo,omitempty"`  // frase com os números
-	SaldoPrimeira      float64 `json:"saldo_primeira_fatura,omitempty"`
-	InjetadaPrimeira   float64 `json:"injetada_primeira_fatura,omitempty"`
-	IDFaturaEvidencia  string  `json:"id_fatura_evidencia,omitempty"` // fatura que comprova o apontamento (a 1ª)
+	AlertaCiclo       string  `json:"alerta_ciclo,omitempty"` // "saldo_sem_geracao" | "fatura_antes_ligacao" | ""
+	TextoCiclo        string  `json:"texto_ciclo,omitempty"`  // frase com os números
+	SaldoPrimeira     float64 `json:"saldo_primeira_fatura,omitempty"`
+	InjetadaPrimeira  float64 `json:"injetada_primeira_fatura,omitempty"`
+	IDFaturaEvidencia string  `json:"id_fatura_evidencia,omitempty"` // fatura que comprova o apontamento (a 1ª)
 }
 
 // GetUsinaDetalhe — GET /api/v1/usinas/detalhe?chave=<uc_chave> — dossiê de uma usina:
