@@ -149,7 +149,21 @@ function ListaUsinas({ onAbrir }) {
     const ws2 = XLSX.utils.json_to_sheet(porDist);
     ws2['!cols'] = [{ wch: 18 }, { wch: 10 }, { wch: 15 }, { wch: 11 }, { wch: 8 }, { wch: 8 }, { wch: 14 }];
     XLSX.utils.book_append_sheet(wb, ws2, 'Por distribuidora');
-    XLSX.writeFile(wb, `usinas_resumo_${new Date().toISOString().slice(0, 10)}.xlsx`);
+    // Download robusto: gera o arquivo em memória e dispara por um <a> anexado ao DOM com o
+    // MIME correto do xlsx. O XLSX.writeFile do SheetJS não anexa a âncora e usa MIME genérico,
+    // o que algumas versões/políticas do Chrome ignoram silenciosamente (botão "não baixa nada").
+    const wbout = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+    const blob = new Blob([wbout], {
+      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `usinas_resumo_${new Date().toISOString().slice(0, 10)}.xlsx`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
   }, [linhas]);
 
   if (erro) return <div className="p-6 text-sm text-[var(--danger)]">Erro: {erro}</div>;
@@ -627,7 +641,11 @@ export default function Usinas() {
   const voltar = useCallback(() => setSel(null), []);
 
   return (
-    <div className="p-4 md:p-6 w-full">
+    // Define as variáveis --cpv2-* (usadas pela lista, dossiê e modal) a partir do tema
+    // global. Sem isso ficam indefinidas fora do .cpv2-root e o fundo/bordas ficam
+    // transparentes (ex.: o modal da fatura aparecia translúcido sobre o overlay).
+    <div className="p-4 md:p-6 w-full"
+      style={{ '--cpv2-surface': 'var(--card)', '--cpv2-border': 'var(--panel-border)' }}>
       {!sel
         ? <ListaUsinas onAbrir={setSel} />
         : <DossieUsina usinaLista={sel} onVoltar={voltar}
