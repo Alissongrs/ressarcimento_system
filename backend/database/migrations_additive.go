@@ -427,6 +427,10 @@ func runAdditiveMigrations(db *sql.DB) error {
 		log.Printf("[migrate-aditivo] aviso: seed status 8/9: %v", err)
 	}
 
+	// Data de energização lida do documento de conexão (CUSD/CCER) da usina — entra na linha do
+	// tempo do dossiê. Preenchida só quando o contrato traz o campo (raro); fonte = documento (16/12/2026).
+	addColumnIfMissing(db, "DM_USINAS", "data_energizacao", "DATE")
+
 	// ↑ Próximas mudanças ADITIVAS entram acima desta linha.
 	log.Println("[migrate-aditivo] concluído")
 	return nil

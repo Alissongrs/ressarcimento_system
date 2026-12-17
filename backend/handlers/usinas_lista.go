@@ -73,6 +73,10 @@ type UsinaResumo struct {
 	NOport         int     `json:"n_oportunidade"`
 	ValorErros     float64 `json:"valor_erros"`
 	ValorOport     float64 `json:"valor_oportunidade"`
+
+	// Apontamento de ciclo (saldo na 1ª fatura / faturou antes de ligar) — ver usinas_ciclo.go.
+	AlertaCiclo string `json:"alerta_ciclo,omitempty"` // "saldo_sem_geracao" | "fatura_antes_ligacao" | ""
+	TextoCiclo  string `json:"texto_ciclo,omitempty"`  // frase com a evidência
 }
 
 // GetUsinasLista — GET /api/v1/usinas/lista — a lista usina-first (todas as usinas, inclusive as sem apontamento).
@@ -128,6 +132,13 @@ func GetUsinasLista(c *gin.Context) {
 			}
 			u.ValorErros += valorErroUsina(a)
 			u.ValorOport += valorOportUsina(a)
+		}
+	}
+	// apontamento de ciclo (saldo na 1ª fatura / faturou antes de ligar)
+	for ch, a := range ciclosCacheGet(db) {
+		if u := idx[ch]; u != nil {
+			u.AlertaCiclo = a.Alerta
+			u.TextoCiclo = a.Texto
 		}
 	}
 	sort.Slice(lista, func(i, j int) bool {
@@ -192,6 +203,13 @@ type usinaDetalhe struct {
 	// Check "1ª fatura atrasada": fato (meses entre a ligação/operação e a 1ª fatura capturada).
 	GapPrimeiraFaturaMeses int  `json:"gap_primeira_fatura_meses,omitempty"`
 	PrimeiraFaturaAtrasada bool `json:"primeira_fatura_atrasada,omitempty"`
+
+	// Apontamento de ciclo (saldo na 1ª fatura / faturou antes de ligar) — evidência na própria usina.
+	AlertaCiclo        string  `json:"alerta_ciclo,omitempty"` // "saldo_sem_geracao" | "fatura_antes_ligacao" | ""
+	TextoCiclo         string  `json:"texto_ciclo,omitempty"`  // frase com os números
+	SaldoPrimeira      float64 `json:"saldo_primeira_fatura,omitempty"`
+	InjetadaPrimeira   float64 `json:"injetada_primeira_fatura,omitempty"`
+	IDFaturaEvidencia  string  `json:"id_fatura_evidencia,omitempty"` // fatura que comprova o apontamento (a 1ª)
 }
 
 // GetUsinaDetalhe — GET /api/v1/usinas/detalhe?chave=<uc_chave> — dossiê de uma usina:
@@ -270,14 +288,14 @@ func GetUsinaDetalhe(c *gin.Context) {
 	// Liga FATURA_USINA↔DM_USINAS pelo nome da pasta/usina (pasta_usina_thopen ou nome).
 	var idUsina sql.NullInt64
 	var cod, codAtual string
-	var dConstr, dObra, dFull, dAncora sql.NullTime
+	var dConstr, dObra, dFull, dAncora, dEnerg sql.NullTime
 	var obraReal sql.NullInt64
 	_ = db.QueryRow(`SELECT id_usina, COALESCE(situacao,''), COALESCE(conectada,''),
 		COALESCE(cod,''), COALESCE(cod_atual,''),
-		data_construcao, data_obra_rede, obra_rede_realizado, data_usina_full, ligacao_ancora
+		data_construcao, data_obra_rede, obra_rede_realizado, data_usina_full, ligacao_ancora, data_energizacao
 		FROM DM_USINAS WHERE pasta_usina_thopen = ? OR nome = ?
 		ORDER BY (pasta_usina_thopen = ?) DESC LIMIT 1`, d.Usina, d.Usina, d.Usina).
-		Scan(&idUsina, &d.Situacao, &d.Conectada, &cod, &codAtual, &dConstr, &dObra, &obraReal, &dFull, &dAncora)
+		Scan(&idUsina, &d.Situacao, &d.Conectada, &cod, &codAtual, &dConstr, &dObra, &obraReal, &dFull, &dAncora, &dEnerg)
 
 	addEv := func(t sql.NullTime, tipo, titulo, detalhe string) {
 		if t.Valid {
@@ -286,6 +304,7 @@ func GetUsinaDetalhe(c *gin.Context) {
 		}
 	}
 	addEv(dConstr, "construcao", "Construção da usina", "")
+	addEv(dEnerg, "energizacao", "Energização (documento de conexão)", "data do CUSD/CCER")
 	obraDet := ""
 	if obraReal.Int64 == 1 {
 		obraDet = "realizada"
@@ -321,6 +340,15 @@ func GetUsinaDetalhe(c *gin.Context) {
 			d.GapPrimeiraFaturaMeses = gap
 			d.PrimeiraFaturaAtrasada = gap >= 2 // 1ª fatura ≥2 meses após a ligação = possível ressarcimento
 		}
+	}
+
+	// apontamento de ciclo (saldo na 1ª fatura / faturou antes de ligar) — evidência na própria usina.
+	if a, ok := ciclosCacheGet(db)[chave]; ok && a.Alerta != "" {
+		d.AlertaCiclo = a.Alerta
+		d.TextoCiclo = a.Texto
+		d.SaldoPrimeira = a.SaldoAcum
+		d.InjetadaPrimeira = a.Injetada
+		d.IDFaturaEvidencia = primeira.IDFatura // a 1ª fatura é a prova
 	}
 
 	// documentos (anexos) da usina

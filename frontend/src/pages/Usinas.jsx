@@ -18,9 +18,27 @@ const cardCls = 'rounded-lg p-3 border border-[var(--cpv2-border)] bg-[var(--cpv
 
 // Colunas da planilha de usinas. `num` = alinha à direita; `sort(u)` = valor de ordenação;
 // `cell(u)` = conteúdo da célula; `total(T)` = valor na linha de TOTAIS (opcional).
+// rótulo curto do apontamento de ciclo (saldo na 1ª fatura / faturou antes de ligar)
+const CICLO_LABEL = { saldo_sem_geracao: 'Saldo na 1ª fatura', fatura_antes_ligacao: 'Fatura antes da ligação' };
+function BadgeCiclo({ alerta, texto }) {
+  if (!alerta) return null;
+  return (
+    <span title={texto || ''}
+      className="ml-1.5 inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-medium align-middle"
+      style={{ color: '#b45309', background: 'rgba(180,83,9,0.12)', border: '1px solid rgba(180,83,9,0.4)' }}>
+      ⚠ {CICLO_LABEL[alerta] || 'Ciclo'}
+    </span>
+  );
+}
+
 const COLS_USINA = [
   { key: 'usina', rotulo: 'Usina', sort: (u) => (u.usina || u.titular || u.uc || '').toLowerCase(),
-    cell: (u) => <span className="font-semibold">{u.usina || u.titular || `UC ${u.uc}`}</span> },
+    cell: (u) => (
+      <span className="font-semibold">
+        {u.usina || u.titular || `UC ${u.uc}`}
+        <BadgeCiclo alerta={u.alerta_ciclo} texto={u.texto_ciclo} />
+      </span>
+    ) },
   { key: 'titular', rotulo: 'Titular', sort: (u) => (u.titular || '').toLowerCase(), cell: (u) => u.titular || '—' },
   { key: 'distribuidora', rotulo: 'Concessionária', sort: (u) => (u.distribuidora || '').toLowerCase(), cell: (u) => u.distribuidora || '—' },
   { key: 'uc', rotulo: 'UC', sort: (u) => (u.uc || '').toLowerCase(), cell: (u) => u.uc || '—' },
@@ -227,7 +245,7 @@ function ListaUsinas({ onAbrir }) {
 const ICONE_EVENTO = {
   primeira_fatura: '🧾', ultima_fatura: '🧾', fatura: '🧾',
   construcao: '🏗️', obra_rede: '🔌', usina_full: '⚡', cod: '📈',
-  ligacao: '🔌', vistoria: '🔎', documento: '📎',
+  energizacao: '⚡', ligacao: '🔌', vistoria: '🔎', documento: '📎',
 };
 function Timeline({ eventos }) {
   if (!eventos?.length) return null;
@@ -290,6 +308,27 @@ function DossieUsina({ usinaLista, onVoltar, onAbrirFatura }) {
             A 1ª fatura capturada é <b>{d.gap_primeira_fatura_meses} {d.gap_primeira_fatura_meses === 1 ? 'mês' : 'meses'}</b> após
             a ligação da usina (âncora {mesBR(d.ligacao_ancora)}). Período entre a ligação e a 1ª fatura pode ser objeto de ressarcimento.
           </div>
+        </div>
+      )}
+
+      {d && d.alerta_ciclo && (
+        <div className="rounded-lg p-3 border" style={{ borderColor: '#b45309', background: 'rgba(180,83,9,0.08)' }}>
+          <div className="text-sm font-semibold" style={{ color: '#b45309' }}>
+            ⚠ {d.alerta_ciclo === 'saldo_sem_geracao' ? 'Saldo na 1ª fatura sem geração' : 'Faturando antes da ligação'}
+          </div>
+          <div className="text-xs mt-0.5">{d.texto_ciclo}</div>
+          <div className="text-[11px] mt-1 opacity-80 flex flex-wrap gap-x-3">
+            <span>Ligação (âncora): <b>{mesBR(d.ligacao_ancora)}</b></span>
+            {d.saldo_primeira_fatura ? <span>Saldo acumulado: <b>{num(d.saldo_primeira_fatura)} kWh</b></span> : null}
+            <span>Injetado no mês da 1ª fatura: <b>{num(d.injetada_primeira_fatura)} kWh</b></span>
+          </div>
+          {d.faturas && d.faturas.length > 0 && (
+            <button type="button" onClick={() => onAbrirFatura(d.faturas[0], d)}
+              className="mt-2 text-xs rounded-md px-2 py-1 border hover:opacity-80"
+              style={{ borderColor: '#b45309', color: '#b45309' }}>
+              Ver fatura que comprova (1ª — {mesBR(d.faturas[0].mes_referencia)})
+            </button>
+          )}
         </div>
       )}
 
