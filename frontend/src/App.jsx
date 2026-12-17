@@ -17,7 +17,6 @@ import './theme.css';
 import {
   LogOut,
   FilePlus,
-  BarChart3,
   Archive,
   FileText,
   Workflow,
@@ -81,7 +80,8 @@ import Register from './pages/Register.jsx';
 const GestaoRequisicoes = lazy(() => import('./pages/GestaoRequisicoes.jsx'));
 const ControleProcessosV2 = lazy(() => import('./pages/ControleProcessosV2.jsx'));
 const ProcessoDetalhePage = lazy(() => import('./pages/ProcessoDetalhePage.jsx'));
-const Relatorios = lazy(() => import('./pages/Relatorios.jsx'));
+// Página de Métricas aposentada — /dashboard redireciona p/ Home.
+// const Relatorios = lazy(() => import('./pages/Relatorios.jsx'));
 const RelatoriosLista = lazy(() => import('./pages/RelatoriosLista.jsx'));
 const CaixaDeEmail = lazy(() => import('./pages/CaixaDeEmail.jsx'));
 const AnaliseDesvio = lazy(() => import('./pages/AnaliseDesvio.jsx'));
@@ -185,7 +185,7 @@ function TopNav({ role, unread, mailUnread, onOpenAlertCalendar, onLogout, user 
     { to: '/usinas', label: 'Usinas', Icon: Sun },
     { to: '/regras', label: 'Regras', Icon: Settings2 },
     { to: '/relatorios', label: 'Relatórios', Icon: FileSpreadsheet },
-    { to: '/dashboard', label: 'Métricas', Icon: BarChart3, adminOnly: true },
+    // Métricas aposentada — item removido do menu
     { to: '/historico', label: 'Histórico', Icon: History, adminOnly: true },
     { to: '/tarefas-sistema', label: 'Tarefas do sistema', Icon: Server, adminOnly: true },
     { to: '/rotinas', label: 'Rotinas', Icon: Repeat },
@@ -842,22 +842,7 @@ function App() {
             </NavLink>
           )}
 
-          {role === 'admin' && (
-            <NavLink
-              to="/dashboard"
-              className={({ isActive }) =>
-                `w-full flex items-center gap-3 px-3 py-2 rounded-md ${
-                  isActive
-                    ? 'bg-[var(--menu-hover)] text-[var(--menu-fg)]'
-                    : 'hover:bg-[var(--menu-hover)]'
-                }`
-              }
-              title="Métricas"
-            >
-              <BarChart3 className="sidebar-icon" strokeWidth={1.25} />
-              <span className={`text-sm font-medium sidebar-label ${solicitanteClass('metricas')}`}>Métricas</span>
-            </NavLink>
-          )}
+          {/* Métricas aposentada — item removido do menu */}
 
         </nav>
 
@@ -1076,22 +1061,7 @@ function App() {
             </NavLink>
           )}
 
-          {role === 'admin' && (
-            <NavLink
-              to="/dashboard"
-              className={({ isActive }) =>
-                `w-full flex items-center gap-3 px-3 py-2 rounded-md ${
-                  isActive
-                    ? 'bg-[var(--menu-hover)] text-[var(--menu-fg)]'
-                    : 'hover:bg-[var(--menu-hover)]'
-                }`
-              }
-              title="Métricas"
-            >
-              <BarChart3 className="sidebar-icon shrink-0" strokeWidth={1.25} />
-              <span className={`text-sm font-medium sidebar-label ${solicitanteClass('metricas')}`}>Métricas</span>
-            </NavLink>
-          )}
+          {/* Métricas aposentada — item removido do menu */}
 
           <NavLink
             to="/auditoria"
@@ -1237,7 +1207,8 @@ function App() {
                           <>
                             <Route path="/historico" element={<Historico />} />
                             <Route path="/tarefas-sistema" element={<TarefasSistema />} />
-                            <Route path="/dashboard" element={<Relatorios />} />
+                            {/* Métricas aposentada — redireciona p/ Home */}
+                            <Route path="/dashboard" element={<Navigate to="/" replace />} />
                             {/* Preferred admin feedbacks route */}
                             <Route path="/adminfeedbacks" element={<AdminFeedbacks />} />
                             {/* Alias to maintain compatibility */}
