@@ -625,10 +625,6 @@ export default function ControleProcessosV2() {
     () => ativos.filter((p) => (diasDesde(p.data_ultima_movimentacao) ?? 0) > 30).length,
     [ativos],
   );
-  const valorTotal = useMemo(
-    () => ativos.reduce((acc, p) => acc + Number(p.ressarcimento_estimado || 0), 0),
-    [ativos],
-  );
 
   const abrirDrawer = (id) => navigate(`/processos/${id}`);
   const abrirMover = (proc) => setMovProc(proc);
@@ -1089,7 +1085,6 @@ export default function ControleProcessosV2() {
             delta="atenção"
             deltaType={alertaTotal > 0 ? 'neg' : undefined}
           />
-          <Kpi label="Valor envolvido" value={brl(valorTotal)} />
         </section>
 
         {/* Toolbar — busca + botão Filtros + CSV sempre visíveis; selects ficam ocultos por padrão */}
