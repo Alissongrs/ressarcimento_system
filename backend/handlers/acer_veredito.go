@@ -9,6 +9,8 @@ import (
 	"encoding/json"
 	"net/http"
 	"regexp"
+	"ressarcimento-backend/leituras"
+	"sort"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -94,4 +96,107 @@ func PutAcerVeredito(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"ok": true, "id": b.ID, "codigo": b.Codigo, "veredito": b.Veredito, "motivo": b.Motivo, "por": uname, "em": em})
+}
+
+// GetAcerVeriditoPainel — GET /api/v1/acer/veredito-painel
+// Painel do loop de precisão (item 6): agrega o apontamento_veredito_json e mostra, por regra,
+// quantos apontamentos foram conferidos, quantos confirmados/falsos, a precisão (% que sobrevive
+// à conferência = confirmados/conferidos) e as causas-raiz dos falsos. Barato: lê só as faturas
+// que já têm veredito (coluna não nula).
+func GetAcerVeriditoPainel(c *gin.Context) {
+	db, err := usinasDB()
+	if err != nil {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "banco indisponível"})
+		return
+	}
+	rows, err := db.Query(`SELECT apontamento_veredito_json FROM ` + acerTabela +
+		` WHERE apontamento_veredito_json IS NOT NULL AND JSON_LENGTH(apontamento_veredito_json) > 0`)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	defer rows.Close()
+
+	type agg struct {
+		conferidos  int
+		confirmados int
+		falsos      int
+		motivos     map[string]int
+	}
+	porRegra := map[string]*agg{}
+	var totConf, totConfirm, totFalso int
+	for rows.Next() {
+		var raw string
+		if rows.Scan(&raw) != nil || raw == "" {
+			continue
+		}
+		var m map[string]struct {
+			Veredito string `json:"veredito"`
+			Motivo   string `json:"motivo"`
+		}
+		if json.Unmarshal([]byte(raw), &m) != nil {
+			continue
+		}
+		for cod, v := range m {
+			if v.Veredito == "" {
+				continue
+			}
+			a := porRegra[cod]
+			if a == nil {
+				a = &agg{motivos: map[string]int{}}
+				porRegra[cod] = a
+			}
+			a.conferidos++
+			totConf++
+			switch v.Veredito {
+			case "confirmado":
+				a.confirmados++
+				totConfirm++
+			case "falso":
+				a.falsos++
+				totFalso++
+				if v.Motivo != "" {
+					a.motivos[v.Motivo]++
+				}
+			}
+		}
+	}
+	if err := rows.Err(); err != nil {
+		leituras.Registrar("GetAcerVeriditoPainel", err)
+	}
+
+	prec := func(confirm, conf int) float64 {
+		if conf == 0 {
+			return 0
+		}
+		return acerRound2(float64(confirm) / float64(conf) * 100)
+	}
+	lista := make([]gin.H, 0, len(porRegra))
+	for cod, a := range porRegra {
+		lista = append(lista, gin.H{
+			"codigo":       cod,
+			"conferidos":   a.conferidos,
+			"confirmados":  a.confirmados,
+			"falsos":       a.falsos,
+			"precisao_pct": prec(a.confirmados, a.conferidos),
+			"motivos":      a.motivos,
+		})
+	}
+	// mais conferidos primeiro; empate pela regra (ordem estável)
+	sort.Slice(lista, func(i, j int) bool {
+		ci := lista[i]["conferidos"].(int)
+		cj := lista[j]["conferidos"].(int)
+		if ci != cj {
+			return ci > cj
+		}
+		return lista[i]["codigo"].(string) < lista[j]["codigo"].(string)
+	})
+
+	c.JSON(http.StatusOK, gin.H{
+		"por_regra":         lista,
+		"total_conferidos":  totConf,
+		"total_confirmados": totConfirm,
+		"total_falsos":      totFalso,
+		"precisao_pct":      prec(totConfirm, totConf),
+	})
 }

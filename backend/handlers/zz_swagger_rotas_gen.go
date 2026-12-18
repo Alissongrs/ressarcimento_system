@@ -1761,6 +1761,16 @@ func swaggerRotaGet_api_v1_acer_painel() {}
 // @Router /api/v1/acer/veredito [put]
 func swaggerRotaPut_api_v1_acer_veredito() {}
 
+// @Summary Get acer veridito painel
+// @Description Qualquer usuário autenticado. Handler: handlers.GetAcerVeriditoPainel.
+// @Tags acer
+// @Produce json
+// @Security BearerAuth
+// @Success 200 {object} map[string]interface{}
+// @Failure 401 {object} map[string]string
+// @Router /api/v1/acer/veredito-painel [get]
+func swaggerRotaGet_api_v1_acer_veredito_painel() {}
+
 // @Summary Get energia apontamentos
 // @Description Qualquer usuário autenticado. Handler: handlers.GetEnergiaApontamentos.
 // @Tags energia

@@ -92,9 +92,85 @@ function VereditoAcer({ faturaId, codigo, inicial, onSalvo }) {
   );
 }
 
+const ROTULO_MOTIVO = { extracao: 'extração', regra: 'regra', dado_faltando: 'faltou dado', legitimo_em_tratativa: 'legítimo/tratativa' };
+
+// Painel de precisão (item 6): lê /api/v1/acer/veredito-painel e mostra, por regra, quantos
+// apontamentos sobrevivem à conferência (% confirmados) + as causas-raiz dos falsos. Recarrega
+// quando um veredito é gravado (prop `versao`).
+function PainelPrecisaoAcer({ versao }) {
+  const [dados, setDados] = useState(null);
+  const [erro, setErro] = useState('');
+  const [carregando, setCarregando] = useState(true);
+  const carregar = useCallback(() => {
+    setCarregando(true); setErro('');
+    apiClient.get('/api/v1/acer/veredito-painel')
+      .then(({ data }) => setDados(data))
+      .catch((e) => setErro(e?.response?.data?.error || e.message))
+      .finally(() => setCarregando(false));
+  }, []);
+  useEffect(() => { carregar(); }, [carregar, versao]);
+
+  const regras = dados?.por_regra || SEM_ACHADOS;
+  const corPrec = (p) => (p >= 80 ? '#1f9d6b' : p >= 50 ? '#d97706' : 'var(--danger)');
+  const motivosTxt = (m) => Object.entries(m || {}).sort((a, b) => b[1] - a[1])
+    .map(([k, v]) => `${ROTULO_MOTIVO[k] || k} ${v}`).join(' · ') || '—';
+
+  return (
+    <div className="rounded-lg border border-[var(--cpv2-border)] bg-[var(--cpv2-surface)] p-3">
+      <div className="flex flex-wrap items-center gap-3 mb-2">
+        <div className="font-semibold text-sm">🎯 Painel de precisão (conferência por regra)</div>
+        {dados && (
+          <span className="text-xs opacity-70">
+            {num(dados.total_conferidos)} apontamentos conferidos · {num(dados.total_confirmados)} confirmados · {num(dados.total_falsos)} falsos
+            {' · '}precisão geral <b style={{ color: corPrec(dados.precisao_pct) }}>{pct(dados.precisao_pct)}</b>
+          </span>
+        )}
+        <button onClick={carregar} className="cpv2-btn cpv2-btn--ghost ml-auto" title="Recarregar">↻</button>
+      </div>
+      {erro && <div className="text-xs text-[var(--danger)]">{erro}</div>}
+      {carregando && !dados && <div className="text-xs opacity-60">carregando…</div>}
+      {dados && regras.length === 0 && (
+        <div className="text-xs opacity-60">Nenhum apontamento conferido ainda. Use os botões ✓/✗ na lista e no detalhe das regras.</div>
+      )}
+      {regras.length > 0 && (
+        <div className="overflow-x-auto">
+          <table className="w-full text-xs">
+            <thead>
+              <tr className="text-left opacity-70">
+                <th className="p-1">Regra</th><th className="p-1 text-right">Conferidos</th>
+                <th className="p-1 text-right">Confirmados</th><th className="p-1 text-right">Falsos</th>
+                <th className="p-1">Precisão</th><th className="p-1">Causas raiz (falsos)</th>
+              </tr>
+            </thead>
+            <tbody>
+              {regras.map((r) => (
+                <tr key={r.codigo} className="border-t border-[var(--cpv2-border)]">
+                  <td className="p-1 font-mono font-semibold">{r.codigo}</td>
+                  <td className="p-1 text-right tabular-nums">{num(r.conferidos)}</td>
+                  <td className="p-1 text-right tabular-nums" style={{ color: '#1f9d6b' }}>{num(r.confirmados)}</td>
+                  <td className="p-1 text-right tabular-nums" style={{ color: 'var(--danger)' }}>{num(r.falsos)}</td>
+                  <td className="p-1">
+                    <div className="flex items-center gap-2">
+                      <div className="h-2 rounded bg-[var(--cpv2-border)] flex-1 min-w-[60px] overflow-hidden">
+                        <div className="h-full rounded" style={{ width: `${Math.max(0, Math.min(100, r.precisao_pct))}%`, background: corPrec(r.precisao_pct) }} />
+                      </div>
+                      <span className="tabular-nums font-semibold" style={{ color: corPrec(r.precisao_pct) }}>{pct(r.precisao_pct)}</span>
+                    </div>
+                  </td>
+                  <td className="p-1 opacity-80">{r.falsos > 0 ? motivosTxt(r.motivos) : '—'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
 // Regras do botão ⚙ Regras (ANEEL F28/F41/F42/F58 e CIP F51) — o que acharam na base da Acer.
 // F01–F05 seguem na tabela principal; aqui ficam só as regras escolhidas no botão.
-function OutrasRegrasAcer({ versao, onRegras }) {
+function OutrasRegrasAcer({ versao, onRegras, onVeredito }) {
   const [dados, setDados] = useState(null);
   const [erro, setErro] = useState('');
   const [alertas, setAlertas] = useState(false);
@@ -123,7 +199,8 @@ function OutrasRegrasAcer({ versao, onRegras }) {
         return { ...it, veredito_json: vj };
       }),
     }));
-  }, []);
+    onVeredito?.();
+  }, [onVeredito]);
   const itens = useMemo(() => (dados?.itens || SEM_ACHADOS).filter((i) => alertas || i.erros > 0), [dados, alertas]);
   const extras = (dados?.selecionadas || SEM_ACHADOS).filter((c) => !/^F0[1-5]$/.test(c));
   const resumo = (m) => Object.entries(m || {}).map(([k, v]) => `${k} ${v}`).join(' · ') || '—';
@@ -221,6 +298,7 @@ export default function AcerPanel() {
   const [okMsg, setOkMsg] = useState('');
   const [regrasAberto, setRegrasAberto] = useState(false);
   const [versaoRegras, setVersaoRegras] = useState(0); // muda ao salvar as regras → recalcula
+  const [versaoPainel, setVersaoPainel] = useState(0); // muda ao gravar um veredito → painel recarrega
 
   useEffect(() => {
     let vivo = true;
@@ -272,6 +350,7 @@ export default function AcerPanel() {
       if (obj) vj[codigo] = obj; else delete vj[codigo];
       return { ...r, veredito_json: vj };
     }));
+    setVersaoPainel((v) => v + 1);
   }, []);
 
   const pf = resumo?.por_ficha || {};
@@ -311,7 +390,9 @@ export default function AcerPanel() {
         )}
       </div>
 
-      <OutrasRegrasAcer versao={versaoRegras} onRegras={() => setRegrasAberto(true)} />
+      <PainelPrecisaoAcer versao={versaoPainel} />
+
+      <OutrasRegrasAcer versao={versaoRegras} onRegras={() => setRegrasAberto(true)} onVeredito={() => setVersaoPainel((v) => v + 1)} />
 
       {/* Filtros */}
       <div className="flex gap-3 items-center text-xs flex-wrap">
