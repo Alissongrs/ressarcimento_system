@@ -69,8 +69,10 @@ def _parse_dt(s: str | None):
     return f'{yyyy}-{mm}-{dd} {h}:{mi}:{se}'
 
 
-def carregar_alvo(conn, limit, only_missing, ids):
-    """Lê id, valor_total_fatura e a chave limpa (44 díg., modelo 66, UF automática)."""
+def carregar_alvo(limit, only_missing, ids):
+    """Lê id, valor_total_fatura e a chave limpa (44 díg., modelo 66, UF automática).
+    Abre e FECHA a própria conexão — não a seguramos durante a consulta ao SEFAZ (evita
+    o timeout de inatividade que derruba o socket num batch longo)."""
     cond = ["CHAR_LENGTH(chave)=44", "SUBSTRING(chave,21,2)='66'",
             "LEFT(chave,2) IN (%s)" % ','.join("'%s'" % u for u in UFS_AUTO)]
     if only_missing:
@@ -89,11 +91,13 @@ def carregar_alvo(conn, limit, only_missing, ids):
         WHERE {' AND '.join(cond)}
         {'LIMIT %d' % int(limit) if limit else ''}
     """
+    conn = conectar()
     cur = conn.cursor()
     cur.execute(sql)
     out = [{'id': r[0], 'valor_fatura': float(r[1]) if r[1] is not None else None, 'chave': r[2]}
            for r in cur.fetchall()]
     cur.close()
+    conn.close()
     return out
 
 
@@ -144,7 +148,8 @@ SQL_UPDATE = f"""
 SQL_STAMP = f"UPDATE {TABELA} SET sefaz_consultado_em=%s WHERE id=%s"
 
 
-def gravar(conn, res):
+def gravar(res):
+    conn = conectar()  # conexão fresca — a do início do batch já teria expirado após a consulta
     cur = conn.cursor()
     agora = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
     n_ok = n_sem = 0
@@ -166,6 +171,7 @@ def gravar(conn, res):
             conn.commit()
     conn.commit()
     cur.close()
+    conn.close()
     return n_ok, n_sem
 
 
@@ -179,11 +185,9 @@ def main():
     args = ap.parse_args()
     ids = [int(x) for x in args.ids.split(',') if x.strip()] if args.ids else None
 
-    conn = conectar()
-    alvo = carregar_alvo(conn, args.limit, args.only_missing, ids)
+    alvo = carregar_alvo(args.limit, args.only_missing, ids)
     print(f'alvo: {len(alvo)} faturas (UFs automáticas, chave válida modelo 66)', flush=True)
     if not alvo:
-        conn.close()
         return
 
     res = []
@@ -228,11 +232,10 @@ def main():
         print('  faixas de diff:', dict(buckets), flush=True)
 
     if args.commit:
-        n_ok, n_sem = gravar(conn, res)
+        n_ok, n_sem = gravar(res)
         print(f'\nGRAVADO no PROD: {n_ok} com dados + {n_sem} carimbadas sem dado (não encontradas).', flush=True)
     else:
         print('\n(dry-run — nada gravado. Use --commit para gravar.)', flush=True)
-    conn.close()
 
 
 if __name__ == '__main__':
