@@ -28,6 +28,70 @@ const parseBR = (s) => {
 const ACER_COD_EMPRESA = 2028;
 const SEM_ACHADOS = [];
 
+// Loop de precisão (item 1): causas-raiz de um falso apontamento. Mesmos códigos aceitos pelo
+// backend (PUT /api/v1/acer/veredito). "legítimo/em tratativa" = a conta está certa (ex.: valor já em negociação).
+const MOTIVOS_VEREDITO = [
+  { v: 'extracao', label: 'Erro de extração' },
+  { v: 'regra', label: 'Falso positivo da regra' },
+  { v: 'dado_faltando', label: 'Faltou dado' },
+  { v: 'legitimo_em_tratativa', label: 'Legítimo / em tratativa' },
+];
+
+// Controle de conferência de UM apontamento (fatura + regra): ✓ confirmado / ✗ falso + causa raiz.
+// Grava em FATURA_ACER_DADOS_EXTRAIDOS.apontamento_veredito_json via PUT /api/v1/acer/veredito.
+// `inicial` = { veredito, motivo, por, em } já salvo (ou null). Clicar no veredito ativo desfaz.
+function VereditoAcer({ faturaId, codigo, inicial, onSalvo }) {
+  const [vered, setVered] = useState(inicial?.veredito || '');
+  const [motivo, setMotivo] = useState(inicial?.motivo || '');
+  const [por, setPor] = useState(inicial?.por || '');
+  const [em, setEm] = useState(inicial?.em || '');
+  const [salvando, setSalvando] = useState(false);
+  const [erro, setErro] = useState('');
+  const codOK = /^F[0-9]{2}$/.test(String(codigo || ''));
+
+  const gravar = useCallback(async (novoVered, novoMotivo) => {
+    if (!codOK) { setErro('código inválido'); return; }
+    setSalvando(true); setErro('');
+    const mot = novoVered === 'falso' ? (novoMotivo ?? motivo ?? '') : '';
+    try {
+      const { data } = await apiClient.put('/api/v1/acer/veredito', {
+        id: String(faturaId), codigo, veredito: novoVered, motivo: mot,
+      });
+      setVered(novoVered); setMotivo(mot);
+      setPor(data?.por || ''); setEm(data?.em || '');
+      onSalvo?.(String(faturaId), codigo, novoVered ? { veredito: novoVered, motivo: mot, por: data?.por, em: data?.em } : null);
+    } catch (e) {
+      setErro(e?.response?.data?.error || 'falha ao gravar');
+    } finally { setSalvando(false); }
+  }, [faturaId, codigo, codOK, motivo, onSalvo]);
+
+  if (!codOK) return <span className="text-[10px] opacity-40">—</span>;
+  const titulo = por ? `conferido por ${por}${em ? ` em ${em}` : ''}` : 'marcar conferência';
+  return (
+    <span className="inline-flex items-center gap-1 align-middle" onClick={(e) => e.stopPropagation()} title={titulo}>
+      <button type="button" disabled={salvando}
+        onClick={() => gravar(vered === 'confirmado' ? '' : 'confirmado')}
+        className={`cpv2-btn ${vered === 'confirmado' ? 'cpv2-btn--primary' : 'cpv2-btn--ghost'}`}
+        style={vered === 'confirmado' ? { background: '#1f9d6b', borderColor: '#1f9d6b', color: '#fff' } : undefined}
+        title="Apontamento confirmado na conferência">✓</button>
+      <button type="button" disabled={salvando}
+        onClick={() => gravar(vered === 'falso' ? '' : 'falso', motivo)}
+        className="cpv2-btn cpv2-btn--ghost"
+        style={vered === 'falso' ? { background: 'var(--danger)', borderColor: 'var(--danger)', color: '#fff' } : undefined}
+        title="Falso apontamento">✗</button>
+      {vered === 'falso' && (
+        <select className="cpv2-select" value={motivo} disabled={salvando}
+          onChange={(e) => gravar('falso', e.target.value)} title="Causa raiz do falso apontamento">
+          <option value="">motivo…</option>
+          {MOTIVOS_VEREDITO.map((m) => <option key={m.v} value={m.v}>{m.label}</option>)}
+        </select>
+      )}
+      {salvando && <span className="text-[10px] opacity-50">…</span>}
+      {erro && <span className="text-[10px] text-[var(--danger)]">{erro}</span>}
+    </span>
+  );
+}
+
 // Regras do botão ⚙ Regras (ANEEL F28/F41/F42/F58 e CIP F51) — o que acharam na base da Acer.
 // F01–F05 seguem na tabela principal; aqui ficam só as regras escolhidas no botão.
 function OutrasRegrasAcer({ versao, onRegras }) {
@@ -48,6 +112,18 @@ function OutrasRegrasAcer({ versao, onRegras }) {
       .catch((e) => setErro(e?.response?.data?.error || e.message));
   }, []);
   useEffect(() => { setDados(null); carregar(versao > 0); return () => clearTimeout(timer.current); }, [carregar, versao]);
+  // Loop de precisão: reflete o veredito salvo no item (sem recalcular as 68 mil faturas).
+  const aplicarVeredito = useCallback((faturaId, codigo, obj) => {
+    setDados((d) => (!d ? d : {
+      ...d,
+      itens: (d.itens || []).map((it) => {
+        if (String(it.id) !== String(faturaId)) return it;
+        const vj = { ...(it.veredito_json || {}) };
+        if (obj) vj[codigo] = obj; else delete vj[codigo];
+        return { ...it, veredito_json: vj };
+      }),
+    }));
+  }, []);
   const itens = useMemo(() => (dados?.itens || SEM_ACHADOS).filter((i) => alertas || i.erros > 0), [dados, alertas]);
   const extras = (dados?.selecionadas || SEM_ACHADOS).filter((c) => !/^F0[1-5]$/.test(c));
   const resumo = (m) => Object.entries(m || {}).map(([k, v]) => `${k} ${v}`).join(' · ') || '—';
@@ -95,8 +171,11 @@ function OutrasRegrasAcer({ versao, onRegras }) {
                   {aberta === i.id && (
                     <tr><td colSpan={7} className="p-2 bg-[color-mix(in_srgb,var(--fg)_4%,transparent)]">
                       {i.achados.map((a, k) => (
-                        <div key={k} className="mb-1"><b style={{ color: a.nivel === 'ERRO' ? 'var(--danger)' : '#d97706' }}>{a.codigo} {a.nivel}</b>
-                          {' '}{a.detalhe}{a.valor ? ` — ${brl(a.valor)}` : ''}</div>
+                        <div key={k} className="mb-1 flex items-center gap-2 flex-wrap">
+                          <span><b style={{ color: a.nivel === 'ERRO' ? 'var(--danger)' : '#d97706' }}>{a.codigo} {a.nivel}</b>
+                            {' '}{a.detalhe}{a.valor ? ` — ${brl(a.valor)}` : ''}</span>
+                          <VereditoAcer faturaId={i.id} codigo={a.codigo} inicial={i.veredito_json?.[a.codigo]} onSalvo={aplicarVeredito} />
+                        </div>
                       ))}
                     </td></tr>
                   )}
@@ -123,6 +202,7 @@ const COLS = [
   { label: 'Desvio', key: 'desvio_pct_max', num: true },
   { label: 'Ficha', key: 'fichas_aplicadas', num: false },
   { label: 'Ressarc. estimado', key: 'ressarcimento_estimado', num: true },
+  { label: 'Conferência', key: null, num: false },
   { label: 'Ações', key: null, num: false },
 ];
 
@@ -183,6 +263,16 @@ export default function AcerPanel() {
   useEffect(() => { setPagina(1); }, [ficha, dist, sort]);
   const pag = paginar(sorted, pagina);
   const toggleSort = (key) => { if (!key) return; setSort((s) => (s.key === key ? { key, dir: s.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: 'desc' })); };
+
+  // Loop de precisão: reflete o veredito salvo na linha (persiste entre ordenação/paginação).
+  const aplicarVeredito = useCallback((faturaId, codigo, obj) => {
+    setRows((rs) => rs.map((r) => {
+      if (String(r.id) !== String(faturaId)) return r;
+      const vj = { ...(r.veredito_json || {}) };
+      if (obj) vj[codigo] = obj; else delete vj[codigo];
+      return { ...r, veredito_json: vj };
+    }));
+  }, []);
 
   const pf = resumo?.por_ficha || {};
   const dists = resumo?.por_distribuidora || [];
@@ -274,6 +364,12 @@ export default function AcerPanel() {
                     <td className="px-3 py-2 text-center tabular-nums font-semibold" style={{ color: r.desvio_pct_max >= 100 ? 'var(--danger)' : 'var(--warning)' }}>+{pct(r.desvio_pct_max)}</td>
                     <td className="px-3 py-2 text-center whitespace-nowrap">{r.fichas_aplicadas}</td>
                     <td className="px-3 py-2 text-center tabular-nums font-semibold" style={{ color: '#1f9d6b' }}>{brl(r.ressarcimento_estimado)}</td>
+                    <td className="px-3 py-2 text-center whitespace-nowrap">
+                      {(() => {
+                        const cod = String(r.fichas_aplicadas || '').split(',')[0].trim().toUpperCase();
+                        return <VereditoAcer faturaId={r.id} codigo={cod} inicial={r.veredito_json?.[cod]} onSalvo={aplicarVeredito} />;
+                      })()}
+                    </td>
                     <td className="px-3 py-2 text-center whitespace-nowrap">
                       <button onClick={() => setReqRow(r)} className="cpv2-btn cpv2-btn--primary mr-1" title="Gerar requisição a partir deste apontamento">📝</button>
                       <button onClick={() => setDetalhe(r)} className="cpv2-btn cpv2-btn--ghost mr-1" title="Analisar UC: gráfico do histórico + todas as faturas">📊 Analisar UC</button>

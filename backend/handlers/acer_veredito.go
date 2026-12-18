@@ -73,11 +73,12 @@ func PutAcerVeredito(c *gin.Context) {
 		return
 	}
 
+	em := time.Now().Format("2006-01-02 15:04:05")
 	val, _ := json.Marshal(map[string]string{
 		"veredito": b.Veredito,
 		"motivo":   b.Motivo,
 		"por":      uname,
-		"em":       time.Now().Format("2006-01-02 15:04:05"),
+		"em":       em,
 	})
 	// o carimbo "em" muda a cada chamada, então a linha sempre muda quando existe: RowsAffected=0 ⇒ fatura inexistente
 	res, err := db.Exec(`UPDATE `+acerTabela+`
@@ -92,5 +93,5 @@ func PutAcerVeredito(c *gin.Context) {
 		c.JSON(http.StatusNotFound, gin.H{"error": "fatura não encontrada"})
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"ok": true, "id": b.ID, "codigo": b.Codigo, "veredito": b.Veredito, "motivo": b.Motivo})
+	c.JSON(http.StatusOK, gin.H{"ok": true, "id": b.ID, "codigo": b.Codigo, "veredito": b.Veredito, "motivo": b.Motivo, "por": uname, "em": em})
 }

@@ -350,16 +350,17 @@ func AplicarRegrasAcer(db *sql.DB, sel map[string]bool) (map[string][]Achado, ma
 // ---------------------------------------------------------------- endpoint
 
 type acerAchadoFatura struct {
-	ID            string   `json:"id"`
-	UC            string   `json:"uc"`
-	Mes           string   `json:"mes_referencia"`
-	Distribuidora string   `json:"distribuidora"`
-	Cidade        string   `json:"cidade"`
-	Total         float64  `json:"total_a_pagar"`
-	Achados       []Achado `json:"achados"`
-	Erros         int      `json:"erros"`
-	Valor         float64  `json:"valor_estimado"` // soma dos achados de nível ERRO
-	Link          string   `json:"link_fatura"`
+	ID            string          `json:"id"`
+	UC            string          `json:"uc"`
+	Mes           string          `json:"mes_referencia"`
+	Distribuidora string          `json:"distribuidora"`
+	Cidade        string          `json:"cidade"`
+	Total         float64         `json:"total_a_pagar"`
+	Achados       []Achado        `json:"achados"`
+	Erros         int             `json:"erros"`
+	Valor         float64         `json:"valor_estimado"` // soma dos achados de nível ERRO
+	Link          string          `json:"link_fatura"`
+	Veredito      json.RawMessage `json:"veredito_json,omitempty"` // loop de precisão: veredito salvo por regra
 }
 
 type acerRegrasResultado struct {
@@ -444,20 +445,24 @@ func calcularAcerRegras(db *sql.DB) (*acerRegrasResultado, error) {
 		ids = append(ids, id)
 	}
 	info := map[string][2]string{} // distribuidora, link
+	vered := map[string]string{}   // id -> apontamento_veredito_json cru (loop de precisão)
 	for i := 0; i < len(ids); i += 1000 {
 		fim := i + 1000
 		if fim > len(ids) {
 			fim = len(ids)
 		}
-		rows, err := db.Query(`SELECT id, COALESCE(distribuidora,''), COALESCE(link_fatura,'') FROM ` + acerTabela +
+		rows, err := db.Query(`SELECT id, COALESCE(distribuidora,''), COALESCE(link_fatura,''), COALESCE(apontamento_veredito_json,'') FROM ` + acerTabela +
 			` WHERE id IN (` + strings.Join(ids[i:fim], ",") + `)`)
 		if err != nil {
 			continue
 		}
 		for rows.Next() {
-			var id, d, l string
-			if rows.Scan(&id, &d, &l) == nil {
+			var id, d, l, v string
+			if rows.Scan(&id, &d, &l, &v) == nil {
 				info[id] = [2]string{d, l}
+				if v != "" {
+					vered[id] = v
+				}
 			}
 		}
 		if err := rows.Err(); err != nil {
@@ -468,7 +473,7 @@ func calcularAcerRegras(db *sql.DB) (*acerRegrasResultado, error) {
 	for id, as := range achados {
 		f := fats[id]
 		it := acerAchadoFatura{ID: id, UC: f.chave, Mes: f.mes, Distribuidora: info[id][0], Cidade: f.cidade,
-			Total: f.total, Achados: as, Link: info[id][1]}
+			Total: f.total, Achados: as, Link: info[id][1], Veredito: acerVeredRaw(vered[id])}
 		vistos := map[string]bool{}
 		for _, a := range as {
 			if a.Nivel == "ERRO" {

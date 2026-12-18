@@ -11,6 +11,7 @@ package handlers
 
 import (
 	"database/sql"
+	"encoding/json"
 	"math"
 	"net/http"
 	"ressarcimento-backend/leituras"
@@ -26,6 +27,16 @@ import (
 const acerTabela = "FATURA_ACER_DADOS_EXTRAIDOS"
 
 func acerRound2(x float64) float64 { return math.Round(x*100) / 100 }
+
+// acerVeredRaw — devolve o apontamento_veredito_json como JSON cru (objeto {codigo:{...}})
+// para o front, ou nil quando vazio/inválido (vira null no JSON da resposta).
+func acerVeredRaw(s string) json.RawMessage {
+	s = strings.TrimSpace(s)
+	if s == "" || !json.Valid([]byte(s)) {
+		return nil
+	}
+	return json.RawMessage(s)
+}
 
 // acerRessEstimado — ressarcimento estimado da Acer SEM o fator de retenção (100%, valor cheio).
 // (A FDE usa ressEstimadoDesvio, que aplica -42%; a Acer é 100% por decisão do usuário.)
@@ -62,6 +73,7 @@ type acerAttr struct {
 	grupo   string
 	link    string
 	uid     string
+	vered   string // apontamento_veredito_json (loop de precisão) — cru
 }
 
 func acerCarregarAtributos(sqlDB *sql.DB, ids []string) map[int64]acerAttr {
@@ -78,7 +90,8 @@ func acerCarregarAtributos(sqlDB *sql.DB, ids []string) map[int64]acerAttr {
 	             COALESCE(kwh_total,0),
 	             COALESCE(TRIM(grupo_tarifario),''),
 	             COALESCE(link_fatura,''),
-	             COALESCE(uid,'')
+	             COALESCE(uid,''),
+	             COALESCE(apontamento_veredito_json,'')
 	      FROM ` + acerTabela + ` WHERE id IN (` + strings.Join(ids, ",") + `)`
 	rows, err := sqlDB.Query(q)
 	if err != nil {
@@ -88,7 +101,7 @@ func acerCarregarAtributos(sqlDB *sql.DB, ids []string) map[int64]acerAttr {
 	for rows.Next() {
 		var id int64
 		var a acerAttr
-		if rows.Scan(&id, &a.energia, &a.total, &a.dist, &a.uc, &a.mes, &a.kwh, &a.grupo, &a.link, &a.uid) == nil {
+		if rows.Scan(&id, &a.energia, &a.total, &a.dist, &a.uc, &a.mes, &a.kwh, &a.grupo, &a.link, &a.uid, &a.vered) == nil {
 			out[id] = a
 		}
 	}
@@ -325,6 +338,7 @@ func GetAcerApontamentos(c *gin.Context) {
 			"classe_desvio":          mr.ClasseDesvio,
 			"ressarcimento_estimado": acerRound2(acerRessEstimado(energia, mr.DesvioPctMax)),
 			"link_fatura":            a.link,
+			"veredito_json":          acerVeredRaw(a.vered), // loop de precisão: estado salvo por regra
 		})
 	}
 	sort.Slice(rowsOut, func(i, j int) bool {
