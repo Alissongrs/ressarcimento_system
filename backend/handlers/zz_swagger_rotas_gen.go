@@ -1749,6 +1749,18 @@ func swaggerRotaGet_api_v1_acer_regras_achados() {}
 // @Router /api/v1/acer/painel [get]
 func swaggerRotaGet_api_v1_acer_painel() {}
 
+// @Summary Put acer veredito
+// @Description Qualquer usuário autenticado. Handler: handlers.PutAcerVeredito.
+// @Tags acer
+// @Accept json
+// @Produce json
+// @Param body body object false "Corpo da requisição (JSON)"
+// @Security BearerAuth
+// @Success 200 {object} map[string]interface{}
+// @Failure 401 {object} map[string]string
+// @Router /api/v1/acer/veredito [put]
+func swaggerRotaPut_api_v1_acer_veredito() {}
+
 // @Summary Get energia apontamentos
 // @Description Qualquer usuário autenticado. Handler: handlers.GetEnergiaApontamentos.
 // @Tags energia
