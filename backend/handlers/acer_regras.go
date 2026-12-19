@@ -148,7 +148,8 @@ func carregarFaturasAcerOnde(db *sql.DB, onde string, args ...any) (map[string]*
 		COALESCE(valor_cip_cosip,0), COALESCE(valor_total_fatura,0), COALESCE(kwh_total,0), COALESCE(extracao_raw_json,'{}'),
 		energia_injetada_kwh, energia_compensada_kwh, COALESCE(dias_faturados,0), COALESCE(numero_medidor,''),
 		COALESCE(indicacao_troca_medidor,0) = 1,
-		(COALESCE(indicador_leitura_estimativa,0) = 1 OR COALESCE(flag_faturamento_media,0) = 1 OR COALESCE(indicacao_impedimento_leitura,0) = 1)
+		(COALESCE(indicador_leitura_estimativa,0) = 1 OR COALESCE(flag_faturamento_media,0) = 1 OR COALESCE(indicacao_impedimento_leitura,0) = 1),
+		COALESCE(valor_total_sefaz,0)
 		FROM `+acerTabela+` WHERE mes_referencia REGEXP '^[0-9]{4}-[0-9]{2}'`+onde, args...)
 	if err != nil {
 		return nil, err
@@ -161,7 +162,7 @@ func carregarFaturasAcerOnde(db *sql.DB, onde string, args ...any) (map[string]*
 		var inj, comp sql.NullFloat64
 		f := &uFat{}
 		if rows.Scan(&id, &f.chave, &f.mes, &f.grupo, &f.subgrupo, &f.modalidade, &f.lant, &f.latu, &f.cip, &f.total, &f.kwhRef, &raw,
-			&inj, &comp, &f.diasImpr, &f.medidor, &f.trocaMed, &f.justLeitura) != nil {
+			&inj, &comp, &f.diasImpr, &f.medidor, &f.trocaMed, &f.justLeitura, &f.totalSefaz) != nil {
 			continue
 		}
 		f.dias, f.dLant, f.dLatu = diasEntre(f.lant, f.latu), f.lant, f.latu // antes de deduzir a leitura anterior abaixo
