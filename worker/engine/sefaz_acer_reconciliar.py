@@ -36,9 +36,27 @@ TABELA = 'FATURA_ACER_DADOS_EXTRAIDOS'
 # UFs resolvidas no automático (SVRS/MT/MG) — todas menos PR(41) e MS(50), que precisam de navegador.
 UFS_AUTO = sorted(set(UF_CODIGO) - {'41', '50'})
 
-# Tolerância da divergência de valor (nota líquida × total da fatura). Ajustável após o piloto.
-VALOR_TOL_ABS = 1.00   # R$
-VALOR_TOL_REL = 0.02   # 2%
+# Tolerância da divergência de valor.
+VALOR_TOL_ABS = 1.00        # R$
+VALOR_TOL_REL = 0.02        # 2% (compat.)
+VALOR_TOL_REL_MENOR = 0.05  # 5% — margem p/ marcar SEFAZ MENOR que a fatura (possível sobre-captura)
+
+
+def _flag_divergencia(vt, v_fat):
+    """Gate de divergência de valor — direção-ciente (achado do passo visual OpenAI, 18/12/2026).
+
+    O passo visual conferiu 148 divergências (147 = extração correta): SEFAZ MAIOR que o total a
+    pagar é o padrão ESPERADO da carteira Acer (NF3e reporta o bruto; a fatura cobra o líquido de
+    compensação GD) — NÃO é erro, não marca. Só marca SEFAZ MENOR que a fatura além de 5% (único
+    caso onde sobre-captura da extração é plausível; hoje = 0 linhas). A sub-captura real (SEFAZ
+    maior E errado, ~1%) é indistinguível por valor e fica para o passo visual sob demanda."""
+    if vt is None or v_fat is None:
+        return None
+    if vt < v_fat:
+        dif = v_fat - vt
+        if dif > VALOR_TOL_ABS and (dif / v_fat if v_fat else 0) > VALOR_TOL_REL_MENOR:
+            return 1
+    return 0
 
 
 def conectar():
@@ -120,11 +138,7 @@ def consultar_um(alvo):
     vt = d.get('valor_total_numerico')
     emit = d.get('emitente') or {}
     cnpj = emit.get('cnpj') or _fmt_cnpj(d.get('cnpj_emissor_chave'))
-    div = None
-    if vt is not None and alvo['valor_fatura'] is not None:
-        dif = abs(vt - alvo['valor_fatura'])
-        rel = dif / alvo['valor_fatura'] if alvo['valor_fatura'] else 0
-        div = 1 if (dif > VALOR_TOL_ABS and rel > VALOR_TOL_REL) else 0
+    div = _flag_divergencia(vt, alvo['valor_fatura'])
     return {
         **alvo, 'status': 'ok',
         'valor_sefaz': vt,
@@ -181,6 +195,45 @@ def gravar(res):
     return n_ok, n_sem
 
 
+def recalcular_flag(commit):
+    """Reavalia flag_divergencia_valor_sefaz nas linhas já gravadas (valor_total_sefaz NOT NULL)
+    com o gate direção-ciente, SEM reconsultar a SEFAZ. Dry-run por padrão; conta o que mudaria."""
+    conn = conectar()
+    cur = conn.cursor()
+    cur.execute(f"""SELECT id, valor_total_fatura, valor_total_sefaz, flag_divergencia_valor_sefaz
+                      FROM {TABELA} WHERE valor_total_sefaz IS NOT NULL""")
+    linhas = cur.fetchall()
+    muda_1_para_0 = muda_0_para_1 = igual = 0
+    pend = []
+    for rid, vfat, vsef, flag_atual in linhas:
+        novo = _flag_divergencia(float(vsef) if vsef is not None else None,
+                                 float(vfat) if vfat is not None else None)
+        if novo is None:
+            continue
+        atual = int(flag_atual) if flag_atual is not None else 0
+        if novo == atual:
+            igual += 1
+            continue
+        if atual == 1 and novo == 0:
+            muda_1_para_0 += 1
+        else:
+            muda_0_para_1 += 1
+        pend.append((novo, rid))
+    print(f'linhas com SEFAZ: {len(linhas)} | inalteradas: {igual} | '
+          f'1→0 (eram falso-positivo): {muda_1_para_0} | 0→1 (novo sinal): {muda_0_para_1}', flush=True)
+    if commit and pend:
+        for i, (novo, rid) in enumerate(pend, 1):
+            cur.execute(f"UPDATE {TABELA} SET flag_divergencia_valor_sefaz=%s WHERE id=%s", (novo, rid))
+            if i % 500 == 0:
+                conn.commit()
+        conn.commit()
+        print(f'GRAVADO no PROD: {len(pend)} flags recalculados.', flush=True)
+    elif pend:
+        print('(dry-run — nada gravado. Use --commit para regravar os flags.)', flush=True)
+    cur.close()
+    conn.close()
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--limit', type=int, default=0, help='máx. faturas (0 = todas)')
@@ -188,10 +241,16 @@ def main():
     ap.add_argument('--only-missing', action='store_true', help='só as sem sefaz_consultado_em')
     ap.add_argument('--repescar', action='store_true',
                     help='reconsulta as carimbadas sem valor (timeouts/transientes do SVRS)')
+    ap.add_argument('--recalcular-flag', action='store_true',
+                    help='reavalia o flag de divergência nas linhas já gravadas (sem reconsultar a SEFAZ)')
     ap.add_argument('--ids', default='', help='lista de ids, separada por vírgula')
     ap.add_argument('--commit', action='store_true', help='grava no PROD (padrão: dry-run)')
     args = ap.parse_args()
     ids = [int(x) for x in args.ids.split(',') if x.strip()] if args.ids else None
+
+    if args.recalcular_flag:
+        recalcular_flag(args.commit)
+        return
 
     alvo = carregar_alvo(args.limit, args.only_missing, ids, repescar=args.repescar)
     print(f'alvo: {len(alvo)} faturas (UFs automáticas, chave válida modelo 66)', flush=True)
