@@ -69,19 +69,25 @@ def _parse_dt(s: str | None):
     return f'{yyyy}-{mm}-{dd} {h}:{mi}:{se}'
 
 
-def carregar_alvo(limit, only_missing, ids):
+def carregar_alvo(limit, only_missing, ids, repescar=False):
     """Lê id, valor_total_fatura e a chave limpa (44 díg., modelo 66, UF automática).
     Abre e FECHA a própria conexão — não a seguramos durante a consulta ao SEFAZ (evita
-    o timeout de inatividade que derruba o socket num batch longo)."""
+    o timeout de inatividade que derruba o socket num batch longo).
+
+    repescar=True: reconsulta as já carimbadas mas SEM valor (timeouts/transientes do SVRS).
+    O cache SQLite só guarda status 'ok', então estas batem fresco no SVRS."""
     cond = ["CHAR_LENGTH(chave)=44", "SUBSTRING(chave,21,2)='66'",
             "LEFT(chave,2) IN (%s)" % ','.join("'%s'" % u for u in UFS_AUTO)]
     if only_missing:
         cond.append('sefaz_consultado_em IS NULL')
+    if repescar:
+        cond.append('sefaz_consultado_em IS NOT NULL')
+        cond.append('valor_total_sefaz IS NULL')
     if ids:
         cond.append('id IN (%s)' % ','.join(str(int(i)) for i in ids))
     sql = f"""
         SELECT id, valor_total_fatura, chave FROM (
-          SELECT id, valor_total_fatura, sefaz_consultado_em,
+          SELECT id, valor_total_fatura, sefaz_consultado_em, valor_total_sefaz,
                  REGEXP_REPLACE(COALESCE(
                    NULLIF(JSON_UNQUOTE(JSON_EXTRACT(extracao_raw_json,'$.bert.QR_CODE_CHAVE_ACESSO')),'null'),
                    JSON_UNQUOTE(JSON_EXTRACT(extracao_raw_json,'$.normalization.QR_CODE_CHAVE_ACESSO'))
@@ -180,12 +186,14 @@ def main():
     ap.add_argument('--limit', type=int, default=0, help='máx. faturas (0 = todas)')
     ap.add_argument('--threads', type=int, default=8)
     ap.add_argument('--only-missing', action='store_true', help='só as sem sefaz_consultado_em')
+    ap.add_argument('--repescar', action='store_true',
+                    help='reconsulta as carimbadas sem valor (timeouts/transientes do SVRS)')
     ap.add_argument('--ids', default='', help='lista de ids, separada por vírgula')
     ap.add_argument('--commit', action='store_true', help='grava no PROD (padrão: dry-run)')
     args = ap.parse_args()
     ids = [int(x) for x in args.ids.split(',') if x.strip()] if args.ids else None
 
-    alvo = carregar_alvo(args.limit, args.only_missing, ids)
+    alvo = carregar_alvo(args.limit, args.only_missing, ids, repescar=args.repescar)
     print(f'alvo: {len(alvo)} faturas (UFs automáticas, chave válida modelo 66)', flush=True)
     if not alvo:
         return
