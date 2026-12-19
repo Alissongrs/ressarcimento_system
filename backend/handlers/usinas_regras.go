@@ -275,6 +275,7 @@ type uFat struct {
 	// acima de 1,5× o total — dossiê da fatura 220110 da Celesc, 03/11/2026: agosto verde + setembro vermelha)
 	variasFaturas bool
 	totalSefaz    float64 // total da NF3e na SEFAZ (2ª fonte do total), quando a base tem
+	acer          bool    // fatura da base Acer (FATURA_ACER_DADOS_EXTRAIDOS): F35-SEFAZ ganha piso de 2%
 	// ciclo e leitura (F06 F07 F08 F33 F34)
 	dias         int    // dias do ciclo pelas datas de leitura DA BASE (0 = sem as duas datas)
 	dLant, dLatu string // as datas de leitura como vieram da base (lant/latu podem ser deduzidas)
@@ -673,7 +674,14 @@ func regrasFatura(f *uFat, sel map[string]bool) []Achado {
 	// F35 (base extraída) — o total impresso acima do total da NF3e na SEFAZ: a soma dos itens extraídos não serve
 	// (linha não lida ≠ cobrança a mais)
 	if sel["F35"] && f.extraida {
-		if d := f.total - f.totalSefaz; f.totalSefaz > 0 && d > 0.10 {
+		// piso: na base Acer, diferença ≤ 2% do total é arredondamento/taxa, não cobrança a mais (conferência visual 11/12/2026)
+		lim := 0.10
+		if f.acer {
+			if l := 0.02 * f.total; l > lim {
+				lim = l
+			}
+		}
+		if d := f.total - f.totalSefaz; f.totalSefaz > 0 && d > lim {
 			if d > 0.5*f.total { // diferença do tamanho da fatura: a NF3e consultada pode ser outra nota
 				out = append(out, Achado{"F35", "ALERTA", fmt.Sprintf("total a pagar R$ %.2f × total da nota fiscal na SEFAZ R$ %.2f — confira se a NF3e é desta fatura", f.total, f.totalSefaz), 0, 0})
 			} else {

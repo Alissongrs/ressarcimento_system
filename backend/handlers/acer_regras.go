@@ -167,6 +167,7 @@ func carregarFaturasAcerOnde(db *sql.DB, onde string, args ...any) (map[string]*
 		}
 		f.dias, f.dLant, f.dLatu = diasEntre(f.lant, f.latu), f.lant, f.latu // antes de deduzir a leitura anterior abaixo
 		f.id = fmt.Sprint(id)
+		f.acer = true // base Acer: F35-SEFAZ com piso de 2% (arredondamento/taxa não é cobrança a mais)
 		var j map[string]any
 		_ = json.Unmarshal([]byte(raw), &j)
 		if inj.Valid {
