@@ -183,6 +183,32 @@ def _classificar_cci(cci: str) -> str:
     return _CCI_TIPOS.get(cci[:4], _CCI_TIPOS.get(cci[:3] + "0", "desconhecido"))
 
 
+def _eh_credito_cci(cci: str, tipo: str, desc: str = "") -> bool:
+    """Item que SUBTRAI do total a pagar da fatura (sinal -1).
+    - 56xx: energia compensada GD (5603 mUC própria, 5604 oUC outras) — sempre crédito.
+    - 59xx: CONFAZ classe 59 "outros componentes financeiros". Quase sempre crédito a
+      favor do cliente (restituição de pagamento, bônus ITAIPU, desconto tarifa social,
+      compensação DIC/FIC). EXCEÇÃO: a BANDEIRA tarifária lançada sob 5906 ("ADIC
+      BANDEIRA ...", ENEL SP/RJ, CEMIG, Celesc — abreviada p/ "A...") é COBRANÇA (+1).
+      LIMITAÇÃO conhecida: a SEFAZ não preserva o sinal item-a-item (só magnitudes),
+      então 5906 de sinais mistos (ex. ENEL RJ: "Pagamento Duplicidade" crédito +
+      "Estorno de Pagamento" cobrança, ambos sob 5906) não é resolvível por regra —
+      cai como crédito e a divergência de valor fica sinalizada p/ revisão manual.
+    Validado contra 3.166 faturas Acer com item 59xx (19/12/2026): casamento do líquido
+    com valor_total_fatura: só-56 6,8% -> 59xx-tudo-crédito 90,5% -> com exceção da
+    bandeira 95,2%. Ver memória [[acer_precisao_sefaz_veredito]]."""
+    cci = cci or ""
+    if tipo in ("compensacao_gd_propria", "compensacao_gd_outras"):
+        return True
+    if cci[:2] == "59":
+        d = (desc or "").strip().upper()
+        # bandeira lançada sob 5906 é cobrança, não crédito (ENEL abrevia p/ "A...")
+        if cci[:4] == "5906" and (d[:1] == "A" or "BANDEIR" in d or "ADIC" in d):
+            return False
+        return True
+    return False
+
+
 def _br_to_float(s: str) -> Optional[float]:
     """Tenta converter número BR (1.234,56) ou US (1234.56) para float."""
     if not s: return None
@@ -293,7 +319,7 @@ def _parse_html_nf3e(html_raw: str, chave: str, fonte: str) -> dict:
             val_num = _br_to_float(m.group(8))
             cci = m.group(2)
             tipo = _classificar_cci(cci)
-            sinal = -1 if tipo in ("compensacao_gd_propria", "compensacao_gd_outras") else 1
+            sinal = -1 if _eh_credito_cci(cci, tipo, m.group(3)) else 1
             item = {
                 "numero": int(m.group(1)),
                 "codigo_cci": cci,
@@ -441,7 +467,7 @@ def _parse_html_mg(html_raw: str, chave: str) -> dict:
                 continue
             val = _br_to_float(tds[6].replace("R$", "").strip())
             tipo = _classificar_cci(tds[1])
-            sinal = -1 if tipo in ("compensacao_gd_propria", "compensacao_gd_outras") else 1
+            sinal = -1 if _eh_credito_cci(tds[1], tipo, tds[2]) else 1
             itens.append({"numero": int(tds[0]) if tds[0].isdigit() else len(itens) + 1, "codigo_cci": tds[1],
                           "tipo_inferido": tipo, "sinal": sinal, "descricao_abrev": tds[2],
                           "unidade_codigo": mu.group(1) if mu else None,
