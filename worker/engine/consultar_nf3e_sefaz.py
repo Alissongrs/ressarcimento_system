@@ -183,30 +183,44 @@ def _classificar_cci(cci: str) -> str:
     return _CCI_TIPOS.get(cci[:4], _CCI_TIPOS.get(cci[:3] + "0", "desconhecido"))
 
 
-def _eh_credito_cci(cci: str, tipo: str, desc: str = "") -> bool:
-    """Item que SUBTRAI do total a pagar da fatura (sinal -1).
-    - 56xx: energia compensada GD (5603 mUC própria, 5604 oUC outras) — sempre crédito.
-    - 59xx: CONFAZ classe 59 "outros componentes financeiros". Quase sempre crédito a
-      favor do cliente (restituição de pagamento, bônus ITAIPU, desconto tarifa social,
-      compensação DIC/FIC). EXCEÇÃO: a BANDEIRA tarifária lançada sob 5906 ("ADIC
-      BANDEIRA ...", ENEL SP/RJ, CEMIG, Celesc — abreviada p/ "A...") é COBRANÇA (+1).
+# CCIs cujo valor é INFORMATIVO e não compõe o total líquido (energia isenta /
+# "outros componentes" que não entram no a-pagar) — contribuem com sinal 0.
+_CCI_EXCLUIR = {"0603", "5904"}
+
+
+def _sinal_cci(cci: str, tipo: str, desc: str = "") -> int:
+    """Sinal do item no total líquido da nota: -1 crédito (SUBTRAI do a-pagar),
+    +1 cobrança (soma), 0 excluído (valor informativo, não compõe o a-pagar).
+    - 0603 (energia ativa isenta TUSD) e 5904 (cl.59 "outros componentes"): valor
+      informativo, NÃO entra no líquido — sinal 0.
+    - 56xx: energia compensada GD (5603 mUC própria, 5604 oUC outras) — crédito (-1).
+    - 0871: compensação/ajuste a favor do cliente — crédito (-1).
+    - 59xx: CONFAZ classe 59 "outros componentes financeiros". Quase sempre crédito
+      (restituição de pagamento, bônus ITAIPU, desconto tarifa social, compensação
+      DIC/FIC). EXCEÇÃO: a BANDEIRA tarifária sob 5906 ("ADIC BANDEIRA ...", ENEL
+      SP/RJ, CEMIG, Celesc — abreviada p/ "A...") é COBRANÇA (+1).
       LIMITAÇÃO conhecida: a SEFAZ não preserva o sinal item-a-item (só magnitudes),
       então 5906 de sinais mistos (ex. ENEL RJ: "Pagamento Duplicidade" crédito +
       "Estorno de Pagamento" cobrança, ambos sob 5906) não é resolvível por regra —
       cai como crédito e a divergência de valor fica sinalizada p/ revisão manual.
-    Validado contra 3.166 faturas Acer com item 59xx (19/12/2026): casamento do líquido
-    com valor_total_fatura: só-56 6,8% -> 59xx-tudo-crédito 90,5% -> com exceção da
-    bandeira 95,2%. Ver memória [[acer_precisao_sefaz_veredito]]."""
+    Validação (19/12/2026, solver dirigido por dados vs valor_total_fatura, tol 1%/5%):
+    Acer 36.436 reconc. 97,7%->97,8%; FDE 5.924 reconc. 79,4%->87,2% (hold-out 87,2%,
+    sem overfit). Teto FDE ~87% é estrutural (extração/multi-nota/débito), não sinal.
+    Ver memória [[acer_precisao_sefaz_veredito]]."""
     cci = cci or ""
+    if cci[:4] in _CCI_EXCLUIR:
+        return 0
     if tipo in ("compensacao_gd_propria", "compensacao_gd_outras"):
-        return True
+        return -1
+    if cci[:4] == "0871":
+        return -1
     if cci[:2] == "59":
         d = (desc or "").strip().upper()
         # bandeira lançada sob 5906 é cobrança, não crédito (ENEL abrevia p/ "A...")
         if cci[:4] == "5906" and (d[:1] == "A" or "BANDEIR" in d or "ADIC" in d):
-            return False
-        return True
-    return False
+            return 1
+        return -1
+    return 1
 
 
 def _br_to_float(s: str) -> Optional[float]:
@@ -319,7 +333,7 @@ def _parse_html_nf3e(html_raw: str, chave: str, fonte: str) -> dict:
             val_num = _br_to_float(m.group(8))
             cci = m.group(2)
             tipo = _classificar_cci(cci)
-            sinal = -1 if _eh_credito_cci(cci, tipo, m.group(3)) else 1
+            sinal = _sinal_cci(cci, tipo, m.group(3))
             item = {
                 "numero": int(m.group(1)),
                 "codigo_cci": cci,
@@ -467,7 +481,7 @@ def _parse_html_mg(html_raw: str, chave: str) -> dict:
                 continue
             val = _br_to_float(tds[6].replace("R$", "").strip())
             tipo = _classificar_cci(tds[1])
-            sinal = -1 if _eh_credito_cci(tds[1], tipo, tds[2]) else 1
+            sinal = _sinal_cci(tds[1], tipo, tds[2])
             itens.append({"numero": int(tds[0]) if tds[0].isdigit() else len(itens) + 1, "codigo_cci": tds[1],
                           "tipo_inferido": tipo, "sinal": sinal, "descricao_abrev": tds[2],
                           "unidade_codigo": mu.group(1) if mu else None,
