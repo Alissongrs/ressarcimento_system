@@ -6,6 +6,7 @@
 //  - se NÃO marcado → reaparece nas horas redondas (11:00, 12:00, 13:00, …).
 //  - admin pode editar o aviso ali mesmo (publica → versão sobe → reexibe a todos).
 import React, { useCallback, useEffect, useState } from 'react';
+import { avisarErro } from '../lib/avisarErro.js';
 import { X, Check, Megaphone, Pencil, ChevronRight } from 'lucide-react';
 import { getInformativo, salvarInformativo } from '../services/informativoService.js';
 
@@ -166,7 +167,7 @@ export default function InformativoModal({ user }) {
       await salvarInformativo({ titulo: fTitulo, aviso: fAviso, ativo: fAtivo });
       setEditando(false);
       await carregar();
-    } catch { /* ignore */ } finally { setSalvando(false); }
+    } catch (e) { avisarErro('Não consegui publicar o informativo.', e); } finally { setSalvando(false); }
   };
 
   if (!open || !data) return null;

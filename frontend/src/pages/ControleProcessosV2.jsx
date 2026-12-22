@@ -6,7 +6,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Search,
   Download,
@@ -18,7 +18,7 @@ import {
   Settings,
   SlidersHorizontal,
 } from 'lucide-react';
-import { listProcessos, getHistoricoGlobal, getAuditoriaProcessos } from '../services/processoV2Service.js';
+import { listProcessos, resumoProcessos, getHistoricoGlobal, getAuditoriaProcessos } from '../services/processoV2Service.js';
 import { useDimensoesV2 } from '../hooks/useDimensoesV2.js';
 import { calcularGanho } from '../services/empresaPercentualService.js';
 import { fmtDataBR as fmtData, fmtDataHoraBR as fmtDataHora } from '../utils/dateBR.js';
@@ -28,6 +28,7 @@ import ModalPercentuaisEmpresa from '../components/ModalPercentuaisEmpresa/index
 import MetaDeferimentoBar from '../components/MetaDeferimentoBar/MetaDeferimentoBar.jsx';
 import { tempoMedioConcessionaria } from '../services/assistenteService.js';
 import MultiSelectFilter from '../components/MultiSelectFilter/index.jsx';
+import { useDebounce } from '../hooks/useDebounce.js';
 import ExportModal from '../components/ExportModal/index.jsx';
 import '../components/MultiSelectFilter/multi-select-filter.css';
 import Toast from '../components/Toast.jsx';
@@ -153,6 +154,24 @@ const ETAPAS_ORDEM = [
 ];
 
 const PAGE_SIZE = 50;
+
+// Coluna da tela → campo de ordenação do servidor. As que faltam aqui (repasse AMEE, prazo e as da
+// ANEEL) são calculadas no navegador: só quando a pessoa ordena por elas a lista inteira é baixada.
+const ORDEM_SERVIDOR = {
+  codigo_publico: 'codigo_publico',
+  cliente: 'cliente',
+  distribuidora: 'concessionaria',
+  codigo_uc: 'codigo_uc',
+  instancia: 'instancia',
+  etapa: 'etapa',
+  status: 'status',
+  aprovacao: 'aprovacao',
+  ressarcimento: 'ressarcimento_estimado',
+  repasse_exec: 'repasse_exec',
+  dias: 'data_ultima_movimentacao', // sentido invertido: mais dias = movimentação mais antiga
+  data_ultima_movimentacao: 'data_ultima_movimentacao',
+  prioridade: 'data_ultima_movimentacao', // o banco não tem prioridade por processo
+};
 
 // ----------- KPIs Card -----------
 function Kpi({ label, value, delta, deltaType }) {
@@ -452,10 +471,10 @@ export default function ControleProcessosV2() {
     (filtroAprov.length ? 1 : 0) +
     (filtroRelev.length ? 1 : 0);
 
-  // query principal: lista de processos (sem filtro de etapa pra termos os counts; aba filtra client-side)
+  // filtros da tela, menos a etapa (que vem da aba) — usados na lista, no resumo e na exportação
+  const buscaPronta = useDebounce(busca.trim(), 350); // não consulta o banco a cada letra
   const filtros = useMemo(
     () => ({
-      // não passa etapa pra busca: a aba filtra client-side (precisamos do count global)
       // Filtros multi-valor: enviamos CSV (ex.: "1,2,3"). Backend faz IN(...).
       instancia: filtroInst.length ? filtroInst.join(',') : undefined,
       status: filtroStatus.length ? filtroStatus.join(',') : undefined,
@@ -466,21 +485,10 @@ export default function ControleProcessosV2() {
           : undefined, // ambos marcados = sem filtro
       distribuidora: filtroDist.length ? filtroDist.join(',') : undefined,
       cliente: filtroCliente.length ? filtroCliente.join(',') : undefined,
-      q: busca.trim() || undefined,
-      page: 1,
-      page_size: 5000, // abas filtram client-side e precisam ver TODOS pra contar
+      q: buscaPronta || undefined,
     }),
-    [filtroDist, filtroCliente, filtroInst, filtroStatus, filtroAprov, filtroRelev, busca],
+    [filtroDist, filtroCliente, filtroInst, filtroStatus, filtroAprov, filtroRelev, buscaPronta],
   );
-
-  const { data, isLoading, isError, error, refetch } = useQuery({
-    queryKey: ['v2', 'processos', filtros],
-    queryFn: () => listProcessos(filtros),
-    keepPreviousData: true,
-  });
-
-  const todos = data?.items || [];
-
   // Protocolos ANEEL por processo (colunas "Protocolo ANEEL" / "Situação na ANEEL")
   const { data: aneelPorProcesso } = useQuery({
     queryKey: ['protocolos-aneel', 'resumo-processos'],
@@ -498,17 +506,6 @@ export default function ControleProcessosV2() {
     return m;
   }, [dimensoes]);
 
-  // bucket por etapa
-  const buckets = useMemo(() => {
-    const out = {};
-    for (const e of ETAPAS_ORDEM) out[e.id] = [];
-    for (const p of todos) {
-      const eid = p.etapa?.id;
-      if (out[eid]) out[eid].push(p);
-    }
-    return out;
-  }, [todos]);
-
   // Quando há busca ativa OU filtro de etapa via select, atravessa as abas.
   // Qualquer filtro server-side ativo (busca textual, etapa, status, instância, aprovação, distribuidora)
   // faz a tabela atravessar as abas — caso contrário, a aba ativa esconde resultados de outras etapas.
@@ -522,56 +519,60 @@ export default function ControleProcessosV2() {
     filtroDist.length > 0 ||
     filtroCliente.length > 0;
 
-  // Linhas-base: aba ativa OU todos (busca atravessando abas).
-  const linhasBase = useMemo(() => {
-    if (buscaAtiva) {
-      if (filtroEtapaSelect.length > 0) {
-        // Junta os buckets de todas as etapas selecionadas
-        return filtroEtapaSelect.flatMap((id) => buckets[Number(id)] || []);
-      }
-      return todos;
-    }
-    return buckets[etapaAtiva] || [];
-  }, [buscaAtiva, filtroEtapaSelect, buckets, etapaAtiva, todos]);
-
-  // Filtro de aprovação (server-side via ?aprovacao=). Nada extra a fazer aqui.
-  // "Concluído na ANEEL" atravessa as abas (conclusão nos últimos 7 dias)
-  const linhasFiltradas = useMemo(
+  // "Concluído na ANEEL" atravessa as abas (conclusão nos últimos 7 dias): vai como lista de processos
+  const idsAneel = useMemo(
     () => (soMudancaAneel
-      ? (buscaAtiva ? linhasBase : todos).filter((p) => mudouAneelRecente(aneelPorProcesso?.[p.id_processo], 7))
-      : linhasBase),
-    [soMudancaAneel, buscaAtiva, linhasBase, todos, aneelPorProcesso],
+      ? Object.keys(aneelPorProcesso || {}).filter((id) => mudouAneelRecente(aneelPorProcesso[id], 7))
+      : null),
+    [soMudancaAneel, aneelPorProcesso],
   );
+  let etapaPedida = String(etapaAtiva);
+  if (buscaAtiva) etapaPedida = filtroEtapaSelect.join(',') || undefined;
+  else if (soMudancaAneel) etapaPedida = undefined;
 
-  // Ordenação client por cabeçalho
+  // Uma página por vez, filtrada e ordenada no servidor.
+  const listaCompleta = !ORDEM_SERVIDOR[sort.key];
+  const dirServidor = sort.key === 'dias' ? (sort.dir === 'asc' ? 'desc' : 'asc') : sort.dir;
+  const escopo = { ...filtros, etapa: etapaPedida, ids: idsAneel ? (idsAneel.join(',') || '999999999') : undefined };
+  const consulta = listaCompleta
+    ? { ...escopo, page: 1, page_size: 5000 }
+    : { ...escopo, page, page_size: PAGE_SIZE, order_by: `${ORDEM_SERVIDOR[sort.key]} ${dirServidor}` };
+  const { data, isLoading, isFetching, isError, error, refetch } = useQuery({
+    queryKey: ['v2', 'processos', consulta],
+    queryFn: () => listProcessos(consulta),
+    placeholderData: keepPreviousData, // troca de página/filtro sem piscar a tabela
+  });
+  const itens = data?.items;
+  const totalLinhas = data?.total || 0;
+
+  // mudou o que está sendo listado → volta à 1ª página
+  const chaveEscopo = JSON.stringify([escopo, sort]);
+  useEffect(() => { setPage(1); }, [chaveEscopo]);
+
+  // Cartões e número das abas (mesmos filtros, todas as etapas)
+  const { data: resumo } = useQuery({
+    queryKey: ['v2', 'processos', 'resumo', filtros],
+    queryFn: () => resumoProcessos(filtros),
+    placeholderData: keepPreviousData,
+  });
+
+  // Decora com repasse e ANEEL; ordena aqui só quando a coluna é calculada no navegador
   const linhas = useMemo(() => {
     // decora cada processo com _ganho (Repasse calculado por vigência)
-    const arr = linhasFiltradas.map((p) => {
+    const arr = (itens || []).map((p) => {
       const vig = p.cod_empresa ? vigPorEmpresa.get(p.cod_empresa) : null;
       return { ...p, _ganho: calcularGanho(p, vig || []), _aneel: aneelPorProcesso?.[p.id_processo] };
     });
+    if (!listaCompleta) return arr;
     const { key, dir } = sort;
     const mul = dir === 'asc' ? 1 : -1;
     const get = (p) => {
       switch (key) {
-        case 'codigo_publico':   return p.codigo_publico || '';
-        case 'cliente':          return (p.cliente || '').toLowerCase();
-        case 'distribuidora':    return (p.distribuidora || '').toLowerCase();
-        case 'codigo_uc':        return p.codigo_uc || '';
-        case 'instancia':        return p.instancia?.nome || '';
-        case 'etapa':            return p.etapa?.nome || '';
-        case 'status':           return p.status?.nome || '';
-        case 'aprovacao':        return p.aprovacao?.nome || '';
-        case 'ressarcimento':    return Number(p.ressarcimento_estimado || 0);
-        case 'repasse_exec':     return Number(p.valor_repasse_executado || 0);
-        case 'repasse':          return Number(p._ganho?.valor || 0);
-        case 'dias':             return diasDesde(p.data_ultima_movimentacao) ?? -1;
-        case 'data_ultima_movimentacao':
-          return p.data_ultima_movimentacao || '';
-        case 'prioridade':       return p.prioridade?.nome || '';
-        case 'prot_aneel':       return p._aneel?.protocolo || '';
-        case 'sit_aneel':        return p._aneel?.ultima_mudanca_em || '';
-        default:                 return '';
+        case 'repasse':    return Number(p._ganho?.valor || 0);
+        case 'prazo':      return p.prazo_dias == null ? -9999 : p.prazo_dias_decorridos - p.prazo_dias; // dias além do prazo
+        case 'prot_aneel': return p._aneel?.protocolo || '';
+        case 'sit_aneel':  return p._aneel?.ultima_mudanca_em || '';
+        default:           return '';
       }
     };
     arr.sort((a, b) => {
@@ -582,49 +583,20 @@ export default function ControleProcessosV2() {
       return 0;
     });
     return arr;
-  }, [linhasFiltradas, sort, vigPorEmpresa, aneelPorProcesso]);
+  }, [itens, listaCompleta, sort, vigPorEmpresa, aneelPorProcesso]);
 
-  const totalPagina = Math.max(1, Math.ceil(linhas.length / PAGE_SIZE));
+  const totalPagina = Math.max(1, Math.ceil(totalLinhas / PAGE_SIZE));
   const pageSafe = Math.min(page, totalPagina);
-  const linhasPagina = linhas.slice(
-    (pageSafe - 1) * PAGE_SIZE,
-    pageSafe * PAGE_SIZE,
-  );
+  const linhasPagina = listaCompleta
+    ? linhas.slice((pageSafe - 1) * PAGE_SIZE, pageSafe * PAGE_SIZE)
+    : linhas;
 
-  // KPIs — contam apenas processos ATIVOS:
-  //   excluem Suspensos (status=5), Encerrados/Concluídos (status=7) e Indeferidos (aprovacao=2).
-  const isAtivo = (p) => {
-    const stId = p.status?.id;
-    const apId = p.aprovacao?.id;
-    if (stId === 5 || stId === 7) return false;
-    if (apId === 2) return false;
-    return true;
-  };
-  const ativos = useMemo(() => todos.filter(isAtivo), [todos]);
-  const totalAtivos = ativos.length;
-  const counts = useMemo(() => {
-    const c = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 };
-    for (const p of ativos) {
-      const eid = p.etapa?.id;
-      if (c[eid] != null) c[eid] += 1;
-    }
-    return c;
-  }, [ativos]);
-  // Contagem por etapa sobre TODOS (inclui Encerrados/Indeferidos/Suspensos) — usada no badge das
-  // abas, pra bater com o conteúdo (ex.: Encerramento mostra os encerrados deferidos + indeferidos).
-  const countsTab = useMemo(() => {
-    const c = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 };
-    for (const p of todos) {
-      const eid = p.etapa?.id;
-      if (c[eid] != null) c[eid] += 1;
-    }
-    return c;
-  }, [todos]);
-  const posdefTotal = counts[4] + counts[5] + counts[6];
-  const alertaTotal = useMemo(
-    () => ativos.filter((p) => (diasDesde(p.data_ultima_movimentacao) ?? 0) > 30).length,
-    [ativos],
-  );
+  // KPIs contam só os ATIVOS (sem suspensos, encerrados e indeferidos); as abas contam todos.
+  const counts = resumo?.ativos_por_etapa || {};
+  const countsTab = resumo?.por_etapa || {};
+  const totalAtivos = resumo?.ativos ?? '…';
+  const posdefTotal = (counts[4] || 0) + (counts[5] || 0) + (counts[6] || 0);
+  const alertaTotal = resumo?.parados_30d ?? '…';
 
   const abrirDrawer = (id) => navigate(`/processos/${id}`);
   const abrirMover = (proc) => setMovProc(proc);
@@ -1130,7 +1102,7 @@ export default function ControleProcessosV2() {
             className="cpv2-btn"
             onClick={() => setExportOpen(true)}
             title="Exportar processos filtrados"
-            disabled={linhas.length === 0}
+            disabled={totalLinhas === 0}
           >
             <Download size={13} />
             Exportar
@@ -1226,7 +1198,7 @@ export default function ControleProcessosV2() {
           >
             <AlertTriangle size={14} />
             <span>
-              {filtroEtapaSelect
+              {filtroEtapaSelect.length > 0
                 ? <>Filtro de etapa ativo — abas suspensas.</>
                 : <>Busca ativa — mostrando processos de <strong>todas as etapas</strong>. Limpe a busca pra voltar às abas.</>}
             </span>
@@ -1253,7 +1225,7 @@ export default function ControleProcessosV2() {
           )}
 
           {!isError && (
-            <table className="cpv2-table">
+            <table className="cpv2-table" style={isFetching && !isLoading ? { opacity: 0.6 } : undefined}>
               <thead>
                 <tr>
                   <ThSort label="Código"        sortKey="codigo_publico"            sort={sort} setSort={setSort} />
@@ -1316,7 +1288,7 @@ export default function ControleProcessosV2() {
         </section>
 
         {/* Paginação */}
-        {linhas.length > PAGE_SIZE && (
+        {totalLinhas > PAGE_SIZE && (
           <div className="cpv2-pager">
             <button
               type="button"
@@ -1327,7 +1299,7 @@ export default function ControleProcessosV2() {
               ← Anterior
             </button>
             <span className="cpv2-pager__info">
-              Página {pageSafe} de {totalPagina} · {linhas.length} processo(s)
+              Página {pageSafe} de {totalPagina} · {totalLinhas} processo(s)
             </span>
             <button
               type="button"
@@ -1351,7 +1323,7 @@ export default function ControleProcessosV2() {
       <ExportModal
         open={exportOpen}
         onClose={() => setExportOpen(false)}
-        totalProcessos={linhas.length}
+        totalProcessos={totalLinhas}
         onExportar={executarExport}
       />
 

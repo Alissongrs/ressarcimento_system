@@ -136,3 +136,6 @@ mailService, assistenteService, solicitacoesService, chatService, alertaService�
   fallback de polling 30s quando o `EventSource` fecha); `GlobalNewProcessNotifier` usa
   `subscribeGlobal()` para toast de processo novo (gestor); hooks `useProcessoSSE` para
   updates por processo. **E-mail não-lido é por polling (60s), não SSE.**
+- **Consulta repetida**: usar `hooks/usePolling.js` (para com a aba escondida, não empilha), não `setInterval`.
+- **Falhas visíveis**: `lib/avisarErro.js` mostra o aviso na tela; `registrarFalha` só registra no console.
+- **Telas divididas**: partes de `Requisicoes` em `pages/requisicoes/` e de `AnaliseDesvio` em `pages/analiseDesvio/`.

@@ -5,13 +5,18 @@
 // piloto aprovado. Entendimento: chips + número/nome digitados (determinístico);
 // frases livres serão roteadas ao worker (claude -p) numa etapa seguinte.
 import React, { useEffect, useRef, useState } from 'react';
+import { avisarErro } from '../lib/avisarErro.js';
 import { useNavigate } from 'react-router-dom';
 import { Mail, Send, Loader2, CheckCircle2, Lock, Clock, FileText, Undo2, Download, History, Plus, Trash2, X } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { consultarProcesso, relatorioCliente, tempoMedioConcessionaria, listaProcessos } from '../services/assistenteService';
 import api from '../services/apiClient';
-import { montarPedidoIA } from '../lib/chatRoteamento.js';
+import { ouvirPedidos } from '../services/pedidosAoVivo.js';
+import { usePolling } from '../hooks/usePolling.js';
+import { RE_FALA_DE_FATURA, montarPedidoIA } from '../lib/chatRoteamento.js';
+import { faturasDoResultado, tabelaMD } from '../lib/tabelaMD.js';
+import { CelulaTexto } from '../components/chat/CelulaTexto.jsx';
 
 const DISPLAY = "'Space Grotesk', 'Inter', sans-serif";
 
@@ -142,7 +147,7 @@ const AssistentePage = () => {
       await api.delete(`/chat/conversas/${encodeURIComponent(sessao)}`);
       setConversas((cv) => (cv || []).filter((x) => x.sessao !== sessao));
       if (sessao === sessaoRef.current) novaConversa();
-    } catch { /* ignore */ }
+    } catch (err) { avisarErro('Não consegui excluir a conversa.', err); }
   };
 
   useEffect(() => {
@@ -216,24 +221,47 @@ const AssistentePage = () => {
     acompanharPedido(mid, resp?.id, false);
   };
 
-  // acompanha um pedido até ficar pronto (também ao retomar uma conversa antiga: 1ª leitura já)
-  const acompanharPedido = (mid, pid, jaAgora) => {
-    const inicio = Date.now();
-    const tick = async () => {
-      try {
-        const { data } = await api.get('/solicitacoes', { params: { mine: 1 } });
-        const s = (data?.data || []).find((x) => String(x.id) === String(pid));
-        if (s) {
-          const res = String(s.resultado || '');
-          const fim = ['executado', 'erro', 'preciso_confirmar', 'rejeitado'].includes(s.status) || /^requer /i.test(res);
-          atualizar(mid, { status: s.status, resultado: res, perguntas: s.perguntas_json });
-          if (fim) return;
+  // acompanha os pedidos abertos na tela: o servidor avisa quando um muda (pedidosAoVivo) e uma
+  // consulta a cada 20 s, só com a aba visível, fica de reserva.
+  const acompRef = useRef(new Map()); // id do pedido → { mid, inicio }
+  const conferirPedidos = async () => {
+    if (!acompRef.current.size) return;
+    let lista;
+    try { ({ data: { data: lista } } = await api.get('/solicitacoes', { params: { mine: 1 } })); } catch { return; /* reserva tenta de novo */ }
+    [...acompRef.current].forEach(([pid, { mid, inicio }]) => {
+      const s = (lista || []).find((x) => String(x.id) === pid);
+      if (s) {
+        const res = String(s.resultado || '');
+        atualizar(mid, { status: s.status, resultado: res, perguntas: s.perguntas });
+        if (['executado', 'erro', 'preciso_confirmar', 'rejeitado'].includes(s.status) || /^requer /i.test(res)) {
+          acompRef.current.delete(pid);
+          return;
         }
-      } catch { /* tenta de novo */ }
-      if (Date.now() - inicio < 15 * 60 * 1000) setTimeout(tick, 6000);
-      else atualizar(mid, { demorou: true });
-    };
-    setTimeout(tick, jaAgora ? 0 : 3000);
+      }
+      if (Date.now() - inicio > 15 * 60 * 1000) atualizar(mid, { demorou: true });
+    });
+  };
+  const acompanharPedido = (mid, pid, jaAgora) => {
+    if (!pid) return;
+    acompRef.current.set(String(pid), { mid, inicio: Date.now() });
+    setTimeout(conferirPedidos, jaAgora ? 0 : 1500);
+  };
+  const conferirRef = useRef(null);
+  useEffect(() => { conferirRef.current = conferirPedidos; });
+  useEffect(() => ouvirPedidos((ev) => {
+    if (ev.id === null || acompRef.current.has(String(ev.id))) conferirRef.current?.();
+  }), []);
+  usePolling(conferirPedidos, 20000);
+
+  // responde as perguntas de um pedido que ficou esperando um detalhe
+  const responderPedido = async (mid, pid, respostas) => {
+    try {
+      await api.post(`/solicitacoes/${pid}/responder-confirmacao`, { respostas });
+      atualizar(mid, { status: 'revisao', perguntas: null });
+      acompanharPedido(mid, pid, false);
+    } catch (e) {
+      push({ role: 'bot', type: 'text', text: e?.response?.data?.error || 'Não consegui enviar a resposta. Tente novamente.' });
+    }
   };
 
   const detect = (text) => {
@@ -303,6 +331,14 @@ const AssistentePage = () => {
       return data?.ok ? data : null;
     } catch { return null; }
   };
+  // o servidor reconhece "fatura + unidade" por regra e entrega os PDFs (relatório pronto faturas_uc)
+  const ehPedidoDeFatura = async (text) => {
+    if (!RE_FALA_DE_FATURA.test(text)) return false;
+    try {
+      const { data } = await api.post('/solicitacoes/interpretar', { mensagem: text });
+      return data?.relatorio === 'faturas_uc';
+    } catch { return false; }
+  };
   const botaoNovaRequisicao = { role: 'bot', type: 'acao', data: { to: '/novo', label: 'Abrir nova requisição' } };
 
   const submit = async (raw) => {
@@ -319,6 +355,8 @@ const AssistentePage = () => {
     }
 
     setBusy(true);
+    // pedido de fatura com a unidade na frase: vai direto, sem passar pela IA (22/12/2026)
+    if (await ehPedidoDeFatura(text)) { run('pedido', text); return; }
     const it = await interpretar(text);
     setBusy(false);
     if (it) {
@@ -340,6 +378,12 @@ const AssistentePage = () => {
           push({ role: 'bot', type: 'text', text: 'Pelo seu perfil eu consigo **consultar** processos e requisições, mas não alterar dados. Para um caso novo, abra uma requisição; para corrigir um processo, fale com o analista responsável.' });
           push(botaoNovaRequisicao);
           return;
+        case 'fatura': {
+          const pedido = montarPedido(it, text);
+          if (await ehPedidoDeFatura(pedido)) { run('pedido', pedido); return; }
+          push({ role: 'bot', type: 'text', text: 'De qual **unidade consumidora** (número) e de quais **meses** você precisa da fatura?' });
+          return;
+        }
         case 'consulta_processo':
           if (it.numero) { run('processo', it.numero); return; }
           break;
@@ -404,7 +448,7 @@ const AssistentePage = () => {
 
       <div className="asst-msgs" ref={scrollRef}>
         {msgs.map((m) => (
-          <Bubble key={m.id} m={m} onChip={onChip} onOpcao={(t) => submit(t)} navigate={navigate} />
+          <Bubble key={m.id} m={m} onChip={onChip} onOpcao={(t) => submit(t)} navigate={navigate} onResponder={responderPedido} />
         ))}
         {busy && (
           <div className="asst-row">
@@ -439,7 +483,7 @@ const AssistentePage = () => {
   );
 };
 
-function Bubble({ m, onChip, onOpcao, navigate }) {
+function Bubble({ m, onChip, onOpcao, navigate, onResponder }) {
   if (m.role === 'me') {
     return (
       <div className="asst-row me">
@@ -476,7 +520,7 @@ function Bubble({ m, onChip, onOpcao, navigate }) {
         {m.type === 'cliente' && <ClienteCard d={m.data} />}
         {m.type === 'tempo' && <TempoCard d={m.data} />}
         {m.type === 'lista' && <ListaCard d={m.data} />}
-        {m.type === 'pedido' && <PedidoCard d={m.data} />}
+        {m.type === 'pedido' && <PedidoCard d={m.data} onResponder={(resp) => onResponder(m.id, m.data.id, resp)} />}
       </div>
     </div>
   );
@@ -618,22 +662,6 @@ function baixarExcel(d) {
   XLSX.writeFile(wb, nome);
 }
 
-// 1ª tabela markdown do resultado (a prévia; o Excel traz todas as abas).
-function tabelaMD(txt) {
-  let titulo = '', header = null; const rows = [];
-  for (const ln of String(txt || '').split('\n')) {
-    const t = ln.trim();
-    if (!t) continue;
-    if (t.startsWith('### ')) { if (header) break; continue; }
-    if (t.startsWith('|')) {
-      const cells = t.replace(/^\||\|$/g, '').split('|').map((x) => x.trim());
-      if (cells.every((c) => /^:?-{2,}:?$/.test(c))) continue;
-      if (!header) header = cells; else rows.push(cells);
-    } else if (!titulo && !header) titulo = t;
-  }
-  return { titulo, header, rows };
-}
-
 async function baixarPedido(id, formato, ext) {
   try {
     const resp = await api.get(`/solicitacoes/${id}/export`, { params: { formato }, responseType: 'blob' });
@@ -644,30 +672,64 @@ async function baixarPedido(id, formato, ext) {
   } catch { /* sem tabela p/ este formato */ }
 }
 
-function PedidoCard({ d }) {
+// Perguntas que faltam para concluir o pedido: opções clicáveis e/ou texto.
+function PerguntasPedido({ id, perguntas, onResponder }) {
+  const [resp, setResp] = useState({});
+  const [enviando, setEnviando] = useState(false);
+  const lista = perguntas?.perguntas || [];
+  if (!lista.length) return <MD text={`Para montar o pedido **#${id}** preciso de um detalhe: escreva de novo com mais informações.`} />;
+  const enviar = async () => {
+    setEnviando(true);
+    await onResponder(lista.map((_, i) => String(resp[i] || '').trim()));
+    setEnviando(false);
+  };
+  return (
+    <>
+      <MD text={`Para concluir o pedido **#${id}** preciso saber:`} />
+      {lista.map((p, i) => (
+        <div key={i} style={{ marginTop: 10 }}>
+          <b>{p.texto}</b>
+          <div className="asst-chips">
+            {(p.opcoes || []).map((o) => (
+              <button key={o} type="button" className="asst-chip" style={resp[i] === o ? { background: 'rgba(93,200,255,.3)' } : undefined}
+                onClick={() => setResp((r) => ({ ...r, [i]: o }))}>{o}</button>
+            ))}
+          </div>
+          {(p.permite_texto || !(p.opcoes || []).length) && (
+            <input className="asst-resp" placeholder="Escreva sua resposta…" value={(p.opcoes || []).includes(resp[i]) ? '' : (resp[i] || '')}
+              onChange={(e) => setResp((r) => ({ ...r, [i]: e.target.value }))} />
+          )}
+        </div>
+      ))}
+      <div className="asst-chips">
+        <button type="button" className="asst-chip" disabled={enviando || lista.some((_, i) => !String(resp[i] || '').trim())} onClick={enviar}>
+          <Send size={14} /> Enviar resposta
+        </button>
+      </div>
+    </>
+  );
+}
+
+function PedidoCard({ d, onResponder }) {
   const pronto = d.status === 'executado';
   const res = String(d.resultado || '');
   if (!pronto) {
     if (d.status === 'erro' || /^requer /i.test(res)) {
-      return <MD text={`Não consegui montar esse relatório sozinho (pedido **#${d.id}**). A equipe foi avisada e vai te responder por aqui.`} />;
+      return <MD text={`Não consegui concluir esse pedido sozinho (pedido **#${d.id}**). A equipe foi avisada e vai te responder por aqui.`} />;
     }
-    if (d.status === 'preciso_confirmar') {
-      let pergs = [];
-      try { pergs = JSON.parse(d.perguntas || '[]'); } catch { /* */ }
-      const lista = pergs.map((p) => (typeof p === 'string' ? p : p?.pergunta || '')).filter(Boolean);
-      return <MD text={`Para montar o pedido **#${d.id}** preciso saber: ${lista.join(' · ') || 'um detalhe — escreva de novo com mais informações'}.`} />;
-    }
+    if (d.status === 'preciso_confirmar') return <PerguntasPedido id={d.id} perguntas={d.perguntas} onResponder={onResponder} />;
     return (
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
         <Loader2 size={15} className="asst-spin" />
-        <MD text={d.demorou ? `Seu pedido **#${d.id}** está demorando mais que o normal — ele continua na fila.` : `Preparando seu relatório (pedido **#${d.id}**)…`} />
+        <MD text={d.demorou ? `Seu pedido **#${d.id}** está demorando mais que o normal — ele continua na fila.` : `Buscando o que você pediu (pedido **#${d.id}**)…`} />
       </div>
     );
   }
   const tab = tabelaMD(res);
   const temTabela = tab.header && tab.rows.length > 0;
-  const prev = tab.rows.slice(0, 8);
-  const resumo = (tab.titulo || '').replace(/^📊\s*/, '') || (res.split('\n')[0] || '').slice(0, 300);
+  const ehFatura = !!faturasDoResultado(res);
+  const prev = tab.rows.slice(0, ehFatura ? 24 : 8); // fatura: todos os PDFs à vista
+  const resumo = (tab.titulo || '').replace(/^[📊🧾]\s*/u, '') || (res.split('\n')[0] || '').slice(0, 300);
   return (
     <>
       <MD text={resumo} />
@@ -677,7 +739,7 @@ function PedidoCard({ d }) {
             <table className="asst-tbl">
               <tbody>
                 <tr>{tab.header.slice(0, 6).map((h, i) => <th key={i}>{h}</th>)}</tr>
-                {prev.map((r, i) => <tr key={i}>{r.slice(0, 6).map((c, j) => <td key={j}>{c}</td>)}</tr>)}
+                {prev.map((r, i) => <tr key={i}>{r.slice(0, 6).map((c, j) => <td key={j}><CelulaTexto v={c} /></td>)}</tr>)}
                 {tab.rows.length > prev.length && <tr><td colSpan={6} style={{ opacity: 0.7 }}>… e mais {tab.rows.length - prev.length} no Excel</td></tr>}
               </tbody>
             </table>
@@ -830,6 +892,7 @@ const STYLE = `
 .asst-snd{width:40px;height:40px;flex:0 0 40px;align-self:flex-end;border-radius:50%;border:none;background:linear-gradient(135deg,#5CC8FF,#2DD4BF);color:#06212a;
   display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 4px 14px rgba(45,212,191,.3)}
 .asst-snd:disabled{opacity:.45;cursor:default;box-shadow:none}
+.asst-resp{width:100%;margin-top:8px;background:#0b1a2a;border:1px solid rgba(255,255,255,.14);border-radius:8px;padding:8px 10px;color:#eaf2fb;font-size:13px;outline:none}
 .asst-spin{animation:asstspin .9s linear infinite}@keyframes asstspin{to{transform:rotate(360deg)}}
 @media(max-width:640px){.asst{height:calc(100vh - 60px);border-radius:0;border-left:none;border-right:none}.asst-row{max-width:95%}}
 `;

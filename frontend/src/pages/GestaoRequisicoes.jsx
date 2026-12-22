@@ -1,5 +1,6 @@
 ﻿import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { Link } from 'react-router-dom';
+import { avisarErro } from '../lib/avisarErro.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { DndContext, PointerSensor, useSensor, useSensors, useDraggable, useDroppable } from '@dnd-kit/core';
 import { getAllRequisicoes, atualizarRequisicaoCompleta, getDashboardStatsBI, movimentarProcesso } from '../services/requisicaoService';
@@ -219,7 +220,7 @@ const GestaoRequisicoes = () => {
   const [defSimples, setDefSimples] = useState('');
   const [defDobro, setDefDobro] = useState('');
   const [defDataDobro, setDefDataDobro] = useState('');
-  useEffect(() => { (async () => { try { setEtapas(await getEtapas()); setEtapaSubMap(await getEtapaSubMap()); } catch {} })(); }, []);
+  useEffect(() => { (async () => { try { setEtapas(await getEtapas()); setEtapaSubMap(await getEtapaSubMap()); } catch (e) { avisarErro('Não consegui carregar as etapas.', e); } })(); }, []);
 
   const carregarDados = async () => {
     try {
@@ -266,7 +267,7 @@ const GestaoRequisicoes = () => {
           rejeitado: Number(sc.rejeitado || 0),
         });
         setTotalRequisicoes(Number(stats?.total_requisicoes || 0));
-      } catch {}
+      } catch (e) { avisarErro('Não consegui carregar os totais.', e); }
     })();
   }, []);
 
@@ -320,7 +321,9 @@ const GestaoRequisicoes = () => {
             if (extra?.sub_etapa) fd.append('sub_etapa', extra.sub_etapa);
             fd.append('comentario', comentario || 'Destino definido na aprovação');
             await movimentarProcesso(processoId, fd);
-          } catch {}
+          } catch (e) {
+            avisarErro(`Requisição #${id} aprovada, mas o processo NÃO foi movido para a etapa escolhida. Mova pelo Controle de Processos.`, e);
+          }
         }, 300);
       }
       carregarDados();

@@ -1,5 +1,6 @@
 // src/components/Sidebar.jsx
 import React, { useEffect, useRef, useState, useCallback } from 'react';
+import { usePolling } from '../hooks/usePolling.js';
 import { Bell } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { getUnreadCount, connectAlertasSSE } from '../services/alertaService';
@@ -8,7 +9,6 @@ export default function Sidebar() {
   const [unread, setUnread] = useState(0);
   const navigate = useNavigate();
   const esRef = useRef(null);
-  const pollRef = useRef(null);
 
   const safeSetUnread = useCallback((valOrFn) => {
     setUnread((prev) => {
@@ -31,11 +31,8 @@ export default function Sidebar() {
   // Polling de segurança (fallback)
   useEffect(() => {
     loadUnread(); // carga inicial
-    pollRef.current = setInterval(loadUnread, 30_000);
-    return () => {
-      if (pollRef.current) clearInterval(pollRef.current);
-    };
   }, [loadUnread]);
+  usePolling(loadUnread, 30_000);
 
   // Util: tenta extrair "unread" de diferentes formatos de payload
   const parseUnread = (raw) => {

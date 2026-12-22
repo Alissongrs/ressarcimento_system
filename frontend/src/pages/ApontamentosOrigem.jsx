@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { avisarErro } from '../lib/avisarErro.js';
 import apiClient from '../services/apiClient';
 import CatalogoFichasModal from '../components/CatalogoFichasModal';
 import { fichaTooltip } from '../data/fichasCatalogo';
@@ -39,8 +40,8 @@ export default function ApontamentosOrigem() {
   const [veredito, setVeredito] = useState('');
 
   useEffect(() => {
-    apiClient.get('/api/v1/desvio/origem/resumo').then((r) => setResumo(r.data)).catch(() => {});
-    apiClient.get('/api/v1/desvio/origem/empresas').then((r) => setEmpresas(r.data || [])).catch(() => {});
+    apiClient.get('/api/v1/desvio/origem/resumo').then((r) => setResumo(r.data)).catch((e) => avisarErro('Não consegui carregar o resumo.', e));
+    apiClient.get('/api/v1/desvio/origem/empresas').then((r) => setEmpresas(r.data || [])).catch((e) => avisarErro('Não consegui carregar as empresas.', e));
   }, []);
 
   useEffect(() => {

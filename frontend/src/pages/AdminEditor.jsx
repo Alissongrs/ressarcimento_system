@@ -1,6 +1,7 @@
 ﻿// src/pages/AdminEditor.jsx
 
 import React, { useEffect, useState, useRef } from 'react';
+import { avisarErro } from '../lib/avisarErro.js';
 
 import { saveProcessoFull, getNextProcessID } from '../services/adminEditorService';
 
@@ -350,11 +351,16 @@ const normalizeDateInput = (s) => {
 
       const defFromProc = data?.deferimento ? normalizeDef(data.deferimento) : null;
 
+      // Bloco que não carregou aparece vazio: a pessoa precisa saber antes de salvar por cima.
+      const semBloco = (qual) => (e) => {
+        if (e?.response?.status !== 404) avisarErro(`Não consegui carregar ${qual}: aparece vazio na tela. Recarregue antes de salvar.`, e);
+        return null;
+      };
       const [h, fluxoSaved, fatSaved, defSaved, planRows] = await Promise.all([
         getHistoricoById(idStr),
-        getFluxoRessarcimento(idStr).catch(() => null),
-        getFaturamento(idStr).catch(() => null),
-        getDeferimentoByProcesso(idStr).catch(() => null),
+        getFluxoRessarcimento(idStr).catch(semBloco('o fluxo de ressarcimento')),
+        getFaturamento(idStr).catch(semBloco('o faturamento')),
+        getDeferimentoByProcesso(idStr).catch(semBloco('o deferimento')),
         listPlanilha({ q: idStr, limit: 1 }).catch(() => []),
       ]);
 

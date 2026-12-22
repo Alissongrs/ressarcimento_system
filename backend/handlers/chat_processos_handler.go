@@ -92,30 +92,38 @@ func ChatProcessosHandler(c *gin.Context) {
 	ctx, cancel := context.WithTimeout(c.Request.Context(), 60*time.Second)
 	defer cancel()
 
-	dbCtx, ctxData := buildProcessosContext(req.Question)
-	sysPrompt := processoChatSystemPrompt + "\n\n" + dbCtx
-	// a SURE sempre chama a pessoa pelo PRIMEIRO nome
-	if _, uname := usuarioIA(c); primeiroNome(uname) != "" {
-		sysPrompt += fmt.Sprintf("\n\nVocê está conversando com %s. O primeiro nome dela é \"%s\": use-o com moderação (no máximo uma vez a cada 3 ou 4 respostas, como numa conversa de verdade) e NUNCA comece a resposta pelo nome — comece direto pelo assunto.",
-			uname, primeiroNome(uname))
-	}
-
+	sysPrompt, ctxData := promptChatProcessos(c, req.Question)
 	answer, err := callAisureOpenAI(ctx, req.History, req.Question, "", sysPrompt)
 	if err != nil {
 		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "IA indisponível: " + err.Error()})
 		return
 	}
 
+	registrarChatLog(c, req.Question, answer)
+	c.JSON(http.StatusOK, processoChatResponse{Answer: answer, Context: ctxData})
+}
+
+// promptChatProcessos monta as instruções + os dados do banco para a pergunta (chat com e sem streaming).
+func promptChatProcessos(c *gin.Context, pergunta string) (string, map[string]any) {
+	dbCtx, ctxData := buildProcessosContext(pergunta)
+	sysPrompt := processoChatSystemPrompt + "\n\n" + dbCtx
+	// a SURE sempre chama a pessoa pelo PRIMEIRO nome
+	if _, uname := usuarioIA(c); primeiroNome(uname) != "" {
+		sysPrompt += fmt.Sprintf("\n\nVocê está conversando com %s. O primeiro nome dela é \"%s\": use-o com moderação (no máximo uma vez a cada 3 ou 4 respostas, como numa conversa de verdade) e NUNCA comece a resposta pelo nome — comece direto pelo assunto.",
+			uname, primeiroNome(uname))
+	}
+	return sysPrompt, ctxData
+}
+
+func registrarChatLog(c *gin.Context, pergunta, answer string) {
 	if v, ok := c.Get("userID"); ok {
 		if uid, ok2 := v.(int64); ok2 && uid > 0 {
 			_, _ = execGorm(database.GormDB_App,
 				`INSERT INTO AI_CHAT_LOG (user_id, question, answer, sources, model) VALUES (?,?,?,?,?)`,
-				uid, req.Question, answer, "[]", aisureOpenAIModel(),
+				uid, pergunta, answer, "[]", aisureOpenAIModel(),
 			)
 		}
 	}
-
-	c.JSON(http.StatusOK, processoChatResponse{Answer: answer, Context: ctxData})
 }
 
 // ── Detector de intenção ─────────────────────────────────────────────────────

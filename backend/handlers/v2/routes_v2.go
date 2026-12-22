@@ -58,6 +58,7 @@ func RegisterReadRoutes(g *gin.RouterGroup) {
 	g.GET("/dimensoes", GetDimensoes)
 
 	g.GET("/processos", ListProcessos)
+	g.GET("/processos/resumo", ResumoProcessos)             // cartões e contagem das abas
 	g.GET("/divergencias/status", ListarDivergenciasStatus) // status × histórico (admin)
 	g.GET("/rotinas/saude", RotinasSaude)                   // saúde das rotinas (admin)
 	g.GET("/rotinas/saude/execucoes", RotinasSaudeExecucoes)

@@ -1,5 +1,7 @@
 ﻿// src/App.jsx — clean, UTF-8, routes and menus fixed
 import React, { useEffect, useState, useRef, lazy, Suspense } from 'react';
+import { registrarFalha } from './lib/avisarErro.js';
+import { usePolling } from './hooks/usePolling.js';
 import {
   BrowserRouter as Router,
   Routes,
@@ -356,7 +358,6 @@ function App() {
   // Mail polling
   const [mailUnread, setMailUnread] = useState(0);
   const lastMailUnreadRef = useRef(0);
-  const mailTimerRef = useRef(null);
   const mailPollRef = useRef(null);
 
   useEffect(() => {
@@ -369,7 +370,6 @@ function App() {
 
   const gestorVencShownRef = useRef(false);
   const esRef = useRef(null);
-  const timerRef = useRef(null);
 
   useEffect(() => {
     // cleanup on logout
@@ -377,11 +377,9 @@ function App() {
       setUnread(0);
       setMailUnread(0);
       lastMailUnreadRef.current = 0;
-      if (mailTimerRef.current) clearInterval(mailTimerRef.current);
       try {
         esRef.current?.close();
       } catch {}
-      if (timerRef.current) clearInterval(timerRef.current);
       setOpenGestorVenc(false);
       return;
     }
@@ -483,19 +481,26 @@ function App() {
       } catch {}
     });
 
-    // fallback polling se o SSE fechar
-    timerRef.current = setInterval(async () => {
-      if (es.readyState === EventSource.CLOSED) setUnread(await getUnreadCount());
-    }, 30000);
-
     return () => {
       try {
         es.close();
       } catch {}
       esRef.current = null;
-      if (timerRef.current) clearInterval(timerRef.current);
     };
   }, [user]);
+
+  // reserva: só consulta se a conexão ao vivo tiver caído
+  usePolling(async () => {
+    if (esRef.current?.readyState === EventSource.CLOSED) setUnread(await getUnreadCount());
+  }, 30000, { ativo: !!user });
+  usePolling(() => mailPollRef.current?.(), 60000, { ativo: !!user && (role === 'admin' || role === 'gestor') });
+
+  // avisos de falha vindos de qualquer tela (lib/avisarErro.js)
+  useEffect(() => {
+    const onAviso = (ev) => setToast({ open: true, type: ev.detail?.type || 'error', text: ev.detail?.text || '', position: 'bottom-right' });
+    window.addEventListener('app:aviso', onAviso);
+    return () => window.removeEventListener('app:aviso', onAviso);
+  }, []);
 
   useEffect(() => {
     if (!user) return;
@@ -556,14 +561,13 @@ function App() {
         }
 
         lastMailUnreadRef.current = unreadCount;
-      } catch {
-        // ignore polling errors
+      } catch (e) {
+        registrarFalha('e-mail: contagem de não lidos', e); // tenta de novo no próximo minuto
       }
     };
 
     mailPollRef.current = poll;
     poll();
-    mailTimerRef.current = setInterval(poll, 60000);
 
     const onUnreadRefresh = () => {
       if (mailPollRef.current) mailPollRef.current();
@@ -579,7 +583,7 @@ function App() {
 
     return () => {
       stopped = true;
-      if (mailTimerRef.current) clearInterval(mailTimerRef.current);
+      mailPollRef.current = null;
       window.removeEventListener('mail-unread-refresh', onUnreadRefresh);
       window.removeEventListener('mail-unread-set', onUnreadSet);
     };
@@ -1400,6 +1404,7 @@ function App() {
           type={toast.type}
           message={toast.text}
           position={toast.position || 'bottom-right'}
+          timeout={toast.type === 'error' ? 8000 : 3000}
           onClose={() =>
             setToast((t) => ({
               ...t,

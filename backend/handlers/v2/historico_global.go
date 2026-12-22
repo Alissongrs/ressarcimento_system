@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"ressarcimento-backend/leituras"
 	"strings"
+	"time"
 
 	"github.com/gin-gonic/gin"
 )
@@ -65,8 +66,8 @@ func GetHistoricoGlobal(c *gin.Context) {
 	}
 	if q := strings.TrimSpace(c.Query("q")); q != "" {
 		like := "%" + q + "%"
-		where = append(where, "(p.cliente LIKE ? OR p.uc LIKE ? OR m.comentario LIKE ?)")
-		args = append(args, like, like, like)
+		where = append(where, "(p.cliente LIKE ? OR p.uc LIKE ? OR m.comentario LIKE ? OR p.codigo_publico LIKE ? OR p.concessionaria LIKE ? OR u.nome_usuario LIKE ?)")
+		args = append(args, like, like, like, like, like, like)
 	}
 	// Filtro por lista de processos (?processos=1,2,3) — usado pelo export com histórico
 	// no Controle de Processos v2. Já traduz CSV → IN(?,?,...).
@@ -82,7 +83,45 @@ func GetHistoricoGlobal(c *gin.Context) {
 		}
 	}
 
+	// filtros da tela Histórico: texto parcial pelos nomes e período
+	for param, col := range map[string]string{"instancia_nome": "i.nome", "etapa_nome": "e.nome", "status_nome": "s.nome", "processo": "CONCAT(m.id_processo, ' ', COALESCE(p.codigo_publico,''))"} {
+		if v := strings.TrimSpace(c.Query(param)); v != "" {
+			where = append(where, col+" LIKE ?")
+			args = append(args, "%"+v+"%")
+		}
+	}
+	for param, cond := range map[string]string{"ini": "m.data_movimentacao >= ?", "fim": "m.data_movimentacao < DATE_ADD(?, INTERVAL 1 DAY)"} {
+		if v := strings.TrimSpace(c.Query(param)); v != "" {
+			if _, err := time.Parse("2006-01-02", v); err != nil {
+				apiError(c, http.StatusBadRequest, "VALOR_INVALIDO", param+" deve ser AAAA-MM-DD", nil)
+				return
+			}
+			where = append(where, cond)
+			args = append(args, v)
+		}
+	}
+
 	whereSQL := strings.Join(where, " AND ")
+	const de = `
+FROM FT_HISTORICO_MOVIMENTACOES m
+LEFT JOIN FT_PROCESSOS         p ON p.id_processo  = m.id_processo
+LEFT JOIN DM_INSTANCIAS        i ON i.id_instancia = m.id_instancia_nova
+LEFT JOIN DM_ETAPAS            e ON e.id_etapa     = m.id_etapa_nova
+LEFT JOIN DM_STATUS_PROCESSO   s ON s.id_status    = m.id_status_novo
+LEFT JOIN DM_STATUS_APROVACAO  a ON a.id_aprovacao = m.id_aprovacao_nova
+LEFT JOIN DM_USUARIO           u ON u.id_usuario   = m.id_usuario_gestor
+WHERE `
+
+	// ?page= → uma página por vez, com o total de verdade; sem page, o comportamento de sempre (export)
+	page, total := queryInt(c, "page"), -1
+	if page > 0 {
+		if err := db.QueryRowContext(c.Request.Context(), "SELECT COUNT(*)"+de+whereSQL, args...).Scan(&total); err != nil {
+			apiError(c, http.StatusInternalServerError, "DB_ERR", "count: "+err.Error(), nil)
+			return
+		}
+	} else {
+		page = 1
+	}
 
 	query := `
 SELECT
@@ -103,19 +142,11 @@ SELECT
     COALESCE(m.mail_graph_message_id,'') AS mail_graph_message_id,
     m.id_usuario_gestor,
     COALESCE(u.nome_usuario, '')       AS usuario_nome,
-    m.data_movimentacao
-FROM FT_HISTORICO_MOVIMENTACOES m
-LEFT JOIN FT_PROCESSOS         p ON p.id_processo  = m.id_processo
-LEFT JOIN DM_INSTANCIAS        i ON i.id_instancia = m.id_instancia_nova
-LEFT JOIN DM_ETAPAS            e ON e.id_etapa     = m.id_etapa_nova
-LEFT JOIN DM_STATUS_PROCESSO   s ON s.id_status    = m.id_status_novo
-LEFT JOIN DM_STATUS_APROVACAO  a ON a.id_aprovacao = m.id_aprovacao_nova
-LEFT JOIN DM_USUARIO           u ON u.id_usuario   = m.id_usuario_gestor
-WHERE ` + whereSQL + `
+    m.data_movimentacao` + de + whereSQL + `
 ORDER BY m.data_movimentacao DESC, m.id_historico DESC
-LIMIT ?`
+LIMIT ? OFFSET ?`
 
-	args = append(args, limit)
+	args = append(args, limit, (page-1)*limit)
 
 	rows, err := db.QueryContext(c.Request.Context(), query, args...)
 	if err != nil {
@@ -189,8 +220,11 @@ LIMIT ?`
 		leituras.Registrar("GetHistoricoGlobal", err)
 	}
 
+	if total < 0 {
+		total = len(items)
+	}
 	c.JSON(http.StatusOK, gin.H{
-		"total": len(items),
+		"total": total,
 		"items": items,
 	})
 }

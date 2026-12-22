@@ -1,6 +1,7 @@
 ﻿// src/services/requisicaoService.js (cleaned)
 
 import api, { withAuthToken } from './apiClient';
+import { avisarErro } from '../lib/avisarErro.js';
 import { normalizeCreditoValue } from '../utils/brl';
 
 // ======================= Auth & usuario =======================
@@ -697,6 +698,12 @@ export const comentarProcesso = async (id, { comentario = '', canais = [] } = {}
   return (await api.post(`/processos/${id}/comentar`, payload)).data;
 };
 
+// Sem isto, "o servidor caiu" aparecia na tela como "0 faturas". 404 = não há fatura, não é falha.
+function avisarSeNinguemRespondeu(falhas, tentativas) {
+  const real = falhas.find((e) => e?.response?.status !== 404);
+  if (real && falhas.length >= tentativas) avisarErro('Não consegui consultar as faturas. O resultado vazio não quer dizer que não existam.', real);
+}
+
 // ======================= NOVO: helpers por id_uc (Faturas_Implantadas) =======================
 
 /**
@@ -704,6 +711,7 @@ export const comentarProcesso = async (id, { comentario = '', canais = [] } = {}
  */
 export async function contarFaturasPorIdUc(idUc) {
   if (!idUc) return 0;
+  const falhas = [];
 
   // 1) Tenta endpoints de contagem
   const countCandidates = [
@@ -718,7 +726,7 @@ export async function contarFaturasPorIdUc(idUc) {
         const n = Number(data?.count ?? data?.qtde ?? data?.qtd ?? data);
         if (Number.isFinite(n)) return n;
       }
-    } catch {}
+    } catch (e) { falhas.push(e); }
   }
 
   // 2) Fallback: lista e conta
@@ -738,9 +746,10 @@ export async function contarFaturasPorIdUc(idUc) {
         return data.links_faturas_detalhes.length;
       if (Array.isArray(data?.links_faturas)) return data.links_faturas.length;
       if (Array.isArray(data)) return data.length;
-    } catch {}
+    } catch (e) { falhas.push(e); }
   }
 
+  avisarSeNinguemRespondeu(falhas, countCandidates.length + listCandidates.length);
   return 0;
 }
 
@@ -754,6 +763,7 @@ export async function buscarFaturasPorIdUcMeses(
   idConcess = '',
 ) {
   if (!idUc) return { faturas: [] };
+  const falhas = [];
 
   const id = String(idUc);
   const emp = String(idEmpresa || '').trim();
@@ -818,7 +828,7 @@ export async function buscarFaturasPorIdUcMeses(
       if (Array.isArray(data?.faturas))
         return { faturas: filterByIds(data.faturas) };
       if (Array.isArray(data)) return { faturas: filterByIds(data) };
-    } catch {}
+    } catch (e) { falhas.push(e); }
   }
 
   const fallbackByUnidade = (() => {
@@ -856,9 +866,10 @@ export async function buscarFaturasPorIdUcMeses(
           faturas: [{ link: data.link ?? '', mes_ref: data.mes_ref ?? '' }],
         };
       }
-    } catch {}
+    } catch (e) { falhas.push(e); }
   }
 
+  avisarSeNinguemRespondeu(falhas, strictCandidates.length + fallbackByUnidade.length);
   return { faturas: [] };
 }
 
@@ -872,6 +883,7 @@ export async function listarTodasFaturasPorIdUc(
 ) {
   const id = String(idUc || '').trim();
   if (!id) return { faturas: [] };
+  const falhas = [];
   const params = { id_uc: id };
   const emp = String(idEmpresa || '').trim();
   const conc = String(idConcess || '').trim();
@@ -917,8 +929,9 @@ export async function listarTodasFaturasPorIdUc(
         }
       }
       return { faturas: out };
-    } catch {}
+    } catch (e) { falhas.push(e); }
   }
+  avisarSeNinguemRespondeu(falhas, candidates.length);
   return { faturas: [] };
 }
 

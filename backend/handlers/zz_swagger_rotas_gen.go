@@ -131,6 +131,16 @@ func swaggerRotaGet_api_v1_solicitacoes_sou_aprovador() {}
 // @Router /api/v1/solicitacoes/paradas [get]
 func swaggerRotaGet_api_v1_solicitacoes_paradas() {}
 
+// @Summary Stream solicitacoes
+// @Description Qualquer usuário autenticado. Handler: handlers.StreamSolicitacoes.
+// @Tags Solicitações
+// @Produce json
+// @Security BearerAuth
+// @Success 200 {object} map[string]interface{}
+// @Failure 401 {object} map[string]string
+// @Router /api/v1/solicitacoes/stream [get]
+func swaggerRotaGet_api_v1_solicitacoes_stream() {}
+
 // @Summary Listar solicitacoes
 // @Description Qualquer usuário autenticado. Handler: handlers.ListarSolicitacoes.
 // @Tags Solicitações
@@ -2295,6 +2305,18 @@ func swaggerRotaPost_api_v1_chat_extract_pdf() {}
 // @Router /api/v1/chat/processos [post]
 func swaggerRotaPost_api_v1_chat_processos() {}
 
+// @Summary Chat processos stream handler
+// @Description Qualquer usuário autenticado. Handler: handlers.ChatProcessosStreamHandler.
+// @Tags Chat
+// @Accept json
+// @Produce json
+// @Param body body object false "Corpo da requisição (JSON)"
+// @Security BearerAuth
+// @Success 200 {object} map[string]interface{}
+// @Failure 401 {object} map[string]string
+// @Router /api/v1/chat/processos/stream [post]
+func swaggerRotaPost_api_v1_chat_processos_stream() {}
+
 // @Summary Chat processos contexto handler
 // @Description Qualquer usuário autenticado. Handler: handlers.ChatProcessosContextoHandler.
 // @Tags Chat
@@ -3201,6 +3223,16 @@ func swaggerRotaGet_api_v2_dimensoes() {}
 // @Failure 401 {object} map[string]string
 // @Router /api/v2/processos [get]
 func swaggerRotaGet_api_v2_processos() {}
+
+// @Summary Resumo processos
+// @Description Qualquer usuário autenticado. Handler: v2.ResumoProcessos.
+// @Tags v2 · Processos
+// @Produce json
+// @Security BearerAuth
+// @Success 200 {object} map[string]interface{}
+// @Failure 401 {object} map[string]string
+// @Router /api/v2/processos/resumo [get]
+func swaggerRotaGet_api_v2_processos_resumo() {}
 
 // @Summary Admin
 // @Description Qualquer usuário autenticado. Handler: v2.admin.

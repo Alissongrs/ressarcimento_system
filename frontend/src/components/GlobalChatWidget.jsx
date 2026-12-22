@@ -4,7 +4,7 @@
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { RE_NOVA_TAREFA, atalhoDaFrase, montarPedidoIA, pedidoDaResposta, respostaParaExportar } from '../lib/chatRoteamento.js';
+import { RE_FALA_DE_FATURA, RE_NOVA_TAREFA, atalhoDaFrase, montarPedidoIA, pedidoDaResposta, respostaParaExportar } from '../lib/chatRoteamento.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import {
   AudioLines,
@@ -32,6 +32,11 @@ import {
 import api from '../services/apiClient.js';
 import { sanitizeChat } from '../utils/safeHtml.js';
 import { respostaParaExcel } from '../utils/respostaParaExcel.js';
+import { ouvirPedidos } from '../services/pedidosAoVivo.js';
+import { perguntarAoVivo } from '../services/chatStream.js';
+import { usePolling } from '../hooks/usePolling.js';
+import { textoDasFaturas } from '../lib/tabelaMD.js';
+import { CelulaTexto } from './chat/CelulaTexto.jsx';
 import CobrancaLoteModal from './CobrancaLoteModal.jsx';
 import { ChartToggle } from './chat/ChatGraficos.jsx';
 import { ProgressoPedido } from './chat/ProgressoPedido.jsx';
@@ -52,6 +57,8 @@ const CHAT_HIST_KEY = 'sure_chat_hist';
 function renderMarkdown(text) {
   if (!text) return '';
   return text
+    // Link [texto](https://…) — só http(s); o HTML final passa pelo sanitizeChat
+    .replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s"'<>)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer" style="color:var(--accent);font-weight:600">$1</a>')
     // Negrito
     .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
     // Itálico
@@ -333,7 +340,7 @@ export default function GlobalChatWidget() {
   useEffect(() => {
     if (!(voiceOn || convMode) || !messages.length) return;
     const last = messages[messages.length - 1];
-    if (last && last.role === 'assistant' && last.id !== lastSpokenRef.current) {
+    if (last && last.role === 'assistant' && !last.escrevendo && last.id !== lastSpokenRef.current) {
       lastSpokenRef.current = last.id;
       speak(last.content);
     }
@@ -535,7 +542,9 @@ export default function GlobalChatWidget() {
           setMessages((prev) => [...prev, {
             id: Date.now() + Math.random(),
             role: s.status === 'erro' ? 'error' : 'assistant',
-            content: `${ic} **Seu pedido #${s.id} ficou pronto.** Abra a aba **#${s.id}** acima para ver, baixar o Excel e aprovar/rejeitar.`,
+            content: (s.status === 'executado' && textoDasFaturas(s.resultado)) // fatura: os PDFs vêm no próprio aviso
+              ? `${textoDasFaturas(s.resultado)}\n\n_Pedido #${s.id}: na aba acima você baixa em Excel e avalia._`
+              : `${ic} **Seu pedido #${s.id} ficou pronto.** Abra a aba **#${s.id}** acima para ver, baixar o Excel e aprovar/rejeitar.`,
           }]);
         });
         pend.forEach((s) => seen.add(s.id));
@@ -573,11 +582,10 @@ export default function GlobalChatWidget() {
   }, []);
 
   useEffect(() => {
-    let stop = false;
     carregarMinhas();
-    const t = setInterval(() => { if (!stop) carregarMinhas(); }, 25000);
-    return () => { stop = true; clearInterval(t); };
+    return ouvirPedidos((ev) => { if (ev.id !== null) carregarMinhas(); }); // o servidor avisa na hora
   }, [carregarMinhas]);
+  usePolling(carregarMinhas, 60000); // reserva, só com a aba visível
 
   // Se a aba ativa for um pedido que não existe mais (ex.: excluído), volta p/ a
   // Conversa. Pedidos JÁ avaliados continuam acessíveis (pela aba Histórico), então
@@ -612,7 +620,7 @@ export default function GlobalChatWidget() {
   useEffect(() => {
     if (!chatLoadedRef.current) return;
     messages.forEach((m) => {
-      if ((m.role !== 'user' && m.role !== 'assistant') || logadosRef.current.has(m.id)) return;
+      if (m.escrevendo || (m.role !== 'user' && m.role !== 'assistant') || logadosRef.current.has(m.id)) return;
       logadosRef.current.add(m.id);
       const conteudo = String(m.content || '').trim();
       if (!conteudo) return;
@@ -704,7 +712,7 @@ export default function GlobalChatWidget() {
   }, []);
   useEffect(() => {
     if (!chatLoadedRef.current) return; // não sobrescreve antes de carregar
-    const slim = messages.slice(-120).map((m) => ({ id: m.id, role: m.role, content: m.content }));
+    const slim = messages.filter((m) => !m.escrevendo).slice(-120).map((m) => ({ id: m.id, role: m.role, content: m.content }));
     try { localStorage.setItem(CHAT_HIST_KEY, JSON.stringify(slim)); } catch { /* ignore */ }
     clearTimeout(chatSaveTimer.current);
     chatSaveTimer.current = setTimeout(() => {
@@ -722,6 +730,31 @@ export default function GlobalChatWidget() {
 
     const addMsg = (role, content) =>
       setMessages((prev) => [...prev, { id: Date.now() + Math.random(), role, content }]);
+
+    // registra o pedido (e o anexo, se houver) e avisa como ele segue
+    const enviarPedidoSistema = async (texto) => {
+    try {
+      const { data } = await api.post('/solicitacoes', { mensagem: texto });
+      const sid = data?.id;
+      if (sid && anexoPendente) {
+        try {
+          const fd = new FormData();
+          fd.append('arquivo', anexoPendente);
+          await api.post(`/solicitacoes/${sid}/anexo`, fd, { headers: { 'Content-Type': 'multipart/form-data' } });
+        } catch { addMsg('error', 'Pedido criado, mas o anexo falhou (arquivo muito grande?).'); }
+      }
+      const vocativo = primeiroNomeUser ? `, ${primeiroNomeUser}` : '';
+      if (data?.precisa_aprovacao === false) {
+        // consulta/relatório: sem aprovação — já está sendo levantado
+        addMsg('assistant', `🔎 Pedido #${sid || ''} é uma consulta, então não precisa de aprovação${vocativo}. Já estou levantando — o resultado aparece na aba **#${sid || ''}** acima. (Se for uma consulta muito pesada, aviso e peço a aprovação do Alisson Stark.)`);
+      } else {
+        addMsg('assistant', `✅ Pedido #${sid || ''} registrado${anexoPendente ? ' (com anexo)' : ''}. Estou enviando para o Alisson Stark aprovar${vocativo}. Acompanhe na aba **#${sid || ''}** acima.`);
+      }
+      carregarMinhas();
+    } catch (e) {
+      addMsg('error', 'Falha ao enviar: ' + (e?.response?.data?.error || e.message));
+    }
+    };
 
     // ── Rotinas (#rotina), lembretes e sincronização de e-mails ──
     // O servidor interpreta e devolve um resumo; só grava depois do "sim". Rotina de quem não é
@@ -885,27 +918,7 @@ export default function GlobalChatWidget() {
       addMsg('user', question);
       setInput('');
       if (/^\s*sim\b/i.test(question)) {
-        try {
-          const { data } = await api.post('/solicitacoes', { mensagem: pendingSolic });
-          const sid = data?.id;
-          if (sid && anexoPendente) {
-            try {
-              const fd = new FormData();
-              fd.append('arquivo', anexoPendente);
-              await api.post(`/solicitacoes/${sid}/anexo`, fd, { headers: { 'Content-Type': 'multipart/form-data' } });
-            } catch { addMsg('error', 'Pedido criado, mas o anexo falhou (arquivo muito grande?).'); }
-          }
-          const vocativo = primeiroNomeUser ? `, ${primeiroNomeUser}` : '';
-          if (data?.precisa_aprovacao === false) {
-            // consulta/relatório: sem aprovação — já está sendo levantado
-            addMsg('assistant', `🔎 Pedido #${sid || ''} é uma consulta, então não precisa de aprovação${vocativo}. Já estou levantando — o resultado aparece na aba **#${sid || ''}** acima. (Se for uma consulta muito pesada, aviso e peço a aprovação do Alisson Stark.)`);
-          } else {
-            addMsg('assistant', `✅ Pedido #${sid || ''} registrado${anexoPendente ? ' (com anexo)' : ''}. Estou enviando para o Alisson Stark aprovar${vocativo}. Acompanhe na aba **#${sid || ''}** acima.`);
-          }
-          carregarMinhas();
-        } catch (e) {
-          addMsg('error', 'Falha ao enviar: ' + (e?.response?.data?.error || e.message));
-        }
+        await enviarPedidoSistema(pendingSolic);
         setPendingSolic(null);
         setAnexoPendente(null);
       } else if (/^\s*n[ãa]o\b/i.test(question)) {
@@ -1027,6 +1040,20 @@ export default function GlobalChatWidget() {
     // com o texto original (o executor por regras já confere antes → depois); pergunta vai
     // ao Q&A como antes. Se a IA falhar, segue o fluxo antigo.
     let it = null;
+    let interp = null; // o que o servidor entendeu por regra
+    const interpretarRegra = async (texto) => {
+      try { return (await api.post('/solicitacoes/interpretar', { mensagem: texto })).data; } catch { return null; }
+    };
+    // Pedido de fatura com a unidade na frase: entrega os PDFs direto, sem IA e sem "sim/não" (22/12/2026)
+    if (pedido && !anexoPendente && RE_FALA_DE_FATURA.test(pedido)) {
+      interp = await interpretarRegra(pedido);
+      if (interp?.relatorio === 'faturas_uc') {
+        addMsg('user', question);
+        setInput('');
+        await enviarPedidoSistema(pedido);
+        return;
+      }
+    }
     if (pedido) {
       try {
         const historico = messages
@@ -1055,13 +1082,23 @@ export default function GlobalChatWidget() {
       }]);
       return;
     }
-    const ehRelatorioIA = it?.intencao === 'relatorio';
-    if (ehRelatorioIA) pedido = montarPedidoIA(it, pedido);
+    const ehRelatorioIA = it?.intencao === 'relatorio' || it?.intencao === 'fatura';
+    if (ehRelatorioIA) { pedido = montarPedidoIA(it, pedido); interp = null; }
     if (pedido) {
-      let data = null;
-      try {
-        ({ data } = await api.post('/solicitacoes/interpretar', { mensagem: pedido }));
-      } catch { data = null; }
+      const data = interp || await interpretarRegra(pedido);
+      if (it?.intencao === 'fatura' && data?.relatorio !== 'faturas_uc') {
+        addMsg('user', question);
+        setInput('');
+        addMsg('assistant', 'De qual **unidade consumidora** (número) e de quais **meses** você precisa da fatura?');
+        return;
+      }
+      // consulta que o sistema já sabe fazer: não altera nada, então roda na hora, sem "sim/não"
+      if (data?.leitura && data.pode_executar && !anexoPendente) {
+        addMsg('user', question);
+        setInput('');
+        await enviarPedidoSistema(pedido);
+        return;
+      }
       if (data && (data.comando || forcadoSistema || ehRelatorioIA)) {
         addMsg('user', question);
         setInput('');
@@ -1107,21 +1144,31 @@ export default function GlobalChatWidget() {
     abortRef.current = ctrl;
 
     try {
-      const resp = await api.post(
-        '/chat/processos',
-        { question, history: historyForAPI },
-        { signal: ctrl.signal, timeout: 60000 },
-      );
+      const idResp = Date.now() + 1;
+      const mostrar = (content, extra) => setMessages((prev) => {
+        const m = { id: idResp, role: 'assistant', content, ...extra };
+        return prev.some((x) => x.id === idResp) ? prev.map((x) => (x.id === idResp ? m : x)) : [...prev, m];
+      });
+      let ultimaPintura = 0;
+      const data = await perguntarAoVivo({
+        question,
+        history: historyForAPI,
+        signal: ctrl.signal,
+        onTexto: (t) => { // no máximo ~12 pinturas por segundo
+          if (Date.now() - ultimaPintura < 80) return;
+          if (!ultimaPintura) setProgresso(null);
+          ultimaPintura = Date.now();
+          mostrar(t, { escrevendo: true });
+        },
+      });
       registrarTempo('qa', Date.now() - t0QA);
-      const answer = resp.data?.answer || 'Sem resposta.';
-      setMessages((prev) => [
-        ...prev,
-        { id: Date.now() + 1, role: 'assistant', content: answer, context: resp.data?.context || null },
-      ]);
+      mostrar(data?.answer || 'Sem resposta.', { context: data?.context || null });
     } catch (err) {
+      setMessages((prev) => prev.filter((m) => !m.escrevendo)); // não deixa meia resposta como se fosse a final
       if (err.name === 'AbortError' || err.name === 'CanceledError') return;
       const msg =
         err?.response?.data?.error ||
+        (err?.response ? '' : err?.message) ||
         'Não foi possível obter resposta. Tente novamente.';
       setMessages((prev) => [
         ...prev,
@@ -1168,6 +1215,7 @@ export default function GlobalChatWidget() {
   const statusInfo = (st) => ({
     pendente: { c: '#f59e0b', t: 'Pendente de aprovação do gestor' },
     aprovado: { c: '#3b82f6', t: 'Aprovado — na fila de execução' },
+    executando: { c: '#3b82f6', t: 'Executando agora' },
     executado: { c: '#22c55e', t: 'Pronto' },
     preciso_confirmar: { c: '#a855f7', t: 'Precisa da sua confirmação' },
     revisao: { c: '#f59e0b', t: 'Em análise manual' },
@@ -1422,7 +1470,7 @@ export default function GlobalChatWidget() {
               <div style={{ overflowX: 'auto' }}>
                 <table style={{ borderCollapse: 'collapse', fontSize: 11.5, width: '100%' }}>
                   <thead><tr>{tab.header.map((h, i) => <th key={i} style={{ textAlign: 'left', padding: '4px 8px', borderBottom: '1px solid rgba(255,255,255,0.2)', color: 'var(--accent)', whiteSpace: 'nowrap' }}>{h}</th>)}</tr></thead>
-                  <tbody>{tab.rows.slice(0, 200).map((r, ri) => <tr key={ri}>{r.map((c, ci) => <td key={ci} style={{ padding: '3px 8px', borderBottom: '1px solid rgba(255,255,255,0.06)' }}>{c}</td>)}</tr>)}</tbody>
+                  <tbody>{tab.rows.slice(0, 200).map((r, ri) => <tr key={ri}>{r.map((c, ci) => <td key={ci} style={{ padding: '3px 8px', borderBottom: '1px solid rgba(255,255,255,0.06)' }}><CelulaTexto v={c} /></td>)}</tr>)}</tbody>
                 </table>
                 {tab.rows.length > 200 && <div style={{ opacity: 0.5, marginTop: 6 }}>… e mais {tab.rows.length - 200} linhas (baixe o Excel para ver tudo)</div>}
               </div>

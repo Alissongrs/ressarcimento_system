@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -192,45 +191,6 @@ func anoDoPeriodo(js string) int {
 		}
 	}
 	return 0
-}
-
-// ─── Validação de transição de etapa ───────────────────────────────────────
-//
-// Regra: transição só pode ir pra etapa adjacente (diff 1) ou ficar na mesma.
-// Ordem canônica: 1=Reclamação 2=Contestação 3=Conciliação 4=Faturamento 5=Repasse 6=Encerramento.
-// Exceções permitidas:
-//   - Qualquer etapa pode IR PARA Encerramento (id=6) se aprovacao_id for fornecido (indeferimento a qualquer momento)
-//   - Encerramento NÃO pode voltar (terminal).
-
-var (
-	ErrEtapaPularNaoPermitido = errors.New("ETAPA_INVALIDA")
-	ErrEncerramentoSemAprov   = errors.New("APROVACAO_OBRIGATORIA")
-	ErrEtapaTerminal          = errors.New("ETAPA_TERMINAL")
-)
-
-func validarTransicao(atual, alvo int, aprovacaoID *int) error {
-	if atual == 6 && alvo != 6 {
-		return ErrEtapaTerminal
-	}
-	if alvo == 6 {
-		if aprovacaoID == nil || *aprovacaoID == 0 {
-			return ErrEncerramentoSemAprov
-		}
-		return nil
-	}
-	// Conciliação (etapa 3) é sempre acessível — é um desfecho deferido; ao entrar,
-	// a aprovação é congelada em Deferido (forçada no handler). Não exige adjacência.
-	if alvo == 3 {
-		return nil
-	}
-	diff := alvo - atual
-	if diff < 0 {
-		diff = -diff
-	}
-	if diff > 1 {
-		return ErrEtapaPularNaoPermitido
-	}
-	return nil
 }
 
 // ─── Sincroniza PROCESSO depois de mudança em estado ───────────────────────

@@ -24,6 +24,7 @@
 // OU snake — sempre com fallback, mostrando "—" quando vazio.
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { avisarErro } from '../../lib/avisarErro.js';
 import { createPortal } from 'react-dom';
 import {
   ResponsiveContainer, ComposedChart, Bar, Line, XAxis, YAxis,
@@ -986,7 +987,7 @@ export default function ModalFaturaMontada({ row, onClose, onRejeitado, onEncami
     if (!chatAberto || chatCarregado || !idFatura) return;
     apiClient.get(`/api/v1/faturas/${idFatura}/chat`, { params: fp })
       .then((res) => setChatMsgs(Array.isArray(res.data?.messages) ? res.data.messages : []))
-      .catch(() => {})
+      .catch((e) => avisarErro('Não consegui carregar as conversas anteriores desta fatura.', e))
       .finally(() => setChatCarregado(true));
   }, [chatAberto, chatCarregado, idFatura]);
 

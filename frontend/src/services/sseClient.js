@@ -1,4 +1,4 @@
-﻿function resolveOrigin() {
+﻿export function resolveOrigin() {
   const raw = (import.meta?.env?.VITE_API_BASE_URL ?? '/api/v1').toString().trim();
   const fixed = raw
     .replace(/^http:(?!\/\/)/, 'http://')

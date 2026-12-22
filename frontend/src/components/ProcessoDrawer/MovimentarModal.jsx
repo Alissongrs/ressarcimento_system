@@ -15,26 +15,8 @@ import { movimentar, uploadAnexo } from '../../services/processoV2Service.js';
 
 const POSDEF_IDS = new Set([4, 5, 6]); // Faturamento, Repasse, Encerramento
 
-// Regras de combinação (aprovação, instância) → etapas válidas + status por etapa.
-// IDs:
-//   Aprovação:  null = pré-def · 1 = Deferido · 2 = Indeferido (livre — só Encerramento)
-//   Instâncias: 1=Distribuidora, 2=Ouvidoria, 3=ANEEL, 4=SMA
-//   Etapas:     1=Reclamação, 2=Contestação, 3=Conciliação (4-6 pós-def, sem instância)
-//   Status:     1=Em análise, 2=Em elaboração, 3=Aguardando retorno, 4=Pendente,
-//               8=Aguardando depósito bancário, 9=Aguardando compensação em fatura (só na Conciliação)
-const REGRAS_FLUXO = {
-  // PRÉ-DEFERIMENTO
-  'null:1': { etapas: [1],    statusPorEtapa: { 1: [3, 1, 4] } },                             // Distribuidora → Reclamação (sem Em elaboração)
-  'null:2': { etapas: [2],    statusPorEtapa: { 2: [2, 3, 1, 4] } },                          // Ouvidoria → Contestação (4)
-  'null:3': { etapas: [2],    statusPorEtapa: { 2: [2, 3, 1, 4] } },                          // ANEEL → Contestação (4)
-  'null:4': { etapas: [2],    statusPorEtapa: { 2: [2, 3, 1, 4] } },                          // SMA → Contestação (4)
-  // PÓS-DEFERIMENTO (Deferido) — instância mantida + abre Contestação/Conciliação.
-  // Na Conciliação (etapa 3) entram os status de espera do ressarcimento: 8 (depósito) e 9 (compensação em fatura).
-  '1:1':    { etapas: [2, 3], statusPorEtapa: { 2: [2, 3, 1, 4], 3: [2, 3, 1, 4, 8, 9] } },   // Distribuidora deferida
-  '1:2':    { etapas: [2, 3], statusPorEtapa: { 2: [2, 3, 1, 4], 3: [2, 3, 1, 4, 8, 9] } },   // Ouvidoria deferida
-  '1:3':    { etapas: [2, 3], statusPorEtapa: { 2: [2, 3, 1, 4], 3: [2, 3, 1, 4, 8, 9] } },   // ANEEL deferida
-  '1:4':    { etapas: [2],    statusPorEtapa: { 2: [2, 3, 1, 4] } },                          // SMA deferida (sem Conciliação)
-};
+// A matriz (aprovação × instância → etapas e status) vem do servidor em GET /dimensoes
+// (`regras_fluxo`, backend/fluxo/fluxo.go), que também a aplica ao gravar. Não há cópia aqui.
 
 // Encerramento (etapa 6) está sempre disponível — é onde se aplica Deferido/Indeferido final.
 const ETAPA_ENCERRAMENTO = 6;
@@ -129,21 +111,21 @@ export default function MovimentarModal({
   const aprovCongelada = [3, 4, 5].includes(Number(etapaId));
   const ocultaDeferido = [1, 2].includes(Number(etapaId));
 
-  // gate: etapa atual + qualquer ANTERIOR + a PRÓXIMA imediata.
+  // gate (igual ao do servidor): etapa atual ou vizinha; processo encerrado não volta.
   // Encerramento (6) é exceção — sempre disponível, a qualquer momento.
-  const etapaHabilitada = (id) =>
-    id === ETAPA_ENCERRAMENTO ||
-    id === 3 ||                     // Conciliação sempre acessível (congela Deferido ao entrar)
-    id <= idEtapaAtual ||           // atual ou anterior (volta livre)
-    id === idEtapaAtual + 1;        // próxima imediata
+  const etapaHabilitada = (id) => {
+    if (id === ETAPA_ENCERRAMENTO) return true;
+    if (idEtapaAtual === ETAPA_ENCERRAMENTO) return false;
+    return id === 3 /* Conciliação sempre acessível */ || Math.abs(id - idEtapaAtual) <= 1;
+  };
 
   // Cascata por (aprovação, instância): REGRAS_FLUXO[`${aprov ?? 'null'}:${inst}`]
   const regraAtual = useMemo(() => {
     const aprovKey = aprovId ? String(Number(aprovId)) : 'null';
     const instKey = instId ? Number(instId) : null;
     if (!instKey) return null;
-    return REGRAS_FLUXO[`${aprovKey}:${instKey}`] || null;
-  }, [aprovId, instId]);
+    return dimensoes?.regras_fluxo?.combinacoes?.[`${aprovKey}:${instKey}`] || null;
+  }, [aprovId, instId, dimensoes]);
 
   const etapasPermitidas = useMemo(() => {
     if (isPosdef) return new Set([4, 5, 6]);
@@ -152,17 +134,14 @@ export default function MovimentarModal({
   }, [regraAtual, isPosdef]);
 
   const statusPermitidos = useMemo(() => {
-    // Encerramento: status SÓ "Encerrado" (id=7). Aprovação distingue Deferido vs Indeferido.
-    if (Number(etapaId) === ETAPA_ENCERRAMENTO) return new Set([7]);
-    // Faturamento (etapa 4): só "Em elaboração" (2) e "Aguardando retorno" (3).
-    if (Number(etapaId) === 4) return new Set([2, 3]);
-    // Repasse (etapa 5): só "Aguardando retorno" (3).
-    if (Number(etapaId) === 5) return new Set([3]);
+    // Encerramento, Faturamento e Repasse têm lista própria, independente da instância.
+    const daEtapa = dimensoes?.regras_fluxo?.status_da_etapa?.[Number(etapaId)];
+    if (daEtapa) return new Set(daEtapa);
     if (isPosdef) return null;
     if (!regraAtual) return null;
-    const lista = regraAtual.statusPorEtapa[Number(etapaId)];
+    const lista = regraAtual.status_por_etapa[Number(etapaId)];
     return lista ? new Set(lista) : null;
-  }, [regraAtual, etapaId, isPosdef]);
+  }, [regraAtual, etapaId, isPosdef, dimensoes]);
 
   // Se (aprov,inst) mudar e a etapa atual não for mais válida, pula pra primeira da regra.
   useEffect(() => {

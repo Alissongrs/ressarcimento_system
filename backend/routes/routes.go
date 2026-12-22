@@ -279,19 +279,20 @@ func SetupRouter(gdb *gorm.DB) *gin.Engine {
 			authRequired.GET("/tempos-telas/resumo", handlers.ResumoTemposTelas)        // telas mais lentas (só aprovador)
 			authRequired.GET("/solicitacoes/sou-aprovador", handlers.SouAprovador)
 			authRequired.GET("/solicitacoes/paradas", handlers.ListarSolicitacoesParadas) // parados >24h, erro, reprovados (Tarefas do sistema)
+			authRequired.GET("/solicitacoes/stream", handlers.StreamSolicitacoes)         // avisa quando um pedido da pessoa muda
 			authRequired.GET("/solicitacoes", handlers.ListarSolicitacoes)
 			authRequired.PUT("/solicitacoes/:id/aprovar", handlers.AprovarSolicitacao)
-			authRequired.DELETE("/solicitacoes/:id", handlers.RejeitarSolicitacao)
-			authRequired.PUT("/solicitacoes/:id/resultado", handlers.ResultadoSolicitacao)
-			authRequired.GET("/solicitacoes/:id/protocolo", handlers.GetProtocolo)
-			authRequired.POST("/solicitacoes/:id/reverter", handlers.ReverterSolicitacao)
-			authRequired.PUT("/solicitacoes/:id/feedback", handlers.FeedbackSolicitacao)
-			authRequired.POST("/solicitacoes/:id/corrigir", handlers.CorrigirSolicitacao)
-			authRequired.POST("/solicitacoes/:id/responder-confirmacao", handlers.ResponderConfirmacao)
-			authRequired.GET("/solicitacoes/:id/excel", handlers.ExportarSolicitacao)
-			authRequired.GET("/solicitacoes/:id/export", handlers.ExportarSolicitacao)
-			authRequired.POST("/solicitacoes/:id/anexo", handlers.UploadAnexoSolicitacao)
-			authRequired.GET("/solicitacoes/:id/anexo/:aid", handlers.BaixarAnexoSolicitacao)
+			authRequired.DELETE("/solicitacoes/:id", handlers.SoAprovador, handlers.RejeitarSolicitacao)
+			authRequired.PUT("/solicitacoes/:id/resultado", handlers.SoAprovador, handlers.ResultadoSolicitacao)
+			authRequired.GET("/solicitacoes/:id/protocolo", handlers.PedidoDoUsuario, handlers.GetProtocolo)
+			authRequired.POST("/solicitacoes/:id/reverter", handlers.PedidoDoUsuario, handlers.ReverterSolicitacao)
+			authRequired.PUT("/solicitacoes/:id/feedback", handlers.PedidoDoUsuario, handlers.FeedbackSolicitacao)
+			authRequired.POST("/solicitacoes/:id/corrigir", handlers.PedidoDoUsuario, handlers.CorrigirSolicitacao)
+			authRequired.POST("/solicitacoes/:id/responder-confirmacao", handlers.PedidoDoUsuario, handlers.ResponderConfirmacao)
+			authRequired.GET("/solicitacoes/:id/excel", handlers.PedidoDoUsuario, handlers.ExportarSolicitacao)
+			authRequired.GET("/solicitacoes/:id/export", handlers.PedidoDoUsuario, handlers.ExportarSolicitacao)
+			authRequired.POST("/solicitacoes/:id/anexo", handlers.PedidoDoUsuario, handlers.UploadAnexoSolicitacao)
+			authRequired.GET("/solicitacoes/:id/anexo/:aid", handlers.PedidoDoUsuario, handlers.BaixarAnexoSolicitacao)
 
 			// Rotinas (#rotina no chat → admin aprova → agendador) e lembretes entre usuários
 			authRequired.POST("/rotinas/interpretar", handlers.InterpretarRotinaHandler)
@@ -575,6 +576,7 @@ func SetupRouter(gdb *gorm.DB) *gin.Engine {
 			authRequired.POST("/chat/sessions/:id/messages", handlers.AddChatMessage)
 			authRequired.DELETE("/chat/sessions/:id", handlers.DeleteChatSession)
 			authRequired.POST("/chat/processos", handlers.ChatProcessosHandler)
+			authRequired.POST("/chat/processos/stream", handlers.ChatProcessosStreamHandler) // resposta enquanto é escrita
 			authRequired.GET("/chat/processos/contexto", handlers.ChatProcessosContextoHandler)
 
 			// Irregularidades
@@ -826,193 +828,25 @@ func SetupRouter(gdb *gorm.DB) *gin.Engine {
 		}
 	}
 
-	// ============================================================
-	// Compatibilidade: espelho em /api (LEGADO — deprecado)
-	// Migre para /api/v1. Este grupo será removido em versão futura.
-	// ============================================================
-	r.Use(func(c *gin.Context) {
-		if len(c.Request.URL.Path) >= 4 && c.Request.URL.Path[:4] == "/api" &&
-			(len(c.Request.URL.Path) < 8 || c.Request.URL.Path[:8] != "/api/v1/") {
-			c.Header("Deprecation", "true")
-			c.Header("Sunset", "2026-12-31")
-			c.Header("Link", `</api/v1/>; rel="successor-version"`)
-		}
-		c.Next()
-	})
-	api := r.Group("/api")
-	{
-		api.GET("/healthz", func(c *gin.Context) { c.JSON(200, gin.H{"ok": true}) })
-		api.GET("/alertas/stream", middleware.AuthOrQueryToken(), handlers.StreamAlertas)
-		api.GET("/events", middleware.AuthOrQueryToken(), handlers.StreamGlobalEvents)
-		api.GET("/processos/:id/events", middleware.AuthOrQueryToken(), handlers.StreamProcessoEvents)
-		api.GET("/anexos/:anexoId/download", middleware.AuthOrQueryToken(), handlers.DownloadAnexoByID)
-
-		// Mailbox (Microsoft Graph) - legado /api
-		api.GET("/mail/folders", middleware.AuthOrQueryToken(), handlers.MailFolders)
-		api.GET("/mail/messages", middleware.AuthOrQueryToken(), handlers.MailMessages)
-		api.GET("/mail/messages/:id", middleware.AuthOrQueryToken(), handlers.MailMessageByID)
-		api.GET("/mail/messages/:id/mime", middleware.AuthOrQueryToken(), handlers.MailMessageMime)
-		api.GET("/mail/messages/:id/attachments", middleware.AuthOrQueryToken(), handlers.MailMessageAttachments)
-		api.GET("/mail/messages/:id/attachments/:attId/download", middleware.AuthOrQueryToken(), handlers.MailMessageAttachmentDownload)
-		api.POST("/mail/messages/:id/move", middleware.AuthOrQueryToken(), handlers.MailMessageMove)
-		api.POST("/mail/messages/:id/read", middleware.AuthOrQueryToken(), handlers.MailMessageSetRead)
-		api.POST("/mail/messages/:id/read-local", middleware.AuthOrQueryToken(), handlers.MailMessageSetReadLocal)
-		api.POST("/mail/messages/:id/analisar-ia", middleware.AuthOrQueryToken(), handlers.MailMessageAnalyzeIA)
-		api.POST("/mail/messages/:id/reply", middleware.AuthOrQueryToken(), handlers.MailMessageReply)
-		api.POST("/mail/messages/:id/reply-all", middleware.AuthOrQueryToken(), handlers.MailMessageReplyAll)
-		api.POST("/mail/messages/:id/forward", middleware.AuthOrQueryToken(), handlers.MailMessageForward)
-		api.POST("/mail/send", middleware.AuthOrQueryToken(), handlers.MailSend)
-		api.POST("/mail/messages/:id/link-process", middleware.AuthOrQueryToken(), handlers.MailMessageLinkProcess)
-		api.GET("/mail/processes/search", middleware.AuthOrQueryToken(), handlers.MailProcessSearch)
-
-		// OCR CHAT legado (mesmo comportamento de /api/v1)
-		api.POST("/ocr/chat",
-			middleware.AuthOrQueryToken(),
-			middleware.OCRChatRateLimit(),
-			handlers.OCRChat,
-		)
-
-		// DiagnÃ³stico legado
-		api.GET("/whoami", middleware.AuthOrQueryToken(), func(c *gin.Context) {
-			uid, _ := c.Get("userID")
-			userName, _ := c.Get("userName")
-			role, _ := c.Get("role")
-			userTipo, _ := c.Get("userTipoConta")
-			c.JSON(200, gin.H{
-				"userID":        uid,
-				"userName":      userName,
-				"role":          role,
-				"userTipoConta": userTipo,
-			})
-		})
-
-		// 09/12/2026: mesmo limite por endereço do /api/v1 (antes a rota antiga contornava o limite)
-		api.POST("/register", middleware.AuthRateLimit(), handlers.Register)
-		api.POST("/login", middleware.AuthRateLimit(), handlers.Login)
-		api.POST("/logout", handlers.Logout)
-
-		// /uc/:numero e /uc/:numero/faturas movidos para o grupo autenticado abaixo
-		api.GET("/departamentos", handlers.GetDepartamentos)
-
-		authRequired := api.Group("/")
-		authRequired.Use(middleware.AuthMiddleware())
-		{
-			// 09/12/2026: alterar/apagar alerta exigem login (eram públicas na rota antiga /api)
-			authRequired.PUT("/alertas/:id", handlers.UpdateAlerta)
-			authRequired.DELETE("/alertas/:id", handlers.DeleteAlerta)
-			// /historico e /requisicoes/historico movidos para adminOnly (legado também)
-			authRequired.POST("/requisicoes", handlers.CreateRequisicaoPersist)
-			authRequired.GET("/requisicoes/departamento", handlers.GetRequisicoesDepartamento)
-			authRequired.GET("/alertas", handlers.GetAlertas)
-			authRequired.POST("/alertas", handlers.CreateAlerta)
-			authRequired.POST("/alertas/marcar-lido", handlers.MarcarAlertaComoLido)
-			authRequired.POST("/feedback", handlers.CreateFeedback)
-			authRequired.POST("/ai/resumo/feedback", handlers.CreateResumoFeedback)
-			authRequired.GET("/tipos-irregularidade", handlers.GetTiposIrregularidade)
-			authRequired.GET("/tipos-irregularidade/:tipoID/subtipos", handlers.GetSubtiposIrregularidade)
-
-			// Dashboard de deferidos (legado, autenticado)
-			authRequired.GET("/dashboard/deferidos", handlers.GetDashboardDeferidos)
-
-			// HistÃ³rico (legado, qualquer usuÃ¡rio autenticado)
-			authRequired.GET("/requisicoes/:id/historico", handlers.GetHistoricoByRequisicaoID)
-			authRequired.GET("/processos/:id/historico", handlers.GetHistoricoMovimentacoes)
-
-			// Movidos de público -> autenticado (expunham CNPJ/endereço/link de fatura)
-			authRequired.GET("/uc/:numero", handlers.GetUCByNumero)
-			authRequired.GET("/uc/:numero/faturas", handlers.GetFaturasByUC)
-		}
-
-		gestorRequired := api.Group("/")
-		gestorRequired.Use(middleware.AuthMiddleware(), middleware.GestorMiddleware())
-		{
-			gestorRequired.GET("/requisicoes", handlers.GetAllRequisicoes)
-			gestorRequired.GET("/requisicoes/:id", handlers.GetRequisicaoByID)
-			gestorRequired.GET("/requisicoes/:id/faturas", handlers.GetFaturasSelecionadasByRequisicaoID)
-			gestorRequired.POST("/requisicoes/:id/update", handlers.UpdateRequisicaoCompleta)
-			gestorRequired.GET("/requisicoes/:id/anexos", handlers.GetAnexosByRequisicaoID)
-			gestorRequired.POST("/requisicoes/:id/anexos", handlers.AddAnexoByRequisicaoID)
-			gestorRequired.DELETE("/requisicoes/:id/anexos/:anexoId", handlers.DeleteAnexoByRequisicaoID)
-
-			gestorRequired.GET("/processos/kanban", handlers.GetProcessosKanban)
-			gestorRequired.GET("/processos/kanban-fast", procHandler.KanbanFast)
-			registerGestorHistoricoRoutes(gestorRequired)
-			gestorRequired.GET("/processos/:id/deferimento", handlers.GetDeferimentoByProcesso)
-			gestorRequired.POST("/processos/:id/movimentar", handlers.MovimentarProcesso)
-			gestorRequired.POST("/processos/:id/comentar", handlers.ComentarProcesso)
-			gestorRequired.POST("/processos/:id/descartar", handlers.DescartarProcesso)
-			gestorRequired.POST("/processos/:id/alerta", handlers.SalvarDataAlerta)
-			gestorRequired.POST("/processos/:id/alertas", handlers.CreateAlertaManual)
-			gestorRequired.POST("/processos/:id/suspender", handlers.SuspenderProcesso)
-			gestorRequired.POST("/processos/:id/retomar", handlers.RetomarProcesso)
-			gestorRequired.GET("/processos/prazos", handlers.GetProcessosComPrazo)
-			// 26/11/2026: relatório de priorização dos deferidos (Luana) — estrelas, datas e comprovantes
-			gestorRequired.GET("/relatorios/priorizacao", handlers.GetRelatorioPriorizacao)
-			gestorRequired.GET("/relatorios/priorizacao/xlsx", handlers.GetRelatorioPriorizacaoXLSX)
-			gestorRequired.PUT("/relatorios/priorizacao/:id", handlers.PutRelatorioPriorizacao)
-			gestorRequired.POST("/relatorios/priorizacao/:id/comprovante", handlers.PostComprovanteProcesso)
-			gestorRequired.DELETE("/relatorios/priorizacao/comprovante/:idc", handlers.DeleteComprovanteProcesso)
-			gestorRequired.GET("/processos/backlog", handlers.GetBacklogProcessos)
-			gestorRequired.GET("/processos/:id/cobranca-cache", handlers.GetCobrancaCacheHandler)
-			gestorRequired.POST("/agente-recepcao/varredura-emails", handlers.VarrerEmailsRecepcaoHandler)
-			gestorRequired.POST("/processos/:id/backlog-check", handlers.ToggleBacklogCheck)
-			gestorRequired.GET("/processos/suspensos", handlers.GetProcessosSuspensos)
-			gestorRequired.DELETE("/processos/:id", handlers.ExcluirProcessoPermanentemente)
-
-			gestorRequired.POST("/fluxo-ressarcimento/:id", handlers.SalvarFluxoRessarcimento)
-			gestorRequired.GET("/fluxo-ressarcimento/:id", handlers.BuscarFluxoRessarcimento)
-			gestorRequired.DELETE("/fluxo-ressarcimento/item/:itemId", handlers.DeletarItemFluxoRessarcimento)
-
-			gestorRequired.POST("/faturamento/:id", handlers.SalvarFaturamento)
-			gestorRequired.GET("/faturamento/:id", handlers.BuscarFaturamento)
-			gestorRequired.DELETE("/faturamento/item/:itemId", handlers.DeletarItemFaturamento)
-			gestorRequired.GET("/faturamento/:id/stats", handlers.GetFaturamentoStats)
-
-			gestorRequired.POST("/processos/:id/emails", handlers.EnviarEmailProcesso)
-			gestorRequired.GET("/processos/:id/emails", handlers.GetEmailsByProcessoID)
-			gestorRequired.POST("/processos/:id/emails/:emailId/read", handlers.MarkEmailProcessoRead)
-
-			// Tese técnico-jurídica
-			gestorRequired.GET("/processos/:id/tese", handlers.GetTeseHandler)
-			gestorRequired.POST("/processos/:id/tese/gerar", handlers.GerarTeseHandler)
-			gestorRequired.POST("/processos/:id/tese/salvar", handlers.SalvarTeseHandler)
-			gestorRequired.GET("/processos/:id/tese/pdf", handlers.PDFTeseHandler)
-			gestorRequired.POST("/processos/:id/tese/enviar-email", handlers.EnviarEmailTeseHandler)
-			gestorRequired.POST("/processos/:id/tese/gerar-email", handlers.GerarEmailTeseHandler)
-
-			// Documento (template DOCX)
-			gestorRequired.GET("/processos/:id/documento", handlers.GerarDocumentoHandler)
-
-			gestorRequired.GET("/faturas", handlers.GetFaturas)
-
-			gestorRequired.GET("/dashboard/stats", dashHandler.Stats)
-			gestorRequired.GET("/dashboard/movimentacoes", dashHandler.MovimentacoesPeriodo)
-			gestorRequired.GET("/dashboard/changes-24h", dashHandler.MovimentacoesUltimas24h)
-			gestorRequired.GET("/search/global", handlers.SearchGlobal)
-
-			gestorRequired.POST("/perguntar-ia", handlers.PerguntaIAHandler)
-
-			// Score de ProgressÃ£o (novo)
-			gestorRequired.GET("/processos/:id/score", handlers.ScoreProcessoHandler)
-			gestorRequired.POST("/admin/score/precalcular", handlers.PrecalcularScoresHandler)
-
-			// Fila de aÃ§Ãµes do dia
-			gestorRequired.GET("/acoes-do-dia", handlers.GetAcoesDodia)
-
-			gestorRequired.GET("/usuarios/mencoes", handlers.GetUsuariosMencoes)
-		}
-
-		// ------------------------- Admin only (legado) -------------------------
-		adminOnly := api.Group("/")
-		adminOnly.Use(middleware.AuthMiddleware(), middleware.StrictAdminMiddleware())
-		{
-			adminOnly.GET("/historico", handlers.HistoricoRecent)
-			adminOnly.GET("/requisicoes/historico", handlers.HistoricoRecent)
-		}
-	}
+	// O espelho antigo em /api (sem versão) foi retirado em 22/12/2026: toda rota dele existe em
+	// /api/v1. Só o healthz ficou (monitores externos); o resto responde 410 com o endereço novo.
+	r.GET("/api/healthz", func(c *gin.Context) { c.JSON(200, gin.H{"ok": true}) })
+	r.NoRoute(rotaInexistente)
 
 	// Raiz simples para liveness checks e para evitar 404 em "/"
 	r.GET("/", func(c *gin.Context) { c.JSON(http.StatusOK, gin.H{"ok": true}) })
 
 	return r
+}
+
+func rotaInexistente(c *gin.Context) {
+	p := c.Request.URL.Path
+	if resto, ok := strings.CutPrefix(p, "/api/"); ok && !strings.HasPrefix(resto, "v1/") && !strings.HasPrefix(resto, "v2/") {
+		c.JSON(http.StatusGone, gin.H{
+			"error": "Endereço antigo desativado. Use /api/v1/" + resto,
+			"code":  "ROTA_DESATIVADA",
+		})
+		return
+	}
+	c.JSON(http.StatusNotFound, gin.H{"error": "Rota não encontrada", "code": "NAO_ENCONTRADA"})
 }

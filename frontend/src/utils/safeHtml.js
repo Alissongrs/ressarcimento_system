@@ -9,6 +9,7 @@ const FORBID_ATTR_BASE = [
 export function sanitizeChat(html) {
   if (!html) return '';
   return DOMPurify.sanitize(html, {
+    ADD_ATTR: ['target', 'rel'], // links dos PDFs abrem em outra aba
     FORBID_TAGS: ['script', 'iframe', 'object', 'embed', 'form', 'meta', 'link'],
     FORBID_ATTR: FORBID_ATTR_BASE,
   });

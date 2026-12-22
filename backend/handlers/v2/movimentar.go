@@ -3,7 +3,10 @@ package v2
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"net/http"
+
+	"ressarcimento-backend/fluxo"
 
 	"github.com/gin-gonic/gin"
 )
@@ -64,19 +67,13 @@ func Movimentar(c *gin.Context) {
 	idUserV2 := resolverUsuarioV2(c, db)
 
 	if err := MovimentarCore(c.Request.Context(), db, id, req, idUserV2); err != nil {
-		switch err {
-		case ErrEtapaTerminal:
-			apiError(c, http.StatusUnprocessableEntity, err.Error(), "Processo já está em Encerramento (etapa terminal)",
+		var regra *fluxo.Erro
+		if errors.As(err, &regra) {
+			apiError(c, http.StatusUnprocessableEntity, regra.Codigo, regra.Msg,
 				gin.H{"etapa_atual": snap.IDEtapaAtual, "etapa_solicitada": req.EtapaID})
-		case ErrEncerramentoSemAprov:
-			apiError(c, http.StatusUnprocessableEntity, err.Error(), "Encerramento exige aprovação (Deferido ou Indeferido)",
-				gin.H{"etapa_atual": snap.IDEtapaAtual, "etapa_solicitada": req.EtapaID})
-		case ErrEtapaPularNaoPermitido:
-			apiError(c, http.StatusUnprocessableEntity, err.Error(), "Não é permitido pular etapas (transição deve ser adjacente)",
-				gin.H{"etapa_atual": snap.IDEtapaAtual, "etapa_solicitada": req.EtapaID})
-		default:
-			apiError(c, http.StatusInternalServerError, "DB_ERR", err.Error(), nil)
+			return
 		}
+		apiError(c, http.StatusInternalServerError, "DB_ERR", err.Error(), nil)
 		return
 	}
 
@@ -108,15 +105,13 @@ func MovimentarCoreHist(ctx context.Context, db *sql.DB, id int, req MovimentarR
 		return 0, err
 	}
 
-	// Conciliação (etapa 3): congela a aprovação em Deferido (id=1) — é o desfecho da etapa.
-	if req.EtapaID == 3 {
-		def := 1
-		req.AprovacaoID = &def
+	// Regras do fluxo (package fluxo): completa o que a tela completa e recusa o que ela recusa.
+	atual := snap.estado()
+	novo := fluxo.Ajustar(atual, fluxo.Estado{Etapa: req.EtapaID, Status: req.StatusID, Instancia: req.InstanciaID, Aprovacao: req.AprovacaoID})
+	if e := fluxo.Validar(atual, novo); e != nil {
+		return 0, e
 	}
-
-	if vErr := validarTransicao(snap.IDEtapaAtual, req.EtapaID, req.AprovacaoID); vErr != nil {
-		return 0, vErr
-	}
+	req.InstanciaID, req.AprovacaoID = novo.Instancia, novo.Aprovacao
 
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
@@ -177,6 +172,17 @@ WHERE id_processo = ?`,
 		return 0, err
 	}
 	return idHistorico, nil
+}
+
+func (s *processoSnapshot) estado() fluxo.Estado {
+	ptr := func(n sql.NullInt64) *int {
+		if !n.Valid || n.Int64 == 0 {
+			return nil
+		}
+		v := int(n.Int64)
+		return &v
+	}
+	return fluxo.Estado{Etapa: s.IDEtapaAtual, Status: s.IDStatusAtual, Instancia: ptr(s.IDInstanciaAtual), Aprovacao: ptr(s.IDAprovacaoAtual)}
 }
 
 // nilUser converte 0 → NULL pra coluna id_usuario.

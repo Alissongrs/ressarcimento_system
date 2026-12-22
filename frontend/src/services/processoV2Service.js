@@ -177,6 +177,20 @@ export async function listProcessos(filtros = {}) {
   });
 }
 
+/** Cartões e contagem por etapa (mesmos filtros da lista, sem paginação). */
+export async function resumoProcessos(filtros = {}) {
+  if (USE_MOCK) {
+    const por = {};
+    filtrarMock(filtros).forEach((p) => { por[p.etapa?.id] = (por[p.etapa?.id] || 0) + 1; });
+    const total = Object.values(por).reduce((a, b) => a + b, 0);
+    return { total, ativos: total, parados_30d: 0, por_etapa: por, ativos_por_etapa: por };
+  }
+  return safe(async () => {
+    const { data } = await apiV2.get('/processos/resumo', { params: filtros });
+    return data;
+  });
+}
+
 /**
  * Histórico global (tela /historico OU usado pelo export com histórico).
  * params: { processos: "1,2,3", limit: 50000, etapa, instancia, status, distribuidora, uc, q }

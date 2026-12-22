@@ -1,5 +1,6 @@
 ﻿// src/components/ProcessoCard.jsx
 import React, { useEffect, useMemo, useState } from 'react';
+import { registrarFalha } from '../lib/avisarErro.js';
 import { Star, Clock, User, PauseCircle, PlayCircle, Bell, AlertTriangle, CalendarDays, Paperclip, FileText, X, Link as LinkIcon, BadgeDollarSign } from 'lucide-react';
 import {
   movimentarProcesso,
@@ -308,17 +309,18 @@ const ultimaDataISO = useMemo(() => {
     try {
       setCounts((c) => ({ ...c, loading: true }));
       // Anexos
-      let anexosCount = 0;
+      let anexosCount = null; // null = não deu para consultar (a tela mostra "-", não 0)
       try {
         const anex = await api.get(`/requisicoes/${pid}/anexos`);
         anexosCount = Array.isArray(anex?.data) ? anex.data.length : 0;
-      } catch {}
+      } catch (e) { registrarFalha('processo: anexos', e); }
 
       // Faturas
-      let faturasCount = 0;
+      let faturasCount = null;
       try {
         const det = await getRequisicaoById(pid);
         const ucLocal = extrair(det?.uc || det?.UC || uc);
+        faturasCount = 0;
         let arr = [];
         const raw = det?.periodos_irregularidade || det?.PeriodosIrregularidade || '';
         if (raw) arr = typeof raw === 'string' ? JSON.parse(raw) : raw;
@@ -337,11 +339,11 @@ const ultimaDataISO = useMemo(() => {
           else if (Array.isArray(dados?.links_faturas_detalhes)) faturasCount = dados.links_faturas_detalhes.length;
           else if (Array.isArray(dados?.links_faturas)) faturasCount = dados.links_faturas.length;
         }
-      } catch {}
+      } catch (e) { faturasCount = null; registrarFalha('processo: faturas', e); }
 
       setCounts({ loaded: true, loading: false, anexos: anexosCount, faturas: faturasCount });
     } catch {
-      setCounts({ loaded: true, loading: false, anexos: 0, faturas: 0 });
+      setCounts({ loaded: true, loading: false, anexos: null, faturas: null });
     }
   }, [pid, counts.loading, counts.loaded, uc]);
 

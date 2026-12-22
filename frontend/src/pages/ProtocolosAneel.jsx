@@ -4,6 +4,7 @@
 // (vão para quem fez a última alteração no processo). Botão para consultar o site da ANEEL pela extensão.
 // As mudanças chegam pelos e-mails da ANEEL (conferidos a cada 15 min) — ver backend/protocolos.
 import React, { useCallback, useEffect, useState } from 'react';
+import { avisarErro } from '../lib/avisarErro.js';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Landmark, RefreshCw, Search, Lock } from 'lucide-react';
 import api from '../services/apiClient.js';
@@ -336,7 +337,7 @@ function Tarefas({ isAdmin, onErro }) {
   }, [status, minhas, onErro]);
   useEffect(() => { carregar(); }, [carregar]);
   useEffect(() => {
-    if (isAdmin) api.get('/protocolos-aneel/analistas').then(({ data }) => setEquipe(data || [])).catch(() => {});
+    if (isAdmin) api.get('/protocolos-aneel/analistas').then(({ data }) => setEquipe(data || [])).catch((e) => avisarErro('Não consegui carregar os analistas.', e));
   }, [isAdmin]);
 
   const direcionar = async (t, id) => {

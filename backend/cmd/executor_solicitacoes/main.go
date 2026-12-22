@@ -36,12 +36,14 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"log"
 	"os"
 	"path/filepath"
 	"regexp"
+	"ressarcimento-backend/fluxo"
 	"ressarcimento-backend/leituras"
 	"strings"
 
@@ -109,6 +111,9 @@ func main() {
 	}
 	rows.Close()
 
+	if !dryRun {
+		procedit.LiberarRelatoriosPresos(db)
+	}
 	if len(fila) == 0 {
 		log.Println("[executor] nada a fazer (0 aprovadas)")
 		return
@@ -117,6 +122,16 @@ func main() {
 
 	for _, p := range fila {
 		log.Printf("[executor] #%d (%s): %q", p.id, p.user, oneline(p.msg))
+		// Relatório: mesma função que o backend usa ao receber o pedido. Ela reserva o pedido antes
+		// de rodar, então cron e backend nunca executam o mesmo relatório duas vezes.
+		if a := acaoRelatorio(p.acaoJ); a != nil && !dryRun {
+			if st, err := procedit.ExecutarRelatorio(db, p.id, a); err != nil {
+				log.Printf("[executor] #%d relatório: %v", p.id, err)
+			} else if st != "" {
+				log.Printf("[executor] #%d → %s", p.id, strings.ToUpper(st))
+			}
+			continue
+		}
 		status, resultado := handle(db, p.id, p.user, p.msg, p.acaoJ)
 		if status == "" {
 			log.Printf("[executor] #%d → deixado para o run_jobs da VPS", p.id)
@@ -138,6 +153,15 @@ func main() {
 		}
 		log.Printf("[executor] #%d → %s | %s", p.id, strings.ToUpper(status), resultado)
 	}
+}
+
+// acaoRelatorio devolve a ação quando o pedido é um relatório da lista pronta (senão nil).
+func acaoRelatorio(acaoJSON string) *procedit.Acao {
+	var a procedit.Acao
+	if strings.TrimSpace(acaoJSON) == "" || json.Unmarshal([]byte(acaoJSON), &a) != nil || a.Op != "relatorio" {
+		return nil
+	}
+	return &a
 }
 
 // tabelasPermitidas é o LIMITADOR: o executor só pode gravar em tabelas ligadas
@@ -364,13 +388,9 @@ func opMovimentar(db *sql.DB, solID int64, user string, a *procedit.Acao) (strin
 	}
 	histID, err := handlersV2.MovimentarCoreHist(context.Background(), db, int(a.IdProcesso), req, 0)
 	if err != nil {
-		switch err {
-		case handlersV2.ErrEtapaTerminal:
-			return "revisao", "O processo já está em Encerramento (etapa terminal) — não pode ser movimentado."
-		case handlersV2.ErrEncerramentoSemAprov:
-			return "revisao", "Para encerrar é preciso dizer 'deferido' ou 'indeferido'."
-		case handlersV2.ErrEtapaPularNaoPermitido:
-			return "revisao", "Não é permitido pular etapas — mova uma etapa por vez."
+		var regra *fluxo.Erro
+		if errors.As(err, &regra) {
+			return "revisao", "Não movimentei: " + regra.Msg + "."
 		}
 		return "erro", "falha ao movimentar: " + err.Error()
 	}
@@ -463,11 +483,7 @@ func backupInsert(tx *sql.Tx, solID int64, user, acao, tabela, pkCol, pkVal stri
 // opRelatorio executa um relatório (SOMENTE LEITURA) e devolve a tabela formatada
 // em markdown no resultado — que aparece no chat de quem pediu. Não grava nada.
 func opRelatorio(db *sql.DB, a *procedit.Acao) (string, string) {
-	tabs, resumo, err := procedit.RunRelatorioAbas(db, a.Relatorio, a.Params)
-	if err != nil {
-		return "erro", "falha ao gerar relatório: " + err.Error()
-	}
-	return "executado", procedit.FormatarResultado(tabs, resumo, 3000) // teto por aba; a lista da página Protocolos ANEEL passa de 1.200
+	return procedit.RodarRelatorio(db, a)
 }
 
 func newTxtOf(alt procedit.Alt) string {

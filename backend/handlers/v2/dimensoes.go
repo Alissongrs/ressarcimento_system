@@ -3,6 +3,7 @@ package v2
 import (
 	"database/sql"
 	"net/http"
+	"ressarcimento-backend/fluxo"
 	"ressarcimento-backend/leituras"
 
 	"github.com/gin-gonic/gin"
@@ -74,6 +75,7 @@ func GetDimensoes(c *gin.Context) {
 	}
 	rows.Close()
 	out["etapas"] = etapas
+	out["regras_fluxo"] = fluxo.Regras() // a tela Movimentar usa esta matriz, sem cópia própria
 
 	// Status processo
 	v, err = loadKV("SELECT id_status, nome FROM DM_STATUS_PROCESSO ORDER BY id_status")

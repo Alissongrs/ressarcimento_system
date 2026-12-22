@@ -9,7 +9,7 @@ export default defineConfig([
 
   // Arquivos CJS (vite.config, scripts, rotas legacy com require/module)
   {
-    files: ['vite.config.js', 'scripts/**/*.js', 'src/services/etapas_api_routes.js'],
+    files: ['vite.config.js', 'scripts/**/*.js'],
     languageOptions: {
       globals: { ...globals.node },
     },

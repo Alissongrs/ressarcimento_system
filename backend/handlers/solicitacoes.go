@@ -229,6 +229,9 @@ func CriarSolicitacao(c *gin.Context) {
 		return
 	}
 	id, _ := res.LastInsertId()
+	if status == "aprovado" {
+		executarRelatorioJa(sqlDB, id, acaoPtr)
+	}
 	c.JSON(http.StatusOK, gin.H{"ok": true, "id": id, "status": status, "auto": acaoJSON != nil, "precisa_aprovacao": precisaAprovacao})
 }
 
@@ -256,7 +259,7 @@ func InterpretarSolicitacao(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{"pode_executar": false, "comando": comando, "motivo": motivo, "leitura": procedit.EhLeitura(msg, nil)})
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"pode_executar": true, "comando": true, "preview": prev, "op": acao.Op, "leitura": procedit.EhLeitura(msg, acao)})
+	c.JSON(http.StatusOK, gin.H{"pode_executar": true, "comando": true, "preview": prev, "op": acao.Op, "relatorio": acao.Relatorio, "leitura": procedit.EhLeitura(msg, acao)})
 }
 
 // ListarSolicitacoes — GET /api/v1/solicitacoes?status=pendente
@@ -282,7 +285,8 @@ func ListarSolicitacoes(c *gin.Context) {
 		conds = append(conds, "status = ?")
 		args = append(args, status)
 	}
-	if mine == "1" || strings.EqualFold(mine, "true") {
+	// quem não é aprovador só lista os próprios pedidos, mesmo sem pedir mine=1
+	if mine == "1" || strings.EqualFold(mine, "true") || !ehAprovador(c) {
 		uid, _ := usuarioIA(c)
 		conds = append(conds, "id_usuario = ?")
 		args = append(args, uid)
@@ -694,13 +698,21 @@ func CorrigirSolicitacao(c *gin.Context) {
 
 	// confere que o pedido é do próprio solicitante
 	var dono sql.NullInt64
-	var msgAtual sql.NullString
-	if err := sqlDB.QueryRow("SELECT id_usuario, mensagem FROM FT_SOLICITACOES WHERE id=?", id).Scan(&dono, &msgAtual); err != nil {
+	var msgAtual, acaoAtual sql.NullString
+	if err := sqlDB.QueryRow("SELECT id_usuario, mensagem, acao_json FROM FT_SOLICITACOES WHERE id=?", id).Scan(&dono, &msgAtual, &acaoAtual); err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "pedido não encontrado"})
 		return
 	}
 	if !dono.Valid || dono.Int64 != uid {
 		c.JSON(http.StatusForbidden, gin.H{"error": "este pedido não é seu"})
+		return
+	}
+
+	// Pedido que nasceu como CONSULTA continua consulta: a correção é relida só como leitura, sem
+	// passar pelo caminho de alteração (em 21/12/2026 a frase "Sure eu preciso das faturas em PDF",
+	// corrigindo o pedido #87, foi gravada como concessionária de um processo).
+	if pedidoEraLeitura(msgAtual.String, acaoAtual.String) {
+		corrigirLeitura(c, sqlDB, id, uname, msgAtual.String, acaoAtual.String, nota)
 		return
 	}
 
@@ -845,7 +857,14 @@ func ResponderConfirmacao(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"ok": true, "status": "revisao"})
+	// A resposta completou um pedido de fatura/relatório pronto? Roda na hora, sem esperar o worker.
+	var msgBase sql.NullString
+	_ = sqlDB.QueryRow("SELECT mensagem FROM FT_SOLICITACOES WHERE id=?", id).Scan(&msgBase)
+	status := "revisao"
+	if a := procedit.AcaoFaturas(textoDasRespostas(msgBase.String)); a != nil {
+		status = enfileirarRelatorio(c, sqlDB, id, a)
+	}
+	c.JSON(http.StatusOK, gin.H{"ok": true, "status": status})
 }
 
 // BaixarAnexoSolicitacao — GET /api/v1/solicitacoes/:id/anexo/:aid
@@ -953,6 +972,25 @@ func ExportarSolicitacao(c *gin.Context) {
 	}
 }
 
+const rotuloLink = "Abrir PDF"
+
+// linkCelula: a célula é um endereço http(s)? No arquivo ele vira um link clicável.
+func linkCelula(v string) bool {
+	return (strings.HasPrefix(v, "https://") || strings.HasPrefix(v, "http://")) && !strings.ContainsAny(v, " \"<>")
+}
+
+func celulaExcel(f *excelize.File, aba, cell, v string) {
+	if !linkCelula(v) {
+		f.SetCellValue(aba, cell, v)
+		return
+	}
+	f.SetCellValue(aba, cell, rotuloLink)
+	_ = f.SetCellHyperLink(aba, cell, v, "External")
+	if st, err := f.NewStyle(&excelize.Style{Font: &excelize.Font{Color: "0563C1", Underline: "single"}}); err == nil {
+		_ = f.SetCellStyle(aba, cell, cell, st)
+	}
+}
+
 func gerarExcel(titulo string, header []string, linhas [][]string) *excelize.File {
 	f := excelize.NewFile()
 	sh := "Relatório"
@@ -979,7 +1017,7 @@ func gerarExcel(titulo string, header []string, linhas [][]string) *excelize.Fil
 		linha++
 		for ci, v := range row {
 			cell, _ := excelize.CoordinatesToCellName(ci+1, linha)
-			f.SetCellValue(sh, cell, v)
+			celulaExcel(f, sh, cell, v)
 		}
 	}
 	for ci := range header {
@@ -1004,6 +1042,10 @@ func gerarHTMLWord(titulo string, header []string, linhas [][]string, texto stri
 		for _, row := range linhas {
 			b.WriteString("<tr>")
 			for _, v := range row {
+				if linkCelula(v) {
+					b.WriteString(`<td><a href="` + html.EscapeString(v) + `">` + rotuloLink + `</a></td>`)
+					continue
+				}
 				b.WriteString("<td>" + html.EscapeString(v) + "</td>")
 			}
 			b.WriteString("</tr>")
@@ -1017,7 +1059,11 @@ func gerarHTMLWord(titulo string, header []string, linhas [][]string, texto stri
 }
 
 func gerarPDF(titulo string, header []string, linhas [][]string, texto string) []byte {
-	pdf := gofpdf.New("P", "mm", "A4", "")
+	orient, util := "P", 186.0
+	if len(header) > 6 { // muitas colunas: página deitada
+		orient, util = "L", 273.0
+	}
+	pdf := gofpdf.New(orient, "mm", "A4", "")
 	pdf.SetMargins(12, 12, 12)
 	pdf.AddPage()
 	tr := pdf.UnicodeTranslatorFromDescriptor("") // cp1252 p/ acentos
@@ -1028,7 +1074,7 @@ func gerarPDF(titulo string, header []string, linhas [][]string, texto string) [
 	}
 	if len(header) > 0 {
 		nc := len(header)
-		w := 186.0 / float64(nc)
+		w := util / float64(nc)
 		pdf.SetFont("Arial", "B", 8)
 		pdf.SetFillColor(30, 58, 95)
 		pdf.SetTextColor(255, 255, 255)
@@ -1044,7 +1090,13 @@ func gerarPDF(titulo string, header []string, linhas [][]string, texto string) [
 				if i < len(row) {
 					v = row[i]
 				}
-				pdf.CellFormat(w, 5, tr(v), "1", 0, "L", false, 0, "")
+				if linkCelula(v) {
+					pdf.SetTextColor(5, 99, 193)
+					pdf.CellFormat(w, 5, rotuloLink, "1", 0, "L", false, 0, v)
+					pdf.SetTextColor(0, 0, 0)
+					continue
+				}
+				pdf.CellFormat(w, 5, cabeNaCelula(pdf, tr(v), w), "1", 0, "L", false, 0, "")
 			}
 			pdf.Ln(-1)
 		}
@@ -1055,6 +1107,17 @@ func gerarPDF(titulo string, header []string, linhas [][]string, texto string) [
 	var buf bytes.Buffer
 	_ = pdf.Output(&buf)
 	return buf.Bytes()
+}
+
+// cabeNaCelula corta com "..." o texto que invadiria a coluna vizinha (o Excel traz completo).
+func cabeNaCelula(pdf *gofpdf.Fpdf, v string, w float64) string {
+	if pdf.GetStringWidth(v) <= w-2 {
+		return v
+	}
+	for len(v) > 0 && pdf.GetStringWidth(v+"...") > w-2 {
+		v = v[:len(v)-1] // já está em cp1252: 1 byte por letra
+	}
+	return v + "..."
 }
 
 var reMDSep = regexp.MustCompile(`^:?-{2,}:?$`)
@@ -1208,7 +1271,7 @@ func gerarExcelAbas(abas []abaMD) *excelize.File {
 		for ri, row := range a.linhas {
 			for ci, v := range row {
 				cell, _ := excelize.CoordinatesToCellName(ci+1, ri+2)
-				f.SetCellValue(nm, cell, v)
+				celulaExcel(f, nm, cell, v)
 			}
 		}
 		for ci, hd := range a.header {

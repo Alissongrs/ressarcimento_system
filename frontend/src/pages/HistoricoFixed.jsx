@@ -1,25 +1,13 @@
 // src/pages/HistoricoFixed.jsx
 // Tela /historico — consome /api/v2/historico (banco refatorado).
 // Colunas: Data | Processo | UC | Cliente | Distribuidora | Instância | Etapa | Status | Aprovação | Comentário | Usuário | Ações
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Search as SearchIcon, RefreshCcw, Download } from 'lucide-react';
+import { getHistoricoGlobal } from '../services/processoV2Service.js';
+import { useDebounce } from '../hooks/useDebounce.js';
 
-function getBackendOrigin() {
-  const env = (import.meta?.env?.VITE_BACKEND_ORIGIN || '').toString().trim();
-  if (env) return env.replace(/\/$/, '');
-  try {
-    const { protocol, hostname } = window.location;
-    return `${protocol}//${hostname}:8080`;
-  } catch {
-    return 'http://localhost:8080';
-  }
-}
-
-function getAuthToken() {
-  try {
-    return localStorage.getItem('userToken') || '';
-  } catch { return ''; }
-}
+const POR_PAGINA = 100;
 
 const extrair = (v) => {
   if (v == null) return '';
@@ -34,7 +22,7 @@ function normalizeHistItem(it) {
   const refNome = (r) => (r && typeof r === 'object') ? (r.nome || '') : '';
   return {
     id: it.id_historico,
-    processoId: it.processo_id,
+    processoId: it.id_processo,
     codigoPublico: it.codigo_publico || '',
     uc: extrair(it.uc),
     cliente: extrair(it.cliente),
@@ -72,10 +60,6 @@ function fmtDateBR(iso) {
 }
 
 export default function HistoricoFixed() {
-  const [rows, setRows] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-
   const [q, setQ] = useState('');
   const [fIni, setFIni] = useState('');
   const [fFim, setFFim] = useState('');
@@ -86,62 +70,41 @@ export default function HistoricoFixed() {
   const [fUC, setFUC] = useState('');
   const [fProc, setFProc] = useState('');
 
-  useEffect(() => {
-    let mounted = true;
-    (async () => {
-      setLoading(true);
-      setError('');
-      try {
-        const origin = getBackendOrigin();
-        const token = getAuthToken();
-        const headers = token ? { Authorization: `Bearer ${token}` } : {};
-        const url = `${origin}/api/v2/historico?limit=2000`;
-        const r = await fetch(url, { headers });
-        if (!r.ok) {
-          throw new Error(`HTTP ${r.status}`);
-        }
-        const j = await r.json();
-        const data = Array.isArray(j?.items) ? j.items : [];
-        const norm = data.map(normalizeHistItem)
-          .sort((a, b) => new Date(b.data || '1970-01-01') - new Date(a.data || '1970-01-01'));
-        if (mounted) setRows(norm);
-      } catch (e) {
-        if (mounted) setError(`Não foi possível carregar o histórico: ${e?.message || e}`);
-      } finally {
-        if (mounted) setLoading(false);
-      }
-    })();
-    return () => { mounted = false; };
-  }, []);
+  // Filtro e página no servidor: a busca vale para TODO o histórico (antes só para os 2.000 mais recentes)
+  const filtrosTela = JSON.stringify({
+    q: q.trim() || undefined, ini: fIni || undefined, fim: fFim || undefined,
+    distribuidora: fDist.trim() || undefined, instancia_nome: fInstancia.trim() || undefined,
+    etapa_nome: fEtapa.trim() || undefined, status_nome: fStatus.trim() || undefined,
+    uc: fUC.trim() || undefined, processo: fProc.trim() || undefined,
+  });
+  const filtros = useDebounce(filtrosTela, 400);
+  const [pag, setPag] = useState({ filtros: '', n: 1 });
+  const page = pag.filtros === filtros ? pag.n : 1; // filtro novo → 1ª página
+  const irPara = (n) => setPag({ filtros, n });
+  const { data, isLoading, isFetching, error, refetch } = useQuery({
+    queryKey: ['v2', 'historico-global', filtros, page],
+    queryFn: () => getHistoricoGlobal({ ...JSON.parse(filtros), page, limit: POR_PAGINA }),
+    placeholderData: keepPreviousData,
+  });
+  const linhas = useMemo(() => (data?.items || []).map(normalizeHistItem), [data]);
+  const total = data?.total || 0;
+  const totalPaginas = Math.max(1, Math.ceil(total / POR_PAGINA));
 
-  const filtered = useMemo(() => {
-    const termo = q.trim().toLowerCase();
-    const ini = fIni ? new Date(fIni + 'T00:00:00') : null;
-    const fim = fFim ? new Date(fFim + 'T23:59:59') : null;
-    const lc = (s) => String(s ?? '').toLowerCase();
-    return rows.filter((r) => {
-      if (ini || fim) {
-        const d = r.data ? new Date(r.data) : null;
-        if (ini && d && d < ini) return false;
-        if (fim && d && d > fim) return false;
-      }
-      if (fDist && lc(r.distribuidora).indexOf(lc(fDist)) === -1) return false;
-      if (fInstancia && lc(r.instancia).indexOf(lc(fInstancia)) === -1) return false;
-      if (fEtapa && lc(r.etapa).indexOf(lc(fEtapa)) === -1) return false;
-      if (fStatus && lc(r.status).indexOf(lc(fStatus)) === -1) return false;
-      if (fUC && lc(r.uc).indexOf(lc(fUC)) === -1) return false;
-      if (fProc && lc(r.processoId).indexOf(lc(fProc)) === -1) return false;
-
-      if (!termo) return true;
-      const blob = [
-        r.processoId, r.codigoPublico, r.uc, r.cliente, r.distribuidora,
-        r.instancia, r.etapa, r.status, r.aprovacao, r.comentario, r.usuario,
-      ].map((x) => (x == null ? '' : String(x))).join(' ').toLowerCase();
-      return blob.includes(termo);
-    });
-  }, [rows, q, fIni, fFim, fDist, fInstancia, fEtapa, fStatus, fUC, fProc]);
-
-  const handleExportCsv = () => {
+  const [exportando, setExportando] = useState(false);
+  const [erroExport, setErroExport] = useState('');
+  const handleExportCsv = async () => {
+    setExportando(true);
+    setErroExport('');
+    try {
+      const { items = [] } = await getHistoricoGlobal({ ...JSON.parse(filtros), limit: 50000 });
+      gerarCsv(items.map(normalizeHistItem));
+    } catch (e) {
+      setErroExport(`Não consegui exportar: ${e?.message || e}`);
+    } finally {
+      setExportando(false);
+    }
+  };
+  const gerarCsv = (registros) => {
     const headers = [
       'Data', 'Processo', 'Código Público', 'UC', 'Cliente', 'Distribuidora',
       'Instância', 'Etapa', 'Status', 'Aprovação', 'Comentário', 'Usuário',
@@ -152,7 +115,7 @@ export default function HistoricoFixed() {
       return /[";\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
     };
     const lines = [headers.join(sep)];
-    for (const r of filtered) {
+    for (const r of registros) {
       lines.push([
         esc(fmtDateBR(r.data)),
         esc(r.processoId),
@@ -168,7 +131,7 @@ export default function HistoricoFixed() {
         esc(r.usuario),
       ].join(sep));
     }
-    const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8' });
+    const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = `historico_${new Date().toISOString().slice(0,10)}.csv`;
@@ -176,13 +139,13 @@ export default function HistoricoFixed() {
     URL.revokeObjectURL(a.href);
   };
 
-  if (loading) return <div className="p-6"><span className="sap-loading">Carregando histórico…</span></div>;
+  if (isLoading) return <div className="p-6"><span className="sap-loading">Carregando histórico…</span></div>;
   if (error) return (
     <div className="p-6 text-[var(--danger)]">
-      {error}
+      Não foi possível carregar o histórico: {error.message}
       <div className="mt-3">
         <button
-          onClick={() => window.location.reload()}
+          onClick={() => refetch()}
           className="inline-flex items-center gap-2 px-3 py-2 rounded border panel-border panel-bg-60"
         >
           <RefreshCcw size={16} /> Tentar novamente
@@ -241,10 +204,11 @@ export default function HistoricoFixed() {
             </button>
             <button
               onClick={handleExportCsv}
+              disabled={exportando || !total}
               className="px-3 py-2 rounded bg-[var(--accent)] text-[var(--fg)] flex items-center gap-2"
               title="Exportar CSV"
             >
-              <Download size={16} /> Exportar
+              <Download size={16} /> {exportando ? 'Exportando…' : 'Exportar'}
             </button>
           </div>
         </div>
@@ -289,6 +253,13 @@ export default function HistoricoFixed() {
         </div>
       </div>
 
+      {erroExport && <div className="mb-2 text-sm text-[var(--danger)]" role="alert">{erroExport}</div>}
+      <div className="mb-2 flex items-center gap-3 text-sm">
+        <button type="button" className="px-3 py-1 rounded border panel-border panel-bg-60" disabled={page <= 1} onClick={() => irPara(page - 1)}>← Anterior</button>
+        <span>Página {page} de {totalPaginas} · {total.toLocaleString('pt-BR')} movimentação(ões){isFetching ? ' · atualizando…' : ''}</span>
+        <button type="button" className="px-3 py-1 rounded border panel-border panel-bg-60" disabled={page >= totalPaginas} onClick={() => irPara(page + 1)}>Próxima →</button>
+      </div>
+
       <div className="border border-dashed border-[var(--border)] rounded-md overflow-auto">
         <table className="min-w-full text-[12px] border-collapse">
           <thead className="bg-[var(--panel-processos)]/60 sticky top-0">
@@ -308,7 +279,7 @@ export default function HistoricoFixed() {
             </tr>
           </thead>
           <tbody>
-            {filtered.map((r) => (
+            {linhas.map((r) => (
               <tr key={r.id} className="odd:bg-[rgba(255,255,255,0.02)]">
                 <td className="px-2 py-1 border border-[var(--border)] whitespace-nowrap">{fmtDateBR(r.data) || '-'}</td>
                 <td className="px-2 py-1 border border-[var(--border)]">{r.codigoPublico || r.processoId || '-'}</td>
@@ -347,7 +318,7 @@ export default function HistoricoFixed() {
                 </td>
               </tr>
             ))}
-            {!filtered.length && (
+            {!linhas.length && (
               <tr>
                 <td className="px-2 py-4 text-center opacity-70" colSpan={12}>
                   Nenhum registro encontrado com os filtros atuais.

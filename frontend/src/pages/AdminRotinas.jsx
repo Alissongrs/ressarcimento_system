@@ -3,6 +3,7 @@
 // reativa e desativa; na aba "Por usuário" fica o histórico de cada pessoa e o botão para
 // desativar tudo de quem saiu da empresa (nada é apagado).
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { usePolling } from '../hooks/usePolling.js';
 import { Repeat, RefreshCw, Check, X, Pause, Play, Ban, History, Undo2, Users, Lock } from 'lucide-react';
 import api from '../services/apiClient.js';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -72,7 +73,8 @@ export default function AdminRotinas() {
     }
   }, [filtro, isAdmin]);
 
-  useEffect(() => { carregar(); const t = setInterval(carregar, 30000); return () => clearInterval(t); }, [carregar]);
+  useEffect(() => { carregar(); }, [carregar]);
+  usePolling(carregar, 30000);
 
   const acao = async (r, a) => {
     let motivo = '';

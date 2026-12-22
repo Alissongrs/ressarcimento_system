@@ -1,4 +1,6 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { avisarErro } from '../lib/avisarErro.js';
+import { usePolling } from '../hooks/usePolling.js';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { Bell } from 'lucide-react';
@@ -51,10 +53,10 @@ export default function AvisosBell() {
 
   useEffect(() => {
     carregar();
-    const id = setInterval(carregar, 60_000);
     window.addEventListener('avisos:changed', carregar);
-    return () => { clearInterval(id); window.removeEventListener('avisos:changed', carregar); };
+    return () => window.removeEventListener('avisos:changed', carregar);
   }, [carregar]);
+  usePolling(carregar, 60_000);
 
   useEffect(() => {
     if (!aberto) return undefined;
@@ -92,7 +94,7 @@ export default function AvisosBell() {
         nao_lidos: Number(data?.nao_lidos ?? d.nao_lidos),
         meus: d.meus.map((a) => (a.id === id ? { ...a, lido: true, ciente_em: new Date().toISOString() } : a)),
       }));
-    } catch { /* continua pendente; a pessoa pode apertar de novo */ }
+    } catch (e) { avisarErro('Não consegui registrar a ciência do aviso. Tente de novo.', e); }
     setEnviando(null);
   };
 

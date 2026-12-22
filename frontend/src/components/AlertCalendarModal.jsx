@@ -1,4 +1,5 @@
 import React from 'react';
+import { avisarErro } from '../lib/avisarErro.js';
 import { CalendarDays, Clock3, Plus, Trash2, X } from 'lucide-react';
 import { DayPicker } from 'react-day-picker';
 import 'react-day-picker/dist/style.css';
@@ -139,14 +140,14 @@ export default function AlertCalendarModal({ open, onClose }) {
         lido: !(item.lido === true),
       });
       await loadRows();
-    } catch {}
+    } catch (e) { avisarErro('Não consegui atualizar o lembrete.', e); }
   };
 
   const handleDelete = async (item) => {
     try {
       await excluirAlerta(item.id_alerta ?? item.id);
       await loadRows();
-    } catch {}
+    } catch (e) { avisarErro('Não consegui excluir o lembrete.', e); }
   };
 
   return (

@@ -4,6 +4,7 @@
 // (o mesmo caminho do chat) e o worker da VPS (worker/run_jobs.py, a cada minuto) executa e devolve o
 // andamento e o resultado aqui. Backend: GET/POST /api/v1/tarefas-vps (handlers/tarefas_handler.go).
 import React, { useCallback, useEffect, useState } from 'react';
+import { usePolling } from '../hooks/usePolling.js';
 import { ClipboardCheck, Play, RefreshCw, Server } from 'lucide-react';
 import api from '../services/apiClient.js';
 import BaixarExtensao from '../components/BaixarExtensao.jsx';
@@ -335,10 +336,7 @@ export default function TarefasSistema() {
   const execucoes = dados?.execucoes || [];
   const algumaAndando = execucoes.some((e) => e.em_andamento);
   useEffect(() => { carregar(); }, [carregar]);
-  useEffect(() => {
-    const t = setInterval(carregar, algumaAndando ? 15000 : 60000);
-    return () => clearInterval(t);
-  }, [carregar, algumaAndando]);
+  usePolling(carregar, algumaAndando ? 15000 : 60000);
 
   const rodar = async (job, empresas) => {
     try {

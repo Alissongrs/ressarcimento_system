@@ -4,6 +4,7 @@
 // o histórico das execuções e quem recebe os avisos (alerta na tela + WhatsApp, se conectado).
 // O backend confere a cada 15 min; aqui a lista se atualiza sozinha a cada minuto.
 import React, { useCallback, useEffect, useState } from 'react';
+import { usePolling } from '../../hooks/usePolling.js';
 import { Activity, ChevronDown, ChevronRight, Loader2, RefreshCw } from 'lucide-react';
 import { obterSaude, listarExecucoes, definirAviso, testarAviso } from '../../services/rotinasSaudeService.js';
 
@@ -110,7 +111,8 @@ export default function CartaoRotinas() {
       setErro(e?.response?.data?.error?.message || 'Não foi possível ler a saúde das rotinas.');
     } finally { setCarregando(false); }
   }, []);
-  useEffect(() => { carregar(); const t = setInterval(carregar, 60000); return () => clearInterval(t); }, [carregar]);
+  useEffect(() => { carregar(); }, [carregar]);
+  usePolling(carregar, 60000);
 
   const itens = dados?.itens || [];
   const nProb = itens.filter((i) => PROBLEMA.has(i.estado)).length;

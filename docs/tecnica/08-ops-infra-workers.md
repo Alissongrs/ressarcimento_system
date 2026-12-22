@@ -57,7 +57,7 @@ não Task Scheduler. Instala com `crontab worker/crontab.sure`. Variável `W` =
 ## Cron jobs (`worker/crontab.sure`)
 
 ```
-*/3 * * * *  $W/run_worker.sh              # Worker tier-2 (claude -p), só se há fila
+* * * * *    $W/run_worker.sh              # Worker tier-2 (claude -p): olha a fila a cada ~10 s; após falha espera 3→60 min
 * * * * *    $W/run_executor.sh            # executor determinístico de solicitações
 * * * * *    $W/run_jobs.sh                # jobs de host pedidos no chat (agua_sync)
 * * * * *    $W/run_testes_regras.sh       # auditor do botão "Testar" (/regras)

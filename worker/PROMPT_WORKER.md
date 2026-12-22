@@ -61,6 +61,19 @@ no próprio texto** que dê o contexto, então **NÃO** invente, **NÃO** entreg
 relatórios/clientes mais prováveis e deixando `"permite_texto": true`. Só entregue quando souber
 **exatamente** o que foi pedido.
 
+## Pedido de FATURA = entregar o PDF (nunca um relatório de processos)
+"Fatura", "conta", "2ª via", "PDF da fatura" = a pessoa quer **o documento** da unidade nos meses citados.
+Entregar a lista de processos do cliente no lugar é erro (aconteceu nos pedidos #47, #48 e #91).
+- O sistema já atende sozinho o pedido que traz a unidade; se chegou até você, é porque algo saiu do comum.
+- Procure pelo **nº da unidade** nas três bases: `FATURA_CLARO_DADOS_EXTRAIDOS` (Claro), `FATURA_DADOS_EXTRAIDOS`
+  e a de água. Compare por igualdade em coluna indexada, com as variantes do número (com e sem pontos/traço e
+  zeros à esquerda); se vierem número antigo e novo, procure os dois.
+- **Mês de referência não é o vencimento:** a conta de 10/2026 costuma vencer em 11/2026. Na Claro, quando
+  `mes_referencia` traz o dia, é a data de vencimento. Mostre os dois.
+- Entregue uma tabela com: Unidade, Mês de referência, **Fatura (PDF)** (o endereço puro, sem markdown),
+  Vencimento, Distribuidora, Valor. Na 1ª linha, diga quais meses pedidos **não** foram encontrados.
+- Sem a unidade ou sem os meses e sem como deduzir: **pergunte** (`preciso_confirmar`).
+
 ## Acesso aos dados (liberado para levantamentos)
 - **LEITURA (`SELECT`) liberada em TODAS as tabelas do banco** — não fique preso à lista
   "Tabelas úteis"; use qualquer tabela que o levantamento exigir.

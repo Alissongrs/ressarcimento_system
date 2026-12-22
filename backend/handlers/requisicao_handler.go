@@ -1294,7 +1294,21 @@ func GetRequisicoesDepartamento(c *gin.Context) {
 		}
 	}
 
-	query := baseSelect + orderBy
+	// ?q= : cada palavra pode casar com o nº, a UC, o cliente ou a concessionária (qualquer uma)
+	filtro, args := "", []interface{}{}
+	for _, t := range strings.Fields(c.Query("q")) {
+		if len(args) >= 80 { // até 20 palavras
+			break
+		}
+		like := "%" + t + "%"
+		filtro += " OR r.id_requisicao LIKE ? OR r.uc LIKE ? OR r.cliente LIKE ? OR r.concessionaria LIKE ?"
+		args = append(args, like, like, like, like)
+	}
+	if filtro != "" {
+		filtro = " WHERE " + strings.TrimPrefix(filtro, " OR ")
+	}
+
+	query := baseSelect + filtro + orderBy
 	if limitSQL != "" {
 		query += " LIMIT " + limitSQL
 		if offsetSQL != "" {
@@ -1302,7 +1316,7 @@ func GetRequisicoesDepartamento(c *gin.Context) {
 		}
 	}
 
-	rows, err := database.GormDB_App.Raw(query).Rows()
+	rows, err := database.GormDB_App.Raw(query, args...).Rows()
 	if err != nil {
 		log.Printf("GetRequisicoesDepartamento: erro na query: %v", err)
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Erro ao listar requisiÃ§ões"})

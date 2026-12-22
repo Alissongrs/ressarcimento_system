@@ -52,7 +52,7 @@ type ChatInterpretacao struct {
 var chatIntencoesValidas = map[string]bool{
 	"abrir_requisicao": true, "consulta_processo": true, "resumo_cliente": true,
 	"tempo_medio": true, "relatorio": true, "alteracao": true, "pergunta": true,
-	"saudacao": true, "outro": true,
+	"saudacao": true, "outro": true, "fatura": true,
 }
 
 const chatInterpretarSystem = `Você é a camada de interpretação do chat do SURE, um sistema de ressarcimento de
@@ -76,6 +76,12 @@ Intenções possíveis (campo "intencao"):
 - "tempo_medio": quer o tempo médio de deferimento de uma concessionária.
 - "relatorio": quer uma lista, planilha, Excel ou relatório (com ou sem filtros), ou um levantamento
   que precisa consultar a base.
+- "fatura": quer a FATURA (conta de luz/energia/água, 2ª via, PDF) de uma unidade consumidora, de um ou
+  mais meses (ex.: "preciso da fatura de 08, 09 e 10/2026 da unidade 123", "me manda as contas da UC X",
+  "e a de novembro?" depois de um pedido de fatura). O que a pessoa quer receber é o PDF. NUNCA classifique
+  como "relatorio" nem escreva a palavra "relatório" no pedido reescrito: escreva "Faturas em PDF da unidade
+  <número> de <meses>". Se a UC tiver número antigo e novo, mantenha os dois. Se faltar o número da unidade
+  e a conversa não disser qual é, use precisa_esclarecer=true e pergunte a unidade e os meses.
 - "alteracao": quer MUDAR dados (mover etapa, atualizar valor, inserir histórico, corrigir campo).
 - "pergunta": dúvida sobre processos/dados que se responde em texto.
 - "saudacao": só cumprimentou/agradeceu.

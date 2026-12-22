@@ -3,6 +3,7 @@
 // conversas (mensagens recebidas e enviadas pelo número do departamento) e responde. Conectar,
 // desconectar e escolher o grupo dos avisos são só do admin. Backend: backend/whatsapp.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { usePolling } from '../hooks/usePolling.js';
 import { MessageCircle, Paperclip, RefreshCw, Search, Send, Smartphone } from 'lucide-react';
 import api, { withAuthToken } from '../services/apiClient.js';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -74,7 +75,8 @@ function HistoricoCompleto({ isAdmin, conectado, chat, onErro, onNomes }) {
   const ler = useCallback(async () => {
     try { const { data } = await api.get('/whatsapp/historico'); setP(data); } catch { /* sem progresso */ }
   }, []);
-  useEffect(() => { ler(); const t = setInterval(ler, 5000); return () => clearInterval(t); }, [ler]);
+  useEffect(() => { ler(); }, [ler]);
+  usePolling(ler, 5000);
   const chamar = async (url, body) => {
     setBusy(true);
     try { const { data } = await api.post(url, body || {}); setP(data); }
@@ -198,8 +200,10 @@ function Conversas({ conectado, inicial, onErro, isAdmin }) {
     } catch (e) { onErro(e?.response?.data?.error || 'Falha ao carregar as mensagens.'); }
   }, [chat, onErro]);
 
-  useEffect(() => { carregarLista(); const t = setInterval(carregarLista, 15000); return () => clearInterval(t); }, [carregarLista]);
-  useEffect(() => { carregarMsgs(); const t = setInterval(carregarMsgs, 10000); return () => clearInterval(t); }, [carregarMsgs]);
+  useEffect(() => { carregarLista(); }, [carregarLista]);
+  usePolling(carregarLista, 15000);
+  useEffect(() => { carregarMsgs(); }, [carregarMsgs]);
+  usePolling(carregarMsgs, 10000);
   useEffect(() => { fimRef.current?.scrollIntoView({ block: 'end' }); }, [msgs.length]);
 
   const enviar = async (para, txt, limpar) => {
@@ -387,9 +391,8 @@ export default function WhatsappEmpresa() {
   // enquanto o QR está na tela, confere a cada 2s (para sumir assim que escanear)
   useEffect(() => {
     carregarEstado();
-    const t = setInterval(carregarEstado, estado?.qr ? 2000 : 15000);
-    return () => clearInterval(t);
   }, [carregarEstado, estado?.qr]);
+  usePolling(carregarEstado, estado?.qr ? 2000 : 15000);
 
   return (
     <div className="p-4 md:p-6 space-y-4 w-full">

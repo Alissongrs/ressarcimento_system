@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { usePolling } from '../hooks/usePolling.js';
 import { Check, Copy, Trash2, RefreshCw, Inbox, Undo2 } from 'lucide-react';
 import { listarSolicitacoes, aprovarSolicitacao, deletarSolicitacao, reverterSolicitacao } from '../services/solicitacoesService';
 
@@ -38,9 +39,8 @@ export default function SolicitacoesPanel() {
 
   useEffect(() => {
     carregar();
-    const t = setInterval(carregar, 15000);
-    return () => clearInterval(t);
   }, [carregar]);
+  usePolling(carregar, 15000);
 
   const aprovar = async (id) => {
     setBusyId(id);

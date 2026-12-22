@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"ressarcimento-backend/database"
+	"ressarcimento-backend/procedit"
 )
 
 var (
@@ -31,6 +32,12 @@ func ucsDaPergunta(q string) []string {
 			vistos[s] = true
 			out = append(out, s)
 		}
+	}
+	for _, u := range procedit.UnidadesDoTexto(q) { // aceita 2.959.734.045-69, zeros à esquerda e 13 dígitos
+		add(u)
+	}
+	if len(out) > 0 {
+		return out
 	}
 	for _, m := range reUCNum.FindAllStringSubmatch(strings.ToUpper(q), -1) {
 		add(m[1])
@@ -53,6 +60,13 @@ func fetchFaturasByUC(uc string) string {
 		return ""
 	}
 	var sb strings.Builder
+
+	// as três bases (Claro, energia e água) pelo nº impresso; o que segue abaixo só cobre o que ela não acha
+	if tabs, resumo, err := procedit.RunRelatorioAbas(db, "faturas_uc", map[string]string{"ucs": uc, "ultimas": "36"}); err != nil {
+		leituras.Registrar("fetchFaturasByUC", err)
+	} else if len(tabs) > 0 && len(tabs[0].Linhas) > 0 {
+		return fmt.Sprintf("## Faturas da UC %s (o link é o PDF: entregue como [abrir a fatura](url))\n%s", uc, procedit.FormatarResultado(tabs, resumo, 36))
+	}
 
 	// energia: o índice (numero_instalacao, codigo_uc) cobre o filtro → pega os ids e depois as linhas
 	rows, err := db.Query(`

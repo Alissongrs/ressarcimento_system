@@ -1018,6 +1018,9 @@ SELECT h.id_processo, h.data_movimentacao,
 func FormatarResultado(tabs []Tabela, resumo string, capN int) string {
 	var b strings.Builder
 	b.WriteString("📊 " + resumo + "\n\n")
+	if len(tabs) == 1 && len(tabs[0].Linhas) == 0 {
+		return b.String() // sem linhas: só a frase (tabela vazia aparecia como texto cru no chat)
+	}
 	for i, t := range tabs {
 		if len(tabs) > 1 {
 			b.WriteString("### " + strings.ReplaceAll(t.Nome, "\n", " ") + "\n")

@@ -1,4 +1,6 @@
 import React, { useEffect, useState } from 'react';
+import { registrarFalha } from '../lib/avisarErro.js';
+import { usePolling } from '../hooks/usePolling.js';
 import { Bell } from 'lucide-react';
 import AlertsModal from './AlertsModal';
 import api from '../services/api';
@@ -11,16 +13,16 @@ export default function NavBell() {
     try {
       const { data } = await api.get('/alertas', { params: { overdue: 1, unread: 1 }});
       setCount(Array.isArray(data) ? data.length : 0);
-    } catch (_) {}
+    } catch (e) { registrarFalha('alertas: contagem', e); }
   };
 
   useEffect(() => {
     refresh();
-    const id = setInterval(refresh, 60_000); // atualiza a cada minuto
     const onChanged = () => refresh();
     try { window.addEventListener('alerts:changed', onChanged); } catch {}
-    return () => { clearInterval(id); try { window.removeEventListener('alerts:changed', onChanged); } catch {} };
+    return () => { try { window.removeEventListener('alerts:changed', onChanged); } catch {} };
   }, []);
+  usePolling(refresh, 60_000);
 
   return (
     <>

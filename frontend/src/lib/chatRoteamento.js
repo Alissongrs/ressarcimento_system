@@ -36,6 +36,9 @@ export function pedidoDaResposta(conteudo) {
   return m ? m[1] : null;
 }
 
+// A frase PODE ser um pedido de fatura (quem decide é o servidor, que confere unidade e meses).
+export const RE_FALA_DE_FATURA = /fatura|\bcontas?\b|\b2\s*[ªa]?\s*via|segunda\s+via|boleto|\bpdfs?\b/i;
+
 // montarPedidoIA: texto que vai para a fila a partir da interpretação da OpenAI — pedido reescrito com o
 // contexto da conversa, os filtros explícitos (o worker aplica todos) e o texto original quando difere.
 export function montarPedidoIA(it, original) {

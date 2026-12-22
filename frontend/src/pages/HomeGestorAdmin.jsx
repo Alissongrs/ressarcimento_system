@@ -1,6 +1,7 @@
 // src/pages/HomeGestorAdmin.jsx
 
 import React, { useRef, useEffect } from 'react';
+import { avisarErro } from '../lib/avisarErro.js';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -496,7 +497,7 @@ export default function HomeGestorAdmin() {
       try {
         const { data } = await apiClient.get('/acoes-do-dia');
         setAcoes(data);
-      } catch { /* silencioso */ }
+      } catch (e) { avisarErro('Não consegui carregar as ações do dia.', e); }
       finally { setLoadingAcoes(false); }
     })();
   }, []);

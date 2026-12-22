@@ -3,6 +3,7 @@
 // volume por dia e por hora, assuntos (por palavras-chave), contatos mais ativos e mensagens com palavras
 // de alerta. Só conversas diretas; nada é ligado a processo. Dados: GET /whatsapp/insights.
 import React, { useCallback, useEffect, useState } from 'react';
+import { usePolling } from '../hooks/usePolling.js';
 import api from '../services/apiClient.js';
 import './whatsappInsights.css';
 
@@ -135,7 +136,8 @@ export default function WhatsappInsights({ onAbrirConversa, onErro }) {
     try { const { data } = await api.get('/whatsapp/insights', { params: { dias } }); setD(data); }
     catch (e) { onErro(e?.response?.data?.error || 'Falha ao carregar os insights.'); }
   }, [dias, onErro]);
-  useEffect(() => { carregar(); const t = setInterval(carregar, 60000); return () => clearInterval(t); }, [carregar]);
+  useEffect(() => { carregar(); }, [carregar]);
+  usePolling(carregar, 60000);
 
   if (!d) return <div className="text-sm wa-ins-muted p-4">Carregando…</div>;
   const r = d.resposta || {};

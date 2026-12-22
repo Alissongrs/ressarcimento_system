@@ -1,4 +1,5 @@
 import React from 'react';
+import { usePolling } from '../hooks/usePolling.js';
 import { AlertTriangle, CalendarClock } from 'lucide-react';
 import { listAlertas } from '../services/alertaService.js';
 
@@ -15,23 +16,17 @@ function uniqueById(rows = []) {
 export default function AlertTicker() {
   const [items, setItems] = React.useState([]);
 
-  React.useEffect(() => {
-    let alive = true;
-    const load = async () => {
+  const vivo = React.useRef(true);
+  React.useEffect(() => { vivo.current = true; return () => { vivo.current = false; }; }, []);
+  const load = async () => {
       const [overdue, today] = await Promise.all([
         listAlertas({ overdue: 1, unread: 1 }),
         listAlertas({ due: 'today', unread: 1 }),
       ]);
-      if (!alive) return;
+      if (!vivo.current) return;
       setItems(uniqueById([...(overdue || []), ...(today || [])]).slice(0, 12));
-    };
-    load();
-    const id = setInterval(load, 60_000);
-    return () => {
-      alive = false;
-      clearInterval(id);
-    };
-  }, []);
+  };
+  usePolling(load, 60_000, { jaAgora: true });
 
   if (!items.length) return null;
 

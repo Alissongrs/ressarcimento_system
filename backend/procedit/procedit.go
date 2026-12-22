@@ -17,6 +17,7 @@ import (
 	"database/sql"
 	"fmt"
 	"regexp"
+	"ressarcimento-backend/fluxo"
 	"ressarcimento-backend/leituras"
 	"strconv"
 	"strings"
@@ -92,23 +93,25 @@ func montarMov(db *sql.DB, p plano, idProc int64, cliente, codPub string) (*Acao
 	if p.movAprov != nil {
 		novoApr = p.movAprov
 	}
-	if alvo == 3 { // Conciliação congela Deferido (igual ao Kanban)
-		d := 1
-		novoApr = &d
-	}
 	novoSt := 1
 	if atualSt != nil {
 		novoSt = *atualSt
 	}
 	if p.movStatus != nil {
 		novoSt = *p.movStatus
-	} else if alvo == 6 && atualEt != 6 {
-		novoSt = 7 // Encerramento sem status dito → Encerrado
+	} else if alvo != atualEt {
+		novoSt = fluxo.StatusInicial(alvo, novaInst, novoSt) // status não dito: o mesmo que a tela sugere
 	}
-
-	if msg := validarTransicaoLocal(atualEt, alvo, novoApr); msg != "" {
-		return nil, "", false, msg
+	// mesmas regras do servidor (package fluxo): a prévia já avisa o que seria recusado
+	antes := fluxo.Estado{Etapa: atualEt, Instancia: atualInst, Aprovacao: atualApr}
+	if atualSt != nil {
+		antes.Status = *atualSt
 	}
+	depois := fluxo.Ajustar(antes, fluxo.Estado{Etapa: alvo, Status: novoSt, Instancia: novaInst, Aprovacao: novoApr})
+	if e := fluxo.Validar(antes, depois); e != nil {
+		return nil, "", false, e.Msg
+	}
+	novaInst, novoApr = depois.Instancia, depois.Aprovacao
 	igual := func(a, b *int) bool { return (a == nil && b == nil) || (a != nil && b != nil && *a == *b) }
 	stAtual := 0
 	if atualSt != nil {
@@ -537,32 +540,6 @@ var (
 	reEncerrar = regexp.MustCompile(`\b(encerrar|encerramento)\b`)
 )
 
-// validarTransicaoLocal replica a regra de v2.validarTransicao (adjacência / Conciliação /
-// Encerramento-com-aprovação) só para o PREVIEW avisar antes. A validação autoritativa
-// roda no executor via v2.MovimentarCore. Ordem: 1..6.
-func validarTransicaoLocal(atual, alvo int, aprov *int) string {
-	if atual == 6 && alvo != 6 {
-		return "processo já está em Encerramento (etapa terminal)"
-	}
-	if alvo == 6 {
-		if aprov == nil || *aprov == 0 {
-			return "para encerrar, diga 'deferido' ou 'indeferido'"
-		}
-		return ""
-	}
-	if alvo == 3 {
-		return ""
-	}
-	d := alvo - atual
-	if d < 0 {
-		d = -d
-	}
-	if d > 1 {
-		return fmt.Sprintf("não é permitido pular etapas (de %s para %s) — mova uma etapa por vez", etapaNomeByID(atual), etapaNomeByID(alvo))
-	}
-	return ""
-}
-
 // interpretarMov parseia uma movimentação: etapa de destino (por nome, ou avançar/
 // voltar uma etapa), instância (distribuidora/ouvidoria/ANEEL/SMA), aprovação
 // (deferido/indeferido), status opcional e comentário (texto depois de ':').
@@ -774,6 +751,12 @@ func interpretar(msg string) (plano, bool) {
 		}
 	}
 
+	// Pedido de fatura vem antes de tarefa, relatório de cliente e edição: a frase cita UC,
+	// concessionária e cliente, que casariam com os outros três.
+	if ehPedidoFatura(n) {
+		return plano{op: "relatorio", relatorio: relFaturasUC, params: paramsFaturas(n)}, true
+	}
+
 	// Meta-alvo do sistema (mensal/anual) — não exige processo. Só captura quando há
 	// valor explícito ("... para N") ou verbo de comando, p/ não atropelar consultas.
 	if f, val, motivo, isMeta := detectarMeta(msg, n); isMeta && (val != "" || reCmdVerbo.MatchString(n)) {
@@ -834,6 +817,12 @@ func interpretar(msg string) (plano, bool) {
 	f := fieldByChave(ch)
 	if f == nil {
 		return plano{processoRef: pr, motivo: "campo não editável"}, false
+	}
+
+	// Edição exige intenção explícita: verbo de alteração, "para X" ou "= X". Só o ":" não basta
+	// (o rótulo "[Correção de Fulana]: …" já virou valor de concessionária — pedido #87).
+	if !reCmdVerbo.MatchString(n) && !reEdicaoExplicita.MatchString(n) {
+		return plano{processoRef: pr, motivo: "não identifiquei uma alteração: diga \"alterar <campo> do processo N para <valor>\""}, false
 	}
 
 	// valor
@@ -910,6 +899,8 @@ func pad2(s string) string {
 	}
 	return s
 }
+
+var reEdicaoExplicita = regexp.MustCompile(`\bpara\b|=`)
 
 var reCmdHist = regexp.MustCompile(`(?i)#?sistema|\b(inserir|adicionar|registrar|incluir|lancar|lançar|criar|gravar)\b|\b(um|no|do|a|o)\b|hist[oó]rico|processos?\s*#?\s*\d{3,9}|PR-\d{4}-\d+`)
 
@@ -1163,6 +1154,9 @@ func Montar(db *sql.DB, msg string) (*Acao, string, bool, string) {
 	}
 
 	f := p.field
+	if motivo := validarTextoCampo(db, f, p.valorTxt); motivo != "" {
+		return nil, "", false, motivo
+	}
 	a := &Acao{Op: "editar_processo", Processo: p.processoRef, IdProcesso: idProc, Cliente: cliente.String, Rotulo: f.rotulo}
 
 	for _, tab := range f.tabelas {
@@ -1205,6 +1199,58 @@ func Montar(db *sql.DB, msg string) (*Acao, string, bool, string) {
 	// preview geral (dedup — tabelas espelhadas mostram o mesmo antes→depois)
 	prev := fmt.Sprintf("Processo %d (%s) — %s", idProc, cliente.String, a.Alteracoes[0].Preview)
 	return a, prev, true, ""
+}
+
+// palavras que aparecem em pedido e nunca em nome de concessionária/cliente
+var reFrasePedido = regexp.MustCompile(`\b(preciso|quero|gostaria|favor|faturas?|pdf|relatorio|planilha|sure|voce)\b`)
+
+// validarTextoCampo barra texto que não é valor do campo: concessionária e cliente precisam já
+// existir em algum processo; UC precisa ter número. Devolve o motivo, ou "" se está certo.
+func validarTextoCampo(db *sql.DB, f *fieldDef, valor string) string {
+	q := ""
+	if (f.chave == "concessionaria" || f.chave == "cliente") && reFrasePedido.MatchString(norm(valor)) {
+		return fmt.Sprintf("%q parece uma frase, não um nome de %s", valor, f.rotulo)
+	}
+	switch f.chave {
+	case "uc", "uc_atual":
+		if len(valor) > 40 || !regexp.MustCompile(`\d{3}`).MatchString(valor) {
+			return fmt.Sprintf("%q não parece um número de unidade", valor)
+		}
+		return ""
+	case "concessionaria":
+		q = "SELECT 1 FROM FT_PROCESSOS WHERE concessionaria=? LIMIT 1"
+	case "cliente":
+		q = "SELECT 1 FROM FT_PROCESSOS WHERE cliente=? LIMIT 1"
+	default:
+		return ""
+	}
+	var x int
+	if err := db.QueryRow(q, valor).Scan(&x); err == sql.ErrNoRows {
+		return fmt.Sprintf("%q não está cadastrado como %s; confira o nome", valor, f.rotulo)
+	} else if err != nil {
+		return "erro ao conferir " + f.rotulo + ": " + err.Error()
+	}
+	return ""
+}
+
+// ReinterpretarLeitura junta um pedido de CONSULTA com a correção (ou resposta) de quem pediu e
+// devolve a nova ação — sempre de leitura. nil = sem consulta pronta: segue para o worker.
+// É o único caminho para corrigir consulta: assim a correção nunca vira alteração de dado.
+func ReinterpretarLeitura(db *sql.DB, pedido, nota string) *Acao {
+	for _, txt := range []string{nota, pedido + "\n" + nota} { // 1º a correção sozinha, se ela já for um pedido completo
+		if a := AcaoFaturas(txt); a != nil {
+			return a
+		}
+	}
+	if db == nil {
+		return nil
+	}
+	for _, txt := range []string{nota, pedido + "\n" + nota} {
+		if a, _, ok, _ := Montar(db, txt); ok && a.Op == "relatorio" {
+			return a
+		}
+	}
+	return nil
 }
 
 func displayAntes(tipo string, antes sql.NullString) string {

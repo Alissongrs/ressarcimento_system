@@ -9,8 +9,8 @@ SHELL=/bin/bash
 
 W=/opt/ressarcimento/ressarcimento_system/worker
 
-# 1) Worker Tier-2 (relatórios/consultas) — a cada 3 min, só dispara se há fila
-*/3 * * * *  $W/run_worker.sh >/dev/null 2>&1
+# 1) Worker Tier-2 (relatórios/consultas) — a cada minuto; o script confere a fila a cada 10 s e só dispara se há pedido
+* * * * *    $W/run_worker.sh >/dev/null 2>&1
 
 # 0) Executor das solicitações do chat (#sistema) aprovadas — a cada minuto, dentro do
 #    container do backend (movimentar, editar campo, repasse, histórico, relatórios)

@@ -14,15 +14,11 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// ListProcessos — GET /api/v2/processos
-func ListProcessos(c *gin.Context) {
-	db := requireDB(c)
-	if db == nil {
-		return
-	}
-
-	where := []string{"1=1"}
-	args := []interface{}{}
+// filtrosProcessos monta o WHERE da lista a partir da query string, menos a etapa.
+// ok=false = já respondeu com erro.
+func filtrosProcessos(c *gin.Context, db *sql.DB) (where []string, args []interface{}, ok bool) {
+	where = []string{"1=1"}
+	args = []interface{}{}
 
 	// Filtros aceitam multi-valor via vírgula: ?etapa=1,2,3
 	addIntListFilter := func(param, column string) {
@@ -37,7 +33,7 @@ func ListProcessos(c *gin.Context) {
 		}
 		where = append(where, column+" IN ("+strings.Join(placeholders, ",")+")")
 	}
-	addIntListFilter("etapa", "p.id_etapa_atual")
+	addIntListFilter("ids", "p.id_processo")
 	addIntListFilter("instancia", "p.id_instancia_atual")
 	addIntListFilter("status", "p.id_status_atual")
 	addIntListFilter("aprovacao", "p.id_aprovacao_atual")
@@ -108,7 +104,7 @@ func ListProcessos(c *gin.Context) {
 		idRows, err := db.QueryContext(c.Request.Context(), idQ, like, like, like, like, like, like, like)
 		if err != nil {
 			apiError(c, http.StatusInternalServerError, "DB_ERR", "busca: "+err.Error(), nil)
-			return
+			return nil, nil, false
 		}
 		var ids []interface{}
 		for idRows.Next() {
@@ -129,7 +125,71 @@ func ListProcessos(c *gin.Context) {
 			args = append(args, ids...)
 		}
 	}
+	return where, args, true
+}
 
+// ResumoProcessos — GET /api/v2/processos/resumo (mesmos filtros da lista, sem a etapa).
+// Alimenta os cartões e o número de cada aba sem a tela precisar baixar todos os processos.
+func ResumoProcessos(c *gin.Context) {
+	db := requireDB(c)
+	if db == nil {
+		return
+	}
+	where, args, ok := filtrosProcessos(c, db)
+	if !ok {
+		return
+	}
+	// ativo = nem suspenso (5), nem encerrado (7), nem indeferido (aprovação 2)
+	const ativo = "(COALESCE(p.id_status_atual,0) NOT IN (5,7) AND COALESCE(p.id_aprovacao_atual,0) <> 2)"
+	rows, err := db.QueryContext(c.Request.Context(), `
+SELECT COALESCE(p.id_etapa_atual,0), COUNT(*), SUM(`+ativo+`),
+       SUM(`+ativo+` AND COALESCE(hu.ult, p.data_criacao) <= NOW() - INTERVAL 31 DAY)
+  FROM FT_PROCESSOS p
+  LEFT JOIN (SELECT id_processo, MAX(data_movimentacao) AS ult
+               FROM FT_HISTORICO_MOVIMENTACOES GROUP BY id_processo) hu ON hu.id_processo = p.id_processo
+ WHERE `+strings.Join(where, " AND ")+`
+ GROUP BY 1`, args...)
+	if err != nil {
+		apiError(c, http.StatusInternalServerError, "DB_ERR", "resumo: "+err.Error(), nil)
+		return
+	}
+	defer rows.Close()
+	porEtapa, ativosEtapa := map[int]int{}, map[int]int{}
+	total, ativos, parados := 0, 0, 0
+	for rows.Next() {
+		var et, n, at, par int
+		if err := rows.Scan(&et, &n, &at, &par); err != nil {
+			apiError(c, http.StatusInternalServerError, "DB_ERR", "resumo: "+err.Error(), nil)
+			return
+		}
+		porEtapa[et], ativosEtapa[et] = n, at
+		total, ativos, parados = total+n, ativos+at, parados+par
+	}
+	if err := rows.Err(); err != nil {
+		apiError(c, http.StatusInternalServerError, "DB_ERR", "resumo: "+err.Error(), nil)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"total": total, "ativos": ativos, "parados_30d": parados,
+		"por_etapa": porEtapa, "ativos_por_etapa": ativosEtapa})
+}
+
+// ListProcessos — GET /api/v2/processos
+func ListProcessos(c *gin.Context) {
+	db := requireDB(c)
+	if db == nil {
+		return
+	}
+	where, args, ok := filtrosProcessos(c, db)
+	if !ok {
+		return
+	}
+	// a etapa entra por último: o resumo por etapa (ResumoProcessos) usa os mesmos filtros sem ela
+	if ids := queryIntList(c, "etapa"); len(ids) > 0 {
+		where = append(where, "p.id_etapa_atual IN ("+strings.TrimRight(strings.Repeat("?,", len(ids)), ",")+")")
+		for _, v := range ids {
+			args = append(args, v)
+		}
+	}
 	whereSQL := strings.Join(where, " AND ")
 
 	page := queryInt(c, "page")
@@ -366,9 +426,15 @@ LIMIT ? OFFSET ?`
 // data_ultima_movimentacao sai do subquery, o resto da FT_PROCESSOS.
 func sanitizeOrderBy(raw string) string {
 	allowed := map[string]string{
-		"data_ultima_movimentacao": "hu.data_ultima_mov",
+		"data_ultima_movimentacao": "COALESCE(hu.data_ultima_mov, p.data_criacao)",
 		"data_abertura":            "p.data_criacao",
-		"ressarcimento_estimado":   "p.ressarcimento_estimado",
+		"ressarcimento_estimado":   "COALESCE(rq.ressarcimento_estimado, p.ressarcimento_estimado, 0)",
+		"repasse_exec":             "COALESCE(fr.valor_repasse_executado, 0)",
+		"codigo_uc":                "p.uc",
+		"etapa":                    "e.nome",
+		"instancia":                "i.nome",
+		"status":                   "s.nome",
+		"aprovacao":                "a.nome",
 		"codigo_publico":           "p.codigo_publico",
 		"cliente":                  "p.cliente",
 		"concessionaria":           "p.concessionaria",
@@ -387,7 +453,8 @@ func sanitizeOrderBy(raw string) string {
 		dir = strings.ToUpper(parts[1])
 	}
 	// NULLs por último (processo sem histórico fica no fim ASC ou DESC).
-	return expr + " IS NULL, " + expr + " " + dir
+	// Desempate pelo id: sem ele o mesmo processo pode aparecer em duas páginas.
+	return expr + " IS NULL, " + expr + " " + dir + ", p.id_processo DESC"
 }
 
 // GetProcesso — GET /api/v2/processos/:id

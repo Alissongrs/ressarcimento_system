@@ -119,8 +119,6 @@ func GlobalRateLimit() gin.HandlerFunc {
 		"/ping":            true,
 		"/api/v1/login":    true,
 		"/api/v1/register": true,
-		"/api/login":       true,
-		"/api/register":    true,
 	}
 
 	return func(c *gin.Context) {

@@ -97,25 +97,10 @@ export default function MinhasRequisicoes() {
             results = await searchGlobal(tokens.join(','));
           }
         }
-        // Fallback final: carrega um lote grande e filtra no cliente por UC/ID
+        // Por fim, o servidor procura cada palavra no nº, UC, cliente e concessionária
         if (!Array.isArray(results) || results.length === 0) {
-          try {
-            const big = await getRequisicoesDepartamento({ limit: 1000, offset: 0 });
-            const arr = Array.isArray(big) ? big : [];
-            const tokens = q.split(' ').filter(Boolean).map((t) => t.toLowerCase());
-            const filtered = arr.filter((r) => {
-              const id = String(r?.id || r?.id_requisicao || r?.requisicao_id || '').toLowerCase();
-              const uc = String(r?.uc || '').toLowerCase();
-              const cliente = String(r?.cliente || '').toLowerCase();
-              const conc = String(r?.concessionaria || '').toLowerCase();
-              // Match se qualquer token aparecer em id ou uc
-              return tokens.some((t) => id.includes(t) || uc.includes(t) || cliente.includes(t) || conc.includes(t));
-            });
-            results = filtered;
-          } catch {}
+          results = await getRequisicoesDepartamento({ q, limit: 200, offset: 0 });
         }
-        // Debug leve no console para verificar retorno
-        try { console.info('[auditoria] search results:', Array.isArray(results) ? results.length : 0); } catch {}
         setList(Array.isArray(results) ? results : []);
         setHasMore(false);
       } catch (e) {
@@ -153,6 +138,8 @@ export default function MinhasRequisicoes() {
       const rows = Array.isArray(next) ? next : [];
       setList((prev) => [...prev, ...rows]);
       setHasMore(rows.length === PAGE_LIMIT);
+    } catch {
+      setError('Não foi possível carregar mais requisições.');
     } finally {
       setLoadingMore(false);
     }

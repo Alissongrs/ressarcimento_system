@@ -1,5 +1,6 @@
 ﻿// src/components/AlertsModal.jsx
 import { useEffect, useState } from 'react';
+import { avisarErro } from '../lib/avisarErro.js';
 import api from '../services/api';
 
 export default function AlertsModal({ open, onClose }) {
@@ -17,7 +18,8 @@ export default function AlertsModal({ open, onClose }) {
         const { data } = await api.get('/alertas'); // retorna lista
         setAlertas(Array.isArray(data) ? data : []);
         setSelecionados(new Set());
-      } catch {
+      } catch (e) {
+        avisarErro('Não consegui carregar os alertas.', e);
         setAlertas([]);
         setSelecionados(new Set());
       }
@@ -57,8 +59,8 @@ export default function AlertsModal({ open, onClose }) {
       );
       setSelecionados(new Set());
       try { window.dispatchEvent(new CustomEvent('alerts:changed')); } catch {}
-    } catch {
-      // opcional: toast de erro
+    } catch (e) {
+      avisarErro('Não consegui marcar como lido.', e);
     }
   };
 
@@ -70,8 +72,8 @@ export default function AlertsModal({ open, onClose }) {
       setAlertas((prev) => prev.filter((a) => !ids.includes(getId(a))));
       setSelecionados(new Set());
       try { window.dispatchEvent(new CustomEvent('alerts:changed')); } catch {}
-    } catch {
-      // opcional: toast de erro
+    } catch (e) {
+      avisarErro('Não consegui excluir os alertas.', e);
     }
   };
 
@@ -103,7 +105,7 @@ export default function AlertsModal({ open, onClose }) {
               setAlertas((prev) => prev.filter((x) => getId(x) !== id));
               setSelecionados((prev) => { const n = new Set(prev); n.delete(id); return n; });
               try { window.dispatchEvent(new CustomEvent('alerts:changed')); } catch {}
-            } catch {}
+            } catch (e) { avisarErro('Não consegui excluir o alerta.', e); }
           }}
           style={{ fontSize: 12, opacity: 0.9, padding: '2px 6px', borderRadius: 6, border: '1px solid var(--border)', background: 'var(--card)', color: 'var(--fg)' }}
           title="Excluir este alerta"

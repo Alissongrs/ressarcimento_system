@@ -53,7 +53,9 @@ GlobalRateLimit → Gzip
 
 - **`/api/v1`** — API primária.
 - **`/api/v2`** — "Controle de Processos v2" (writes transacionais).
-- **`/api`** — espelho legado **deprecado** (emite headers `Deprecation`/`Sunset`).
+- **`/api`** (sem versão) — **removido** em 22/12/2026. Responde 410 com o endereço novo; só `/api/healthz` continua.
+- **Regras de movimentação** — ficam só em `backend/fluxo`; a tela as recebe em `GET /api/v2/dimensoes` (`regras_fluxo`).
+- **Paginação** — `GET /api/v2/processos` (página, ordem, filtros), `/processos/resumo` (contagens) e `/historico?page=`.
 - Aliases públicos de SSE: `/apialertasstream`, `/apievents`.
 
 ### Grupos de `/api/v1` por guarda de acesso

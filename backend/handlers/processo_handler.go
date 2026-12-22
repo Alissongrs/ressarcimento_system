@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"ressarcimento-backend/fluxo"
 	"ressarcimento-backend/leituras"
 	"sort"
 	"strconv"
@@ -51,6 +52,16 @@ func execGorm(tx *gorm.DB, query string, args ...interface{}) (sql.Result, error
 	var lastID sql.NullInt64
 	_ = tx.Raw("SELECT LAST_INSERT_ID()").Row().Scan(&lastID)
 	return gormResult{rowsAffected: res.RowsAffected, lastInsertID: lastID.Int64}, nil
+}
+
+// validarEtapaAntiga aplica as regras do fluxo (package fluxo) à rota que move pelo nome da etapa.
+func validarEtapaAntiga(tx *gorm.DB, processoID, novaEtapaID int) *fluxo.Erro {
+	var etapa, aprov sql.NullInt64
+	if err := queryRowGorm(tx, "SELECT id_etapa_atual, id_aprovacao_atual FROM FT_PROCESSOS WHERE id_processo = ?", processoID).Scan(&etapa, &aprov); err != nil {
+		return &fluxo.Erro{Codigo: "DB_ERR", Msg: "não consegui ler a etapa atual do processo"}
+	}
+	a := int(aprov.Int64)
+	return fluxo.ValidarEtapa(int(etapa.Int64), novaEtapaID, &a)
 }
 
 func queryRowGorm(tx *gorm.DB, query string, args ...interface{}) *sql.Row {
@@ -623,6 +634,10 @@ func MovimentarProcesso(c *gin.Context) {
 			var novaEtapaID int
 			if err = queryRowGorm(tx, "SELECT id_etapa FROM DM_ETAPAS WHERE nome = ?", novaEtapaNome).Scan(&novaEtapaID); err != nil {
 				c.JSON(http.StatusBadRequest, gin.H{"error": "O nome da etapa fornecida é inválido: " + novaEtapaNome})
+				return
+			}
+			if regra := validarEtapaAntiga(tx, processoID, novaEtapaID); regra != nil {
+				c.JSON(http.StatusUnprocessableEntity, gin.H{"error": regra.Msg, "code": regra.Codigo})
 				return
 			}
 			setClauses = append(setClauses, "id_etapa_atual = ?")
