@@ -100,7 +100,7 @@ func InitDBs() {
 		if tlsMode != "" && tlsMode != "false" {
 			dsn += "&tls=" + tlsMode
 		}
-		return dsn
+		return comLimites(dsn)
 	}
 	connStrApp := buildDSN(os.Getenv("DB_APP_URL"), appTLS)
 	connStrConsulta := buildDSN(os.Getenv("DB_CONSULTA_URL"), consultaTLS)

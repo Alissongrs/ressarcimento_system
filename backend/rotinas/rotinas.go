@@ -114,15 +114,16 @@ func Criar(db *gorm.DB, p *Plano, texto string, userID int64, userName string, i
 	if isAdmin {
 		RegistrarEvento(db, &id, userID, userID, userName, "aprovada", "criada pelo administrador (aprovação automática)")
 	} else {
-		avisarAdmins(db, fmt.Sprintf("Rotina #%d de %s aguardando sua aprovação: %s", id, userName, p.Resumo))
+		AvisarAdmins(db, fmt.Sprintf("Rotina #%d de %s aguardando sua aprovação: %s", id, userName, p.Resumo))
 	}
 	return id, status, nil
 }
 
-func avisarAdmins(db *gorm.DB, msg string) {
+// AvisarAdmins manda o alerta na tela a todos os administradores ativos; devolve quantos.
+func AvisarAdmins(db *gorm.DB, msg string) int {
 	rows, err := db.Raw(`SELECT id_usuario FROM DM_USUARIO WHERE usuario_ativo = 1 AND perfil = 'admin'`).Rows()
 	if err != nil {
-		return
+		return 0
 	}
 	var ids []int64
 	for rows.Next() {
@@ -132,12 +133,13 @@ func avisarAdmins(db *gorm.DB, msg string) {
 		}
 	}
 	if err := rows.Err(); err != nil {
-		leituras.Registrar("avisarAdmins", err)
+		leituras.Registrar("AvisarAdmins", err)
 	}
 	rows.Close()
 	for _, id := range ids {
 		NotificarNoSistema(db, id, msg)
 	}
+	return len(ids)
 }
 
 // NotificarNoSistema: alerta só na tela (data_alerta NULL → não gera e-mail).

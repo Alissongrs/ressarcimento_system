@@ -1,6 +1,7 @@
 package saude
 
 import (
+	"strings"
 	"testing"
 	"time"
 )
@@ -84,5 +85,27 @@ func TestCatalogoSemRepeticao(t *testing.T) {
 		if r.Tolerancia <= 0 || r.MaxDuracao <= 0 || r.Titulo == "" || r.Cadencia == "" {
 			t.Errorf("rotina %s incompleta", r.Nome)
 		}
+	}
+}
+
+func TestContarErros(t *testing.T) {
+	for _, c := range []struct {
+		st []string
+		n  int
+	}{{nil, 0}, {[]string{"ok", "erro"}, 0}, {[]string{"erro", "ok", "erro"}, 1}, {[]string{"erro", "erro", "erro"}, 3}} {
+		if got := contarErros(c.st); got != c.n {
+			t.Errorf("%v: %d, esperado %d", c.st, got, c.n)
+		}
+	}
+}
+
+func TestTextoAvisoCabeNoAlerta(t *testing.T) {
+	a := Avaliacao{Rotina: Rotina{Titulo: "Fila do chat (IA)"}, Estado: EstadoErro, Motivo: strings.Repeat("falhou\n", 100)}
+	got := textoAviso(a)
+	if n := len([]rune(got)); n > 255 {
+		t.Errorf("%d caracteres", n)
+	}
+	if !strings.HasSuffix(got, "Rotinas.") {
+		t.Errorf("perdeu o fim: %q", got)
 	}
 }

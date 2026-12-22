@@ -37,7 +37,10 @@ def _con():
     import pymysql
     u, p, h, port, db = ler_dsn()
     return pymysql.connect(host=h, port=port, user=u, password=p, database=db, charset="utf8mb4",
-                           connect_timeout=5, read_timeout=10, write_timeout=10, autocommit=True)
+                           connect_timeout=5, read_timeout=10, write_timeout=10, autocommit=True,
+                           # hora de Brasília, como o backend: em UTC o painel via o ping 3 h no futuro
+                           # e só acusava atraso 3 h depois (22/12/2026)
+                           init_command="SET time_zone = '-03:00'")
 
 
 def _resumo(s):

@@ -43,7 +43,7 @@ func InitGorm() {
 		if tlsMode != "" && tlsMode != "false" {
 			dsn += "&tls=" + tlsMode
 		}
-		return dsn
+		return comLimites(dsn)
 	}
 
 	appTLS := strings.TrimSpace(os.Getenv("DB_APP_TLS"))

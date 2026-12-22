@@ -59,6 +59,7 @@ type Rotina struct {
 	Opcional   bool          `json:"opcional"` // sem sinal nunca = "desligada" (não é problema)
 	Tolerancia time.Duration `json:"-"`        // sem sinal/sem OK por mais que isso = atrasada
 	MaxDuracao time.Duration `json:"-"`        // "rodando" há mais que isso = travada
+	Falhas     int           `json:"-"`        // só avisa erro a partir de N falhas seguidas (0 = na primeira)
 }
 
 // Catalogo: o que se espera de cada rotina (nomes = os usados nos scripts e no main.go).
@@ -66,7 +67,7 @@ var Catalogo = []Rotina{
 	{Nome: "executor", Titulo: "Executor dos pedidos do chat", Onde: "VPS", Cadencia: "a cada minuto", Tipo: TipoPing, Tolerancia: 5 * time.Minute, MaxDuracao: 30 * time.Minute},
 	{Nome: "jobs", Titulo: "Tarefas pedidas pela tela e pelo chat", Onde: "VPS", Cadencia: "a cada minuto", Tipo: TipoPing, Tolerancia: 5 * time.Minute, MaxDuracao: 12 * time.Hour},
 	{Nome: "testes_regras", Titulo: "Testes de regras (página Regras)", Onde: "VPS", Cadencia: "a cada minuto", Tipo: TipoPing, Tolerancia: 5 * time.Minute, MaxDuracao: time.Hour},
-	{Nome: "worker", Titulo: "Fila do chat (IA)", Onde: "VPS", Cadencia: "a cada 3 min", Tipo: TipoPing, Tolerancia: 10 * time.Minute, MaxDuracao: 30 * time.Minute},
+	{Nome: "worker", Titulo: "Fila do chat (IA)", Onde: "VPS", Cadencia: "a cada minuto", Tipo: TipoPing, Tolerancia: 10 * time.Minute, MaxDuracao: 30 * time.Minute, Falhas: 3},
 	{Nome: "titular_conversas", Titulo: "Títulos das conversas (IA)", Onde: "VPS", Cadencia: "a cada 5 min", Tipo: TipoPing, Tolerancia: 15 * time.Minute, MaxDuracao: 30 * time.Minute},
 	{Nome: "drive_sync_anexos", Titulo: "Anexos dos pedidos para o Drive", Onde: "VPS", Cadencia: "a cada 5 min", Tipo: TipoPing, Tolerancia: 15 * time.Minute, MaxDuracao: time.Hour},
 	{Nome: "backup", Titulo: "Backup diário do banco", Onde: "VPS", Cadencia: "todo dia 03:00", Tipo: TipoExecucao, Tolerancia: 26 * time.Hour, MaxDuracao: 3 * time.Hour},
@@ -82,7 +83,12 @@ var Catalogo = []Rotina{
 	{Nome: "divergencias_status", Titulo: "Status × histórico", Onde: "backend", Cadencia: "todo dia 06:30", Tipo: TipoExecucao, Tolerancia: 26 * time.Hour, MaxDuracao: time.Hour},
 	{Nome: "pedidos_parados", Titulo: "Pedidos do chat parados", Onde: "backend", Cadencia: "todo dia 07:00", Tipo: TipoExecucao, Tolerancia: 26 * time.Hour, MaxDuracao: time.Hour},
 	{Nome: "leituras_banco", Titulo: "Leituras do banco interrompidas", Onde: "backend", Cadencia: "de hora em hora", Tipo: TipoExecucao, Tolerancia: 3 * time.Hour, MaxDuracao: 10 * time.Minute},
-	{Nome: "disco", Titulo: "Espaço em disco da VPS (aviso acima de 85%)", Onde: "VPS", Cadencia: "de hora em hora", Tipo: TipoExecucao, Tolerancia: 3 * time.Hour, MaxDuracao: 10 * time.Minute},
+	{Nome: "disco", Titulo: "Espaço em disco da VPS (aviso acima de 85%)", Onde: "VPS", Cadencia: "de hora em hora", Tipo: TipoExecucao, Tolerancia: 3 * time.Hour, MaxDuracao: 10 * time.Minute, Falhas: 3},
+	{Nome: "llm_confianca", Titulo: "Confiança das faturas (IA)", Onde: "VPS", Cadencia: "de hora em hora", Tipo: TipoExecucao, Opcional: true, Tolerancia: 3 * time.Hour, MaxDuracao: time.Hour, Falhas: 3},
+	{Nome: "reprocessar_tem_texto", Titulo: "Releitura de faturas com texto", Onde: "VPS", Cadencia: "todo dia 10:30", Tipo: TipoExecucao, Opcional: true, Tolerancia: 26 * time.Hour, MaxDuracao: 6 * time.Hour},
+	{Nome: "ocr_sem_texto", Titulo: "OCR de faturas sem texto", Onde: "VPS", Cadencia: "todo dia 20:00", Tipo: TipoExecucao, Opcional: true, Tolerancia: 26 * time.Hour, MaxDuracao: 6 * time.Hour},
+	{Nome: "detectar_usinas", Titulo: "Faturas novas de usinas", Onde: "VPS", Cadencia: "todo dia 06:00", Tipo: TipoExecucao, Opcional: true, Tolerancia: 26 * time.Hour, MaxDuracao: 3 * time.Hour},
+	{Nome: "processar_usinas", Titulo: "Processamento das faturas de usinas", Onde: "VPS", Cadencia: "todo dia 06:30", Tipo: TipoExecucao, Opcional: true, Tolerancia: 26 * time.Hour, MaxDuracao: 6 * time.Hour},
 	{Nome: "emails", Titulo: "Leitura de e-mails (IMAP)", Onde: "backend", Cadencia: "a cada minuto", Tipo: TipoPing, Opcional: true, Tolerancia: 5 * time.Minute, MaxDuracao: time.Hour},
 }
 
@@ -476,13 +482,16 @@ func DefinirAviso(ctx context.Context, db *sql.DB, idUsuario int64, celular stri
 }
 
 // Avisar manda a mensagem para a pessoa configurada: alerta na tela e, se der, WhatsApp.
-// Devolve por quais canais foi.
+// Sem ninguém configurado, o alerta na tela vai para todos os administradores ativos (22/12/2026:
+// a falha do worker foi detectada e só saiu no log). Devolve por quais canais foi.
 func Avisar(ctx context.Context, db *sql.DB, msg string) []string {
 	a := ObterAviso(ctx, db)
 	canais := []string{}
 	if a.IDUsuario > 0 && database.GormDB_App != nil {
 		rotinas.NotificarNoSistema(database.GormDB_App, a.IDUsuario, msg)
 		canais = append(canais, "tela")
+	} else if database.GormDB_App != nil && rotinas.AvisarAdmins(database.GormDB_App, msg) > 0 {
+		canais = append(canais, "tela dos administradores")
 	}
 	if a.Celular != "" && whatsapp.ObterEstado().Conectado {
 		if err := whatsapp.Enviar(a.Celular, "🔔 SURE — "+msg, a.IDUsuario, 0); err != nil {
@@ -500,6 +509,52 @@ func Avisar(ctx context.Context, db *sql.DB, msg string) []string {
 // ── monitor (a cada 15 min no agendador) ─────────────────────────────────────
 
 const repetirAvisoApos = 24 * time.Hour
+
+// textoAviso cabe nos 255 caracteres do alerta: corta o motivo, nunca o "onde ver".
+func textoAviso(a Avaliacao) string {
+	const fim = ". Veja Tarefas do sistema → Rotinas."
+	ini := fmt.Sprintf("Rotina «%s» %s: ", a.Titulo, a.Estado)
+	resta := 255 - len([]rune(ini)) - len([]rune(fim))
+	m := []rune(strings.Join(strings.Fields(a.Motivo), " "))
+	if len(m) > resta {
+		m = append(m[:resta-1], '…')
+	}
+	return ini + string(m) + fim
+}
+
+// falhasSeguidas conta quantas das últimas max execuções terminadas foram erro, da mais nova para trás.
+func falhasSeguidas(ctx context.Context, db *sql.DB, rotina string, max int) int {
+	rows, err := db.QueryContext(ctx, `SELECT status FROM FT_ROTINAS_EXECUCOES
+		WHERE rotina = ? AND status <> 'rodando' ORDER BY id DESC LIMIT ?`, rotina, max)
+	if err != nil {
+		return max // na dúvida, avisa
+	}
+	defer rows.Close()
+	st := []string{}
+	for rows.Next() {
+		var s string
+		if rows.Scan(&s) == nil {
+			st = append(st, s)
+		}
+	}
+	if err := rows.Err(); err != nil {
+		leituras.Registrar("falhasSeguidas", err)
+		return max
+	}
+	return contarErros(st)
+}
+
+// contarErros conta os erros do começo da lista até o primeiro resultado diferente.
+func contarErros(st []string) int {
+	n := 0
+	for _, s := range st {
+		if s != EstadoErro {
+			break
+		}
+		n++
+	}
+	return n
+}
 
 // Monitorar avalia o catálogo e avisa o responsável sobre o que atrasou, falhou ou travou.
 // Um mesmo problema é repetido só depois de 24 h; a volta ao normal também é avisada.
@@ -548,8 +603,13 @@ func Monitorar() {
 			if tem && p.estado == it.Estado && agora.Sub(p.em) < repetirAvisoApos {
 				continue
 			}
-			Avisar(ctx, db, fmt.Sprintf("Rotina «%s» %s: %s. Veja Tarefas do sistema → Rotinas.", it.Titulo, it.Estado, it.Motivo))
-			grava(it.Nome, it.Estado)
+			if it.Estado == EstadoErro && it.Falhas > 1 && falhasSeguidas(ctx, db, it.Nome, it.Falhas) < it.Falhas {
+				continue
+			}
+			// só conta como avisado se alguém recebeu; senão tenta de novo na próxima rodada
+			if len(Avisar(ctx, db, textoAviso(it))) > 0 {
+				grava(it.Nome, it.Estado)
+			}
 		case it.Estado == EstadoOK && tem && Problema(p.estado):
 			Avisar(ctx, db, fmt.Sprintf("Rotina «%s» voltou ao normal (%s).", it.Titulo, it.Motivo))
 			grava(it.Nome, EstadoOK)
