@@ -981,10 +981,10 @@ func linkCelula(v string) bool {
 
 func celulaExcel(f *excelize.File, aba, cell, v string) {
 	if !linkCelula(v) {
-		f.SetCellValue(aba, cell, v)
+		_ = f.SetCellValue(aba, cell, v)
 		return
 	}
-	f.SetCellValue(aba, cell, rotuloLink)
+	_ = f.SetCellValue(aba, cell, rotuloLink)
 	_ = f.SetCellHyperLink(aba, cell, v, "External")
 	if st, err := f.NewStyle(&excelize.Style{Font: &excelize.Font{Color: "0563C1", Underline: "single"}}); err == nil {
 		_ = f.SetCellStyle(aba, cell, cell, st)

@@ -242,7 +242,7 @@ func prepararSSE(c *gin.Context) {
 }
 
 func enviarSSE(c *gin.Context, evento string, dados []byte) {
-	fmt.Fprintf(c.Writer, "event: %s\ndata: %s\n\n", evento, dados)
+	_, _ = fmt.Fprintf(c.Writer, "event: %s\ndata: %s\n\n", evento, dados)
 	c.Writer.Flush()
 }
 
