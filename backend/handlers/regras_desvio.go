@@ -78,6 +78,7 @@ type FaturaDesvio struct {
 	Segmento          string // posto principal do consumo p/ F02/F04 (ex "FP")
 	Medidor           string
 	MedidorAnt        string  // medidor da fatura anterior (mesma UC/seg)
+	Grupo             string  // grupo tarifário (A/B) — o mínimo faturável do F01 só existe no B
 	LeitAnteriorAtual float64 // leitura ANTERIOR registrada na fatura ATUAL  (p/ F05)
 	LeitAtualAnterior float64 // leitura ATUAL registrada na fatura ANTERIOR  (p/ F05)
 	Postos            []PostoLeitura
@@ -196,6 +197,10 @@ func AvaliarDesvio(f FaturaDesvio) ResultadoDesvio {
 			k = 1
 		}
 		calc := math.Abs(p.LeituraAtual-p.LeituraAnterior) * k
+		if minimoDisponibilidade(f.Grupo, p.ConsumoFaturado, calc) ||
+			medidorNovoNoCiclo(f.MedidorAnt, f.Medidor, p.LeituraAnterior, p.ConsumoFaturado, calc) {
+			continue // a diferença é o complemento do mínimo ou o consumo do medidor retirado, não erro de fórmula
+		}
 		if math.Abs(p.ConsumoFaturado-calc) < 1 || math.Abs(p.ConsumoFaturado-calc*F01Perda) < 1 {
 			continue // diferença abaixo de 1 kWh = consumo truncado para inteiro (Copel: 5,985 → 5 — 06/11/2026)
 		}
@@ -323,6 +328,19 @@ func AvaliarDesvio(f FaturaDesvio) ResultadoDesvio {
 	return r
 }
 
+// minimoDisponibilidade — true quando a fatura do grupo B cobra o custo de disponibilidade (30, 50 ou 100 kWh)
+// porque o medido ficou abaixo dele (REN 1000, art. 291). Ex.: FDE 621183, medido 90, faturado 100.
+func minimoDisponibilidade(grupo string, faturado, calc float64) bool {
+	return !strings.HasPrefix(strings.ToUpper(strings.TrimSpace(grupo)), "A") && calc < faturado &&
+		(faturado == 30 || faturado == 50 || faturado == 100)
+}
+
+// medidorNovoNoCiclo — true quando o medidor foi trocado neste ciclo e o novo partiu do zero: o faturado soma o
+// consumo do medidor retirado, que não está nas colunas de leitura. Ex.: FDE 623881, 670 + 1.913 = 2.583.
+func medidorNovoNoCiclo(medAnt, med string, leitAnterior, faturado, calc float64) bool {
+	return leitAnterior == 0 && faturado > calc && trocouMedidor(medAnt, med)
+}
+
 // bateF01 — true se o faturado está dentro de F01TolPct (1%) do calculado.
 func bateF01(faturado, calc float64) bool {
 	if faturado == 0 {
@@ -367,7 +385,8 @@ func trocouMedidor(ant, atual string) bool {
 	if a == "" || b == "" {
 		return false
 	}
-	return a != b
+	// mesmo número com prefixo ("R01397144" e "UQM9HDN25R01397144") é o mesmo medidor
+	return a != b && !mesmoMedidor(ant, atual)
 }
 
 // quebraContinuidade — true se as leituras NÃO emendam, com tolerância de 2 unidades
@@ -402,7 +421,7 @@ type RegraInfo struct {
 // RegistroRegras — as 5 regras registradas (sem aplicação direta no banco).
 var RegistroRegras = []RegraInfo{
 	{"F01", "Divergência de fórmula",
-		"Para cada posto: |LeitAtual − LeitAnterior| × K vs consumo faturado (tol 1,5%); se não bate, recalcula com perda 2,5% (×1,025). Divergiu (1,5%–50%) → F01. Acima de 50% = leitura corrompida na extração (não conta)."},
+		"Para cada posto: |LeitAtual − LeitAnterior| × K vs consumo faturado (tol 1,5%); se não bate, recalcula com perda 2,5% (×1,025). Divergiu (1,5%–50%) → F01. Acima de 50% = leitura corrompida na extração (não conta). Não conta também o mínimo faturável do grupo B (30/50/100 kWh) nem o mês em que o medidor foi trocado e o novo partiu do zero."},
 	{"F02", "Desvio anormal de consumo",
 		"Compara o consumo do mês com a média dos últimos até 12 meses (>50 kWh) da mesma UC/concessionária/segmento (base mínima 3 meses). Dispara somente ACIMA: DESVIO_ALTO ≥100% e PICO_OUTLIER ≥200%. Independente — vale inclusive no segmento Reservado e junto com F04/F05."},
 	{"F03B", "Faturamento por média (piso antes de pico)",

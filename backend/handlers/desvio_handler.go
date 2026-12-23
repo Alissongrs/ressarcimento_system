@@ -570,7 +570,7 @@ func motorApontamentosWhere(sqlDB *sql.DB, tabela, where string, args []any) (ma
 		}
 
 		fd := FaturaDesvio{
-			ID: id, UC: uc, Segmento: "FP", Medidor: med, MedidorAnt: medAnt,
+			ID: id, UC: uc, Segmento: "FP", Grupo: r.grupo, Medidor: med, MedidorAnt: medAnt,
 			ConsumoAtual: cons, MediaHistorica: mediaF, BaseMeses: baseF,
 			MesConsecutivo:  mesIdxAnt > 0 && curMesIdx-mesIdxAnt == 1,
 			ConsumoProximas: proximas,
