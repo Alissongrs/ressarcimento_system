@@ -1048,6 +1048,8 @@ export default function Requisicoes() {
   const reqConc = pickFirst(reqInfo, ['concessionaria', 'Concessionaria']);
   const reqValor = pickFirst(reqInfo, ['ressarcimento_estimado', 'valor_estimado', 'valorEstimado']);
   const reqCriado = pickFirst(reqInfo, ['data_criacao', 'dataCriacao', 'created_at']);
+  const reqCriadoPor = pickFirst(reqInfo, ['criado_por', 'criadoPor', 'nome_usuario']);
+  const reqCriadoPorEmail = pickFirst(reqInfo, ['criado_por_email', 'criadoPorEmail']);
   const reqPeriodo = formatPeriodosIrregularidade(
     reqInfo.periodos_irregularidade ?? reqInfo.periodosIrregularidade,
   );
@@ -1236,6 +1238,8 @@ export default function Requisicoes() {
               reqSubIrregularidade={reqSubIrregularidade}
               reqValor={reqValor}
               reqCriado={reqCriado}
+              reqCriadoPor={reqCriadoPor}
+              reqCriadoPorEmail={reqCriadoPorEmail}
               reqPeriodo={reqPeriodo}
               reqCounts={reqCounts}
               reqLink={reqLink}
@@ -1275,6 +1279,8 @@ export default function Requisicoes() {
               reqSubIrregularidade={reqSubIrregularidade}
               reqValor={reqValor}
               reqCriado={reqCriado}
+              reqCriadoPor={reqCriadoPor}
+              reqCriadoPorEmail={reqCriadoPorEmail}
               reqPeriodo={reqPeriodo}
               reqCounts={reqCounts}
               reqLink={reqLink}

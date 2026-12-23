@@ -1491,6 +1491,9 @@ func GetRequisicaoByID(c *gin.Context) {
 		// 0 quando ainda não escolhido.
 		InstanciaDeferimento     int    `json:"instancia_deferimento"`
 		InstanciaDeferimentoNome string `json:"instancia_deferimento_nome"`
+		// Quem abriu a requisição (DM_USUARIO.nome_usuario via r.id_usuario).
+		CriadoPor      string `json:"criado_por"`
+		CriadoPorEmail string `json:"criado_por_email"`
 	}
 
 	const q = `
@@ -1511,13 +1514,16 @@ func GetRequisicaoByID(c *gin.Context) {
 				COALESCE(sti.nome, '')                    AS subtipo_irregularidade,
 				COALESCE(r.link_fatura, '')              AS link_fatura,
 				COALESCE(p.id_instancia_atual, 0)         AS instancia_deferimento,
-				COALESCE(di.nome, '')                     AS instancia_deferimento_nome
+				COALESCE(di.nome, '')                     AS instancia_deferimento_nome,
+				COALESCE(u.nome_usuario, '')              AS criado_por,
+				COALESCE(u.email, '')                     AS criado_por_email
 			FROM FT_REQUISICOES r
 			LEFT JOIN DM_STATUS_REQUISICAO s ON r.id_status = s.id_status
 			LEFT JOIN DM_TIPO_IRREGULARIDADE ti ON ti.id_tipo = r.id_tipo_irregularidade
 			LEFT JOIN DM_SUBTIPO_IRREGULARIDADE sti ON sti.id_subtipo = r.id_subtipo_irregularidade
 			LEFT JOIN FT_PROCESSOS p ON p.id_processo = r.id_requisicao
 			LEFT JOIN DM_INSTANCIAS di ON di.id_instancia = p.id_instancia_atual
+			LEFT JOIN DM_USUARIO u ON u.id_usuario = r.id_usuario
 			WHERE r.id_requisicao = ?
 			LIMIT 1`
 
@@ -1540,6 +1546,8 @@ func GetRequisicaoByID(c *gin.Context) {
 		&d.LinkFatura,
 		&d.InstanciaDeferimento,
 		&d.InstanciaDeferimentoNome,
+		&d.CriadoPor,
+		&d.CriadoPorEmail,
 	); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			c.JSON(http.StatusNotFound, gin.H{"error": "RequisiÃ§ão não encontrada"})
@@ -1565,9 +1573,12 @@ func GetRequisicaoByID(c *gin.Context) {
 				''                                        AS subtipo_irregularidade,
 				COALESCE(r.link_fatura, '')              AS link_fatura,
 				0                                         AS instancia_deferimento,
-				''                                        AS instancia_deferimento_nome
+				''                                        AS instancia_deferimento_nome,
+				COALESCE(u.nome_usuario, '')              AS criado_por,
+				COALESCE(u.email, '')                     AS criado_por_email
 			FROM FT_REQUISICOES r
 			LEFT JOIN DM_STATUS_REQUISICAO s ON r.id_status = s.id_status
+			LEFT JOIN DM_USUARIO u ON u.id_usuario = r.id_usuario
 			WHERE r.id_requisicao = ?
 			LIMIT 1`
 		if err2 := database.GormDB_App.Raw(qFallback, id).Row().Scan(
@@ -1588,6 +1599,8 @@ func GetRequisicaoByID(c *gin.Context) {
 			&d.LinkFatura,
 			&d.InstanciaDeferimento,
 			&d.InstanciaDeferimentoNome,
+			&d.CriadoPor,
+			&d.CriadoPorEmail,
 		); err2 != nil {
 			if errors.Is(err2, sql.ErrNoRows) {
 				c.JSON(http.StatusNotFound, gin.H{"error": "RequisiÃ§ão não encontrada"})

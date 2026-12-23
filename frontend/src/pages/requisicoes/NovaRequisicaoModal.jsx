@@ -13,6 +13,8 @@ export default function NovaRequisicaoModal({
   reqSubIrregularidade,
   reqValor,
   reqCriado,
+  reqCriadoPor,
+  reqCriadoPorEmail,
   reqPeriodo,
   reqCounts,
   reqLink,
@@ -72,6 +74,12 @@ export default function NovaRequisicaoModal({
               <div><b>Irregularidade / Subirregularidade:</b> {toSentenceCase(reqIrregularidade) || '-'} {reqSubIrregularidade ? `/ ${reqSubIrregularidade}` : ''}</div>
               <div><b>Valor estimado:</b> {formatCurrencyBR(reqValor)}</div>
               <div><b>Criado em:</b> {formatDateTimeBR(reqCriado)}</div>
+              <div>
+                <b>Criado por:</b>{' '}
+                {reqCriadoPor
+                  ? <span title={reqCriadoPorEmail || ''}>{reqCriadoPor}</span>
+                  : '-'}
+              </div>
               <div><b>Período:</b> {reqPeriodo || reqCounts.periodo || '-'}</div>
               <div><b>Fatura:</b> {reqLink || '-'}</div>
               <div><b>Anexos:</b> {reqCounts.anexos ?? 0}</div>
