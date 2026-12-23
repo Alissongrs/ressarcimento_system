@@ -181,6 +181,81 @@ func anexarFaturasDaRequisicao(pid int, uc, faturaID, periodosJSON string) {
 	}
 }
 
+// anexarFaturasAguaDaRequisicao baixa e anexa as faturas de ÁGUA de CADA mês do
+// período informado (periodos_irregularidade [{mes,ano}]) para a UC — espelha o
+// anexarFaturasDaRequisicao (energia), mas lê FATURA_AGUA_DADOS e baixa o PDF pelos
+// portais de saneamento (baixarFaturasAgua). Antes, água só era anexada quando a
+// requisição vinha da aba de Água (com fatura_agua_id); uma requisição de água criada
+// no formulário comum (como a #18990) ficava sem fatura. Agora toda requisição passa
+// por aqui e, se a UC for de água, as faturas do período inteiro são anexadas.
+//
+// Auto-gating: se a UC não tiver nenhuma linha em FATURA_AGUA_DADOS, retorna sem fazer
+// nada (não é cliente de água) — por isso é seguro chamar sempre. Roda em goroutine.
+// Dedup por nome do anexo; ignora meses sem link de fatura.
+func anexarFaturasAguaDaRequisicao(pid int, uc, periodosJSON string) {
+	if database.GormDB_App == nil {
+		return
+	}
+	sqlDB, err := database.GormDB_App.DB()
+	if err != nil {
+		return
+	}
+	uc = strings.TrimSpace(uc)
+	if uc == "" {
+		return
+	}
+	// auto-gate: só segue se a UC existir na base de água
+	var ehAgua int
+	if sqlDB.QueryRow("SELECT 1 FROM FATURA_AGUA_DADOS WHERE uc = ? LIMIT 1", uc).Scan(&ehAgua) != nil {
+		return
+	}
+	var periodos []struct {
+		Mes string `json:"mes"`
+		Ano string `json:"ano"`
+	}
+	_ = json.Unmarshal([]byte(periodosJSON), &periodos)
+	for _, p := range periodos {
+		mes := strings.TrimSpace(p.Mes)
+		ano := strings.TrimSpace(p.Ano)
+		if mes == "" || ano == "" {
+			continue
+		}
+		if len(mes) == 1 {
+			mes = "0" + mes
+		}
+		mref := fmt.Sprintf("%s-%s-01", ano, mes)
+		var link sql.NullString
+		if e := sqlDB.QueryRow(
+			"SELECT link_fatura FROM FATURA_AGUA_DADOS WHERE uc = ? AND mes_referencia = ? AND link_fatura IS NOT NULL AND TRIM(link_fatura) <> '' LIMIT 1",
+			uc, mref).Scan(&link); e != nil || !link.Valid {
+			continue
+		}
+		pdfs, e := baixarFaturasAgua(strings.TrimSpace(link.String))
+		if e != nil {
+			leituras.Registrar("anexarFaturasAguaDaRequisicao", e)
+			continue
+		}
+		for i, data := range pdfs {
+			if len(data) < 500 {
+				continue
+			}
+			nome := fmt.Sprintf("fatura_agua_%s_%s-%s.pdf", uc, ano, mes)
+			if len(pdfs) > 1 {
+				nome = fmt.Sprintf("fatura_agua_%s_%s-%s_%da.pdf", uc, ano, mes, i+1)
+			}
+			var existe int
+			if sqlDB.QueryRow("SELECT 1 FROM FT_ANEXOS WHERE id_processo = ? AND nome_arquivo = ? LIMIT 1",
+				pid, nome).Scan(&existe) == nil {
+				continue // já anexada
+			}
+			_, _ = sqlDB.Exec(`INSERT INTO FT_ANEXOS
+				(id_processo, nome_arquivo, caminho_arquivo, enviado_por, data_upload, mime_type, tamanho_bytes, arquivo_blob)
+				VALUES (?, ?, '', 'gestor', NOW(), 'application/pdf', ?, ?)`,
+				pid, nome, len(data), data)
+		}
+	}
+}
+
 // createRequisicaoPersistente insere em FT_REQUISICOES e FT_PROCESSOS (fluxo básico).
 func createRequisicaoPersistente(c *gin.Context) {
 	userIDVal, exists := c.Get("userID")
@@ -514,6 +589,31 @@ func createRequisicaoPersistente(c *gin.Context) {
 		// TODO V2: histórico "fatura selecionada" desabilitado (idem acima).
 	}
 
+	// Persiste os anexos enviados pelo SOLICITANTE na criação (campo "anexos").
+	// Antes esses arquivos eram apenas contados (anexosCount) e descartados — o
+	// analista via "fotos em anexo" na descrição mas não tinha o que abrir. Agora
+	// gravam em FT_ANEXOS (enviado_por='usuario'), mesma tabela/rota de download
+	// dos anexos do gestor. Aditivo e tolerante: pula arquivo inválido/grande sem
+	// abortar a criação da requisição.
+	if c.Request != nil && c.Request.MultipartForm != nil {
+		if files, ok := c.Request.MultipartForm.File["anexos"]; ok {
+			for _, f := range files {
+				name, data, mimeType, sizeBytes, aerr := readAnexoFile(f)
+				if aerr != nil {
+					log.Printf("[CreateRequisicaoPersist] anexo ignorado (req %d, arquivo %q): %v", pid, f.Filename, aerr)
+					continue
+				}
+				pseudoPath := buildAnexoPath(pid, 0, name)
+				if _, aerr := execGorm(tx, `INSERT INTO FT_ANEXOS
+					(id_processo, nome_arquivo, caminho_arquivo, enviado_por, data_upload, mime_type, tamanho_bytes, arquivo_blob)
+					VALUES (?, ?, ?, 'usuario', NOW(), ?, ?, ?)`,
+					pid, name, pseudoPath, mimeType, sizeBytes, data); aerr != nil {
+					log.Printf("[CreateRequisicaoPersist] falha ao gravar anexo (req %d, arquivo %q): %v", pid, name, aerr)
+				}
+			}
+		}
+	}
+
 	if err := tx.Commit().Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Erro ao finalizar"})
 		return
@@ -525,6 +625,9 @@ func createRequisicaoPersistente(c *gin.Context) {
 	// processo — id_processo = id da requisição (mesma chave). Roda em background pra não
 	// travar a resposta; baixa do link_fatura do FDE. Dedup por nome do anexo.
 	go anexarFaturasDaRequisicao(pid, strings.TrimSpace(uc), strings.TrimSpace(get("fatura_id")), periodosIrregularidade)
+	// Água: anexa a fatura de CADA mês do período (self-gated: só age se a UC for de água).
+	// Cobre requisições de água criadas no formulário comum, que antes ficavam sem fatura.
+	go anexarFaturasAguaDaRequisicao(pid, strings.TrimSpace(uc), periodosIrregularidade)
 	// Água: anexa o dossiê do apontamento (gráfico + conta + conferência + instruções) e a fatura —
 	// só quando o apontamento foi conferido como VERDADEIRO. O id vem em analise_ia.fatura_agua_id.
 	var analiseAgua struct {
