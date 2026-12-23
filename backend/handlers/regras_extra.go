@@ -328,8 +328,8 @@ func regrasExtraFatura(f *uFat, sel map[string]bool) []Achado {
 	if sel["F23"] && valorOK && !grupoB(f) && len(f.contr) > 0 {
 		med := demandaMedida(f)
 		for _, it := range f.itens {
-			if it.comp != "DEMANDA_ULTRAPASSAGEM" || nv(it.valor) <= 0 || nv(it.qtd) <= 0 || reGeraMed.MatchString(strings.ToUpper(sem(it.desc))) {
-				continue // ultrapassagem da demanda de GERAÇÃO (TUSDg) não se compara com a demanda de consumo
+			if it.comp != "DEMANDA_ULTRAPASSAGEM" || nv(it.valor) <= 0 || nv(it.qtd) <= 0 || ultrapGeracao(it) {
+				continue // a da demanda de GERAÇÃO (TUSDg) tem tolerância de 1% e fica em regras_ultrapassagem.go
 			}
 			c, okC := doPosto(f.contr, it.posto)
 			m, okM := doPosto(med, it.posto)
@@ -337,8 +337,9 @@ func regrasExtraFatura(f *uFat, sel map[string]bool) []Achado {
 				continue
 			}
 			q := nv(it.qtd)
+			m = medidaComPerdas(m, c, q)
 			switch {
-			case m <= c*1.05:
+			case m <= c*tolUltrapConsumo:
 				nivel, val, det := nivelBase(f, nv(it.valor), "")
 				out = append(out, Achado{"F23", nivel, fmt.Sprintf("%s: ultrapassagem de %.2f kW cobrada (R$ %.2f) com demanda medida %.2f kW ≤ contratada %.2f kW + 5%%%s",
 					it.desc, q, nv(it.valor), m, c, det), val, 0})

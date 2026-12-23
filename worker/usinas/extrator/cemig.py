@@ -1,4 +1,4 @@
-"""Parser determinístico da CEMIG Distribuição S.A. — DANF3E A4 (faturas de usinas/geradoras do grupo A).
+"""Parser determinístico da CEMIG Distribuição S.A. — DANF3E A4 (faturas de usinas/geradoras do grupo A e contas de baixa tensão B3).
 
 p1: emitente (x≈152), titular (x≈17), Referente a / Vencimento / Valor a pagar, NF3e (x≈324), UC ou instalação,
 classe / subclasse / modalidade tarifária, datas de leitura (dd/mm, sem ano), "Valores Faturados" (itens com colunas
@@ -118,7 +118,7 @@ def componente_de(desc):
     po = _posto(d)
     if 'BANDEIRA' in d or d.startswith('BAND'):
         return 'BANDEIRA', po
-    if 'GERACAO' in d and 'DEMANDA' in d or 'INJ' in d and 'DEMANDA' in d:
+    if ('GERACAO' in d or 'INJ' in d) and ('DEMANDA' in d or 'ULTRA' in d):   # "Ultrapassagem Geração" não traz "Demanda"
         return ('DEMANDA_GERACAO_ULTRAPASSAGEM' if 'ULTRA' in d else 'DEMANDA_GERACAO'), 'GERACAO'
     if 'COMPENSADA' in d:
         return 'CONSUMO_COMPENSADO', po
@@ -200,6 +200,7 @@ def parse(doc, fid, cam):
     _itens(ws1, d)
     _direita(ws1, d)
     _historico_tributos(ws1, d)
+    _informacoes_tecnicas(ws1, d)
     _rodape(ws1, d)
     # páginas seguintes: demonstrativo de grandezas faturadas (ou cópia da NF)
     for np_ in range(2, len(doc) + 1):
@@ -462,10 +463,11 @@ def mes_ano_num(t):
 
 def _info_gerais(txt, d):
     gd = d['gd']
-    m = re.search(r'SALDO ATUAL DE GERA[ÇC][ÃA]O:\s*((?:[\d.]+,\d+\s*kWh\s+(?:F\.\s*PONTA|FORA PONTA|PONTA|NOTURNO|'
-                  r'RESERVADO|INTERMEDI\w+)[,.]?\s*)+)', txt)
+    # grupo A imprime "F. PONTA"/"PONTA"; a B3 imprime "FP/Único"/"ponta"
+    postos = r'(?:F\.\s*PONTA|FP/[ÚU]NICO|FORA PONTA|PONTA|NOTURNO|RESERVADO|INTERMEDI\w+)'
+    m = re.search(r'SALDO ATUAL DE GERA[ÇC][ÃA]O:\s*((?:[\d.]+,\d+\s*kWh\s+' + postos + r'[,.]?\s*)+)', txt, re.I)
     if m:
-        for v, po in re.findall(r'([\d.]+,\d+)\s*kWh\s+(F\.\s*PONTA|FORA PONTA|PONTA|NOTURNO|RESERVADO|INTERMEDI\w+)', m[1]):
+        for v, po in re.findall(r'([\d.]+,\d+)\s*kWh\s+(' + postos + ')', m[1], re.I):
             pu = _u(po)
             posto = ('FORA_PONTA' if 'F' in pu.split()[0] and pu != 'PONTA' else
                      'RESERVADO' if pu in ('NOTURNO', 'RESERVADO') else 'INTERMEDIARIO' if 'INTERMED' in pu
@@ -529,6 +531,8 @@ def _historico_tributos(ws, d):
                 tab['linhas'].append({'colunas_originais': co})
             if tab['linhas']:
                 d['tabelas_complementares'].append(tab)
+    if not cab:
+        _historico_b3(ls, d)
     d['historico_formato'] = 'tabela' if d['historico'] else 'ausente'
     # tributos (x ≥ 240, abaixo de "Base de cálculo (R$) Alíquota (%) Valor (R$)")
     ct = _linha_com(ls, 'Base', 'Alíquota') or _linha_com(ls, 'Base', 'Aliquota')
@@ -545,6 +549,61 @@ def _historico_tributos(ws, d):
                                                             'Alíquota (%)': m[3], 'Valor (R$)': m[4]}})
     if d['tributos']:
         d['totais']['total_tributos'] = None  # não impresso como total
+
+
+def _historico_b3(ls, d):
+    """Histórico da baixa tensão (x < 240): MÊS/ANO | Cons. kWh | Média kWh/Dia | Dias. Mês sem número impresso fica fora."""
+    cab = next((ln for ln in ls if any(w.t.startswith('MÊS/ANO') for w in ln.entre(0, 60))
+                and 'Cons.' in ln.texto(60, 240) and 'Dias' in ln.texto(60, 240)), None)
+    if not cab:
+        return
+    colunas = [(97, 'Cons. kWh'), (154, 'Média kWh/Dia'), (193, 'Dias')]   # borda direita dos números
+    tab = {'pagina': 1, 'nome': 'Histórico de Consumo', 'linhas': []}
+    for ln in ls:
+        g = ln.entre(0, 238)
+        if ln.y <= cab.y or not g or not re.fullmatch(r'[A-Z]{3}/\d{2,4}', g[0].t) or not mes_ano(g[0].t):
+            continue
+        co = {'Mês/Ano': g[0].t}
+        for w in g[1:]:
+            x1, rot = min(colunas, key=lambda c: abs(c[0] - w.x1))
+            if _num_tok(w.t) and abs(x1 - w.x1) <= 12:
+                co[rot] = w.t
+        if len(co) == 1:
+            continue
+        for rot, serie, un in (('Cons. kWh', 'consumo', 'kWh'), ('Dias', 'dias', 'dias')):
+            if rot in co:
+                d['historico'].append({'pagina': 1, 'mes': mes_ano(g[0].t), 'serie': serie, 'posto': None,
+                                       'valor': num(co[rot]), 'unidade': un, 'unidade_original': None,
+                                       'faturado_pela_media': False})
+        tab['linhas'].append({'colunas_originais': co})
+    if tab['linhas']:
+        d['tabelas_complementares'].append(tab)
+
+
+def _informacoes_tecnicas(ws, d):
+    """Medição da baixa tensão (x ≥ 240): Tipo de Medição | Medição | Leitura Anterior | Atual | Constante | Consumo kWh."""
+    ls = linhas(ws)
+    tit = next((ln for ln in ls if 'Informações Técnicas' in ln.texto(240, 600)), None)
+    if not tit:
+        return
+    for ln in ls:
+        if not tit.y + 14 < ln.y < tit.y + 90:
+            continue
+        m = re.match(r'(Energia\b.*?)\s+([A-Z]{2,4}\d{6,})\s+([\d.,]+)\s+([\d.,]+)\s+([\d.,]+)\s+([\d.,]+)$',
+                     ln.texto(240, 600).strip())
+        if not m:
+            continue
+        gr, med, lant, latu, const, cons = m.groups()
+        d['medicoes'].append({'pagina': 1, 'tabela_origem': 'Informações Técnicas', 'medidor': med, 'grandeza': gr,
+                              'posto': 'UNICO', 'leitura_anterior': num(lant), 'leitura_atual': num(latu),
+                              'constante': num(const), 'perdas_pct': None, 'ajuste': None, 'consumo': num(cons),
+                              'consumo_faturado': None, 'fator_potencia': None, 'ajuste_fator_potencia': None,
+                              'unidade': 'kWh', 'data_hora_registro': None, 'leitura_arredondada': False,
+                              'colunas_originais': {'Tipo de Medição': gr, 'Medição': med, 'Leitura Anterior': lant,
+                                                    'Leitura Atual': latu, 'Constante de Multiplicação': const,
+                                                    'Consumo kWh': cons}})
+        if med not in d['unidade_consumidora']['medidor']:
+            d['unidade_consumidora']['medidor'].append(med)
 
 
 def _rodape(ws, d):

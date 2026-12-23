@@ -1132,7 +1132,7 @@ func AplicarRegrasUsinas(db *sql.DB, sel map[string]bool) (map[string][]Achado, 
 		return nil, err
 	}
 	aplicarRegrasComuns(fats, sel, out)
-	if sel["F67"] {
+	if sel["F23"] || sel["F67"] {
 		if err := carregarDemandaUsinas(db, fats); err != nil {
 			return nil, err
 		}
@@ -1144,6 +1144,9 @@ func AplicarRegrasUsinas(db *sql.DB, sel map[string]bool) (map[string][]Achado, 
 	}
 	for id, f := range fats { // regras_oportunidade.go (F65 F66 F67) e regras_injetada.go (F68) — só nas usinas
 		if a := regrasOportunidade(f, sel); len(a) > 0 {
+			out[id] = append(out[id], a...)
+		}
+		if a := regrasUltrapGeracao(f, sel); len(a) > 0 { // regras_ultrapassagem.go (F23 F67 da demanda de geração)
 			out[id] = append(out[id], a...)
 		}
 		if a := regraInjetadaNaoCompensada(f, sel); len(a) > 0 {
