@@ -80,6 +80,7 @@ var Catalogo = []Rotina{
 	{Nome: "protocolos_aneel", Titulo: "Protocolos ANEEL (e-mails e tarefas)", Onde: "backend", Cadencia: "a cada 15 min", Tipo: TipoPing, Tolerancia: 45 * time.Minute, MaxDuracao: time.Hour},
 	{Nome: "rotinas_chat", Titulo: "Rotinas do chat e lembretes", Onde: "backend", Cadencia: "a cada minuto", Tipo: TipoPing, Tolerancia: 5 * time.Minute, MaxDuracao: time.Hour},
 	{Nome: "prazos", Titulo: "Prazos dos processos", Onde: "backend", Cadencia: "a cada hora", Tipo: TipoPing, Tolerancia: 3 * time.Hour, MaxDuracao: time.Hour},
+	{Nome: "auditados", Titulo: "Lista de Auditados (energia)", Onde: "backend", Cadencia: "todo dia 05:00", Tipo: TipoExecucao, Tolerancia: 26 * time.Hour, MaxDuracao: time.Hour},
 	{Nome: "divergencias_status", Titulo: "Status × histórico", Onde: "backend", Cadencia: "todo dia 06:30", Tipo: TipoExecucao, Tolerancia: 26 * time.Hour, MaxDuracao: time.Hour},
 	{Nome: "pedidos_parados", Titulo: "Pedidos do chat parados", Onde: "backend", Cadencia: "todo dia 07:00", Tipo: TipoExecucao, Tolerancia: 26 * time.Hour, MaxDuracao: time.Hour},
 	{Nome: "leituras_banco", Titulo: "Leituras do banco interrompidas", Onde: "backend", Cadencia: "de hora em hora", Tipo: TipoExecucao, Tolerancia: 3 * time.Hour, MaxDuracao: 10 * time.Minute},
@@ -390,8 +391,14 @@ func Fim(id int64, err error, resumo string) {
 // Executar embrulha uma tarefa do agendador que "faz algo" (uma execução por rodada).
 // Pânico vira execução com erro (e não derruba o agendador).
 func Executar(nome string, fn func()) func() {
+	return ExecutarComResumo(nome, func() (string, error) { fn(); return "", nil })
+}
+
+// ExecutarComResumo é o Executar para tarefa que devolve o que fez (vai para o painel) ou o erro.
+func ExecutarComResumo(nome string, fn func() (string, error)) func() {
 	return func() {
 		id := Inicio(nome, "")
+		var resumo string
 		var err error
 		func() {
 			defer func() {
@@ -400,9 +407,9 @@ func Executar(nome string, fn func()) func() {
 					log.Printf("[saude] %s: %v", nome, err)
 				}
 			}()
-			fn()
+			resumo, err = fn()
 		}()
-		Fim(id, err, "")
+		Fim(id, err, resumo)
 	}
 }
 

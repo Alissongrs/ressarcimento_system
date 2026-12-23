@@ -1,10 +1,10 @@
 package handlers
 
 import (
+	"context"
 	"database/sql"
 	"fmt"
 	"math"
-	"ressarcimento-backend/leituras"
 	"strconv"
 	"strings"
 	"time"
@@ -57,6 +57,7 @@ type AuditadosRebuildStats struct {
 	Auditados     int     `json:"auditados"`      // linhas FDE com auditado=1
 	Inseridos     int     `json:"inseridos"`      // linhas gravadas no snapshot
 	TotalEstimado float64 `json:"total_estimado"` // soma de ressarcimento_estimado (bruto)
+	Antes         int     `json:"antes"`          // linhas que a lista tinha, fora as rejeitadas/em processo
 	DuracaoMs     int64   `json:"duracao_ms"`
 }
 
@@ -74,6 +75,25 @@ func niIface(v sql.NullInt64) interface{} {
 		return v.Int64
 	}
 	return nil
+}
+
+// carregarNotasAuditados — nota do analista por fatura da FDE (id → texto)
+func carregarNotasAuditados(db *sql.DB) (map[int64]string, error) {
+	out := map[int64]string{}
+	rows, err := db.Query("SELECT id, observacao FROM FATURA_AUDITADOS_NOTAS WHERE COALESCE(observacao,'') <> ''")
+	if err != nil {
+		return out, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id int64
+		var o string
+		if err := rows.Scan(&id, &o); err != nil {
+			return out, err
+		}
+		out[id] = o
+	}
+	return out, rows.Err()
 }
 
 const auditadosDDL = `CREATE TABLE IF NOT EXISTS FATURA_APONTAMENTOS_AUDITADOS (
@@ -98,8 +118,8 @@ const auditadosDDL = `CREATE TABLE IF NOT EXISTS FATURA_APONTAMENTOS_AUDITADOS (
 //     sem JWT forjado (que quebra com GO_ENV=production) e sem N+1 (1 chamada por id);
 //   - reconstrói em tabela STAGING + RENAME atômico — sem DELETE que deixa a tabela vazia
 //     no meio do rebuild;
-//   - observações (coluna observacao) são CARREGADAS ADIANTE do snapshot atual — sobrevivem
-//     ao rebuild sem dict hardcoded no código.
+//   - as notas do analista ficam em FATURA_AUDITADOS_NOTAS e voltam para a lista a cada
+//     reconstrução, mesmo que a fatura tenha saído dela no meio do caminho.
 //
 // Fórmula do dinheiro (idêntica ao script original): base = valor_energia_ativa (se >0) senão
 // rs_kwh_total; d = desvio_pct_max/100; bruto = base × d/(1+d); estimado = round(bruto,2).
@@ -113,12 +133,57 @@ func RebuildAuditadosDry(sqlDB *sql.DB) (AuditadosRebuildStats, error) {
 	return rebuildAuditados(sqlDB, true)
 }
 
+// AtualizarAuditadosDiario — rotina das 05:00 (agendador do backend, main.go): refaz a lista e limpa o resultado em
+// memória da aba Energia, que usa as notas dela. O erro vai para o painel Rotinas.
+func AtualizarAuditadosDiario() (string, error) {
+	db, err := usinasDB()
+	if err != nil {
+		return "", err
+	}
+	st, err := RebuildAuditados(db)
+	if err != nil {
+		return "", err
+	}
+	limparCacheEnergia()
+	return fmt.Sprintf("%d apontamentos na lista (antes %d) · R$ %.2f · %d faturas auditadas lidas · %d s",
+		st.Inseridos, st.Antes, st.TotalEstimado, st.Auditados, st.DuracaoMs/1000), nil
+}
+
+// trocaSegura — a lista nova pode substituir a atual? Motor ou leitura sem nada é falha, não trabalho feito; cair para
+// menos de um quarto de uma vez também não acontece num dia. A lista pode encolher de verdade (UC que virou processo,
+// fatura corrigida que o motor não aponta mais): em 23/12/2026 a conta dava 24 contra 52 da lista de agosto.
+func trocaSegura(noMotor, auditadas, antes, novos int) error {
+	if noMotor == 0 || auditadas == 0 {
+		return fmt.Errorf("motor com %d apontamentos e %d faturas auditadas lidas; a lista atual foi mantida", noMotor, auditadas)
+	}
+	if antes >= 20 && novos*4 < antes {
+		return fmt.Errorf("a lista nova saiu com %d apontamentos e a atual tem %d; a atual foi mantida", novos, antes)
+	}
+	return nil
+}
+
 func rebuildAuditados(sqlDB *sql.DB, dryRun bool) (AuditadosRebuildStats, error) {
 	var st AuditadosRebuildStats
 	t0 := time.Now()
 	if sqlDB == nil {
 		return st, fmt.Errorf("sqlDB nil")
 	}
+
+	// 0) uma execução por vez: a staging tem nome fixo e mais de um backend pode usar o mesmo banco.
+	ctx := context.Background()
+	trava, err := sqlDB.Conn(ctx)
+	if err != nil {
+		return st, fmt.Errorf("conexão da trava: %w", err)
+	}
+	defer func() { _ = trava.Close() }()
+	var obteve sql.NullInt64
+	if err := trava.QueryRowContext(ctx, "SELECT GET_LOCK('sure_auditados_rebuild', 5)").Scan(&obteve); err != nil {
+		return st, fmt.Errorf("trava: %w", err)
+	}
+	if obteve.Int64 != 1 {
+		return st, fmt.Errorf("a lista já está sendo refeita por outra execução")
+	}
+	defer func() { _, _ = trava.ExecContext(ctx, "DO RELEASE_LOCK('sure_auditados_rebuild')") }()
 
 	// 1) motor F01-F05 uma vez, todas as empresas, gate gold (aprovado/revisão).
 	motorRes, err := motorApontamentosCached(sqlDB, "", true)
@@ -131,20 +196,23 @@ func rebuildAuditados(sqlDB *sql.DB, dryRun bool) (AuditadosRebuildStats, error)
 		return st, fmt.Errorf("ddl: %w", err)
 	}
 
-	// 3) carrega observações atuais (carry-forward — sobrevivem ao rebuild).
-	obs := map[int64]string{}
-	if rs, err := sqlDB.Query("SELECT id, observacao FROM FATURA_APONTAMENTOS_AUDITADOS WHERE observacao IS NOT NULL AND observacao <> ''"); err == nil {
-		for rs.Next() {
-			var id int64
-			var o sql.NullString
-			if rs.Scan(&id, &o) == nil && o.Valid {
-				obs[id] = o.String
-			}
+	// 3) notas do analista: as guardadas (FATURA_AUDITADOS_NOTAS) e, por cima, as da lista atual. As da lista vão
+	// para a tabela de notas antes da troca — a fatura que sair da lista não perde a nota.
+	if !dryRun {
+		if _, err := sqlDB.Exec(`INSERT INTO FATURA_AUDITADOS_NOTAS (id, observacao, atualizado_em)
+			SELECT id, observacao, NOW() FROM FATURA_APONTAMENTOS_AUDITADOS WHERE COALESCE(observacao,'') <> ''
+			ON DUPLICATE KEY UPDATE observacao = VALUES(observacao)`); err != nil {
+			return st, fmt.Errorf("guardar notas: %w", err)
 		}
-		if err := rs.Err(); err != nil {
-			leituras.Registrar("rebuildAuditados", err)
-		}
-		rs.Close()
+	}
+	obs, err := carregarNotasAuditados(sqlDB)
+	if err != nil && !dryRun {
+		return st, fmt.Errorf("ler notas: %w", err)
+	}
+	if err := sqlDB.QueryRow(`SELECT COUNT(*) FROM FATURA_APONTAMENTOS_AUDITADOS a WHERE NOT EXISTS (
+		SELECT 1 FROM FATURA_REANALISES r WHERE r.fatura_id = a.id AND r.recomendacao IN ('REJEITADO','JA_EM_PROCESSO'))`).
+		Scan(&st.Antes); err != nil {
+		return st, fmt.Errorf("contar a lista atual: %w", err)
 	}
 
 	// 4) staging fresca (mesma estrutura da tabela final).
@@ -194,8 +262,9 @@ func rebuildAuditados(sqlDB *sql.DB, dryRun bool) (AuditadosRebuildStats, error)
 		}
 		lista = append(lista, r)
 	}
-	if err := rows.Err(); err != nil {
-		leituras.Registrar("rebuildAuditados", err)
+	if err := rows.Err(); err != nil { // leitura interrompida = lista incompleta: não troca
+		rows.Close()
+		return st, fmt.Errorf("leitura da fde interrompida: %w", err)
 	}
 	rows.Close()
 	st.Auditados = len(lista)
@@ -277,7 +346,11 @@ func rebuildAuditados(sqlDB *sql.DB, dryRun bool) (AuditadosRebuildStats, error)
 		return st, nil
 	}
 
-	// 8) swap atômico (sem janela vazia).
+	// 8) swap atômico (sem janela vazia), só se a lista nova for plausível.
+	if err := trocaSegura(len(motorRes), st.Auditados, st.Antes, st.Inseridos); err != nil {
+		_, _ = sqlDB.Exec("DROP TABLE IF EXISTS _stg_auditados")
+		return st, err
+	}
 	_, _ = sqlDB.Exec("DROP TABLE IF EXISTS _old_auditados")
 	if _, err := sqlDB.Exec("RENAME TABLE FATURA_APONTAMENTOS_AUDITADOS TO _old_auditados, _stg_auditados TO FATURA_APONTAMENTOS_AUDITADOS"); err != nil {
 		return st, fmt.Errorf("swap: %w", err)

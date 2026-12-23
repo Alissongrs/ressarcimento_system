@@ -2,6 +2,8 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import * as XLSX from 'xlsx';
 import apiClient from '../services/apiClient';
 import { abrirDossie } from '../components/dossieApontamento';
+import BalancoUsina from '../components/BalancoUsina';
+import { ROTULO_CREDITO } from '../lib/creditosUsina';
 
 // ⚡ Tela de Usinas (usina-first). Fluxo: LISTA de usinas (com contagem de irregularidades) →
 // DOSSIÊ da usina (linha do tempo de eventos + faturas mês a mês) → FATURA (abre como o layout,
@@ -37,6 +39,11 @@ const COLS_USINA = [
       <span className="font-semibold">
         {u.usina || u.titular || `UC ${u.uc}`}
         <BadgeCiclo alerta={u.alerta_ciclo} texto={u.texto_ciclo} />
+        {(u.avisos_credito || VAZIO).length > 0 && (
+          <span className="ml-1.5 text-[10px] font-normal opacity-70" title="Créditos mês a mês: detalhe no dossiê da usina">
+            · {u.avisos_credito.map((t) => ROTULO_CREDITO[t] || t).join(' · ')}
+          </span>
+        )}
       </span>
     ) },
   { key: 'titular', rotulo: 'Titular', sort: (u) => (u.titular || '').toLowerCase(), cell: (u) => u.titular || '—' },
@@ -61,15 +68,27 @@ function ListaUsinas({ onAbrir }) {
   const [dados, setDados] = useState(null);
   const [erro, setErro] = useState('');
   const [busca, setBusca] = useState('');
-  const [so, setSo] = useState('todas'); // todas | com_erro | limpas
+  const [so, setSo] = useState('todas'); // todas | com_erro | limpas | credito:<tipo>
+  const [creditosCalc, setCreditosCalc] = useState(false); // o balanço de todas as usinas ainda está sendo calculado
   const [ord, setOrd] = useState({ col: 'n_erro', dir: 'desc' }); // ordenação da planilha
 
   useEffect(() => {
     let vivo = true;
-    apiClient.get('/api/v1/usinas/lista')
-      .then(({ data }) => { if (vivo) setDados(data.usinas || VAZIO); })
-      .catch((e) => { if (vivo) setErro(e?.response?.data?.error || e.message); });
-    return () => { vivo = false; };
+    let timer = null;
+    let tentativas = 0;
+    const buscar = () => apiClient.get('/api/v1/usinas/lista')
+      .then(({ data }) => {
+        if (!vivo) return;
+        setDados(data.usinas || VAZIO);
+        // os avisos de crédito chegam depois, sem segurar a lista (até ~3 min de espera)
+        tentativas += 1;
+        const falta = !!data.creditos_calculando && tentativas < 10;
+        setCreditosCalc(falta);
+        if (falta) timer = setTimeout(buscar, 20000);
+      })
+      .catch((e) => { if (vivo && !tentativas) setErro(e?.response?.data?.error || e.message); else setCreditosCalc(false); });
+    buscar();
+    return () => { vivo = false; clearTimeout(timer); };
   }, []);
 
   const linhas = useMemo(() => {
@@ -77,6 +96,7 @@ function ListaUsinas({ onAbrir }) {
     return (dados || VAZIO).filter((u) => {
       if (so === 'com_erro' && !u.n_erro) return false;
       if (so === 'limpas' && (u.n_erro || u.n_alerta)) return false;
+      if (so.startsWith('credito:') && !(u.avisos_credito || VAZIO).includes(so.slice(8))) return false;
       if (!q) return true;
       return [u.usina, u.titular, u.distribuidora, u.uc].some((x) => (x || '').toLowerCase().includes(q));
     });
@@ -189,8 +209,10 @@ function ListaUsinas({ onAbrir }) {
             <option value="todas">todas</option>
             <option value="com_erro">só com erro</option>
             <option value="limpas">sem apontamento</option>
+            {Object.entries(ROTULO_CREDITO).map(([t, rot]) => <option key={t} value={`credito:${t}`} disabled={creditosCalc}>créditos: {rot}</option>)}
           </select></label>
         <span className="opacity-60">{linhas.length} usina(s)</span>
+        {creditosCalc && <span className="opacity-60">conferindo os créditos mês a mês…</span>}
       </div>
 
       <div className="w-full overflow-auto border border-[var(--cpv2-border)] rounded-lg" style={{ maxHeight: '72vh' }}>
@@ -382,15 +404,22 @@ function DossieUsina({ usinaLista, onVoltar, onAbrirFatura }) {
         </div>
       )}
 
+      {d && <BalancoUsina chave={usinaLista.chave} onAbrirFatura={(id) => {
+        const f = d.faturas.find((x) => x.id_fatura === id);
+        if (f) onAbrirFatura(f, d);
+      }} />}
+
       {d && d.documentos && d.documentos.length > 0 && (
         <div className={cardCls}>
           <div className="text-sm font-semibold mb-2">Documentos da usina ({d.documentos.length})</div>
           <div className="grid gap-1.5" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))' }}>
             {d.documentos.map((doc, i) => (
               <div key={i} className="rounded-md border border-[var(--cpv2-border)] px-2 py-1.5">
-                <div className="text-xs font-medium truncate" title={doc.nome}>{doc.nome}</div>
+                {ehURL(doc.url)
+                  ? <a href={doc.url} target="_blank" rel="noreferrer" className="text-xs font-medium break-words text-[var(--accent)] hover:underline">📄 {doc.nome}</a>
+                  : <div className="text-xs font-medium break-words">{doc.nome}</div>}
                 <div className="text-[11px] opacity-60 flex justify-between gap-2">
-                  <span className="truncate">{doc.tipo || '—'}</span>
+                  <span className="break-words">{doc.tipo || '—'}{ehURL(doc.url) ? '' : ' · arquivo ainda não trazido do portal'}</span>
                   {doc.data_upload && <span className="shrink-0">{mesBR(doc.data_upload)}</span>}
                 </div>
               </div>

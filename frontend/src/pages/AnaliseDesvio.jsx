@@ -7,7 +7,6 @@ import ModalFaturaMontada from '../components/ModalFaturaMontada';
 import AuditoriaRankings from '../components/AuditoriaRankings';
 import AguaPanel from '../components/AguaPanel';
 import UsinasPanel from '../components/UsinasPanel';
-import AcerPanel from '../components/AcerPanel';
 import EnergiaPanel from '../components/EnergiaPanel';
 import CatalogoFichasModal from '../components/CatalogoFichasModal';
 import { useCarteira, CelulaProcesso } from '../components/carteira';
@@ -33,12 +32,9 @@ export default function AnaliseDesvio() {
   // / id_usuario=1). Os demais usuários têm "Auditados" como aba principal e não veem Apontamentos.
   const podeApontamentos = user?.email === 'alisson.rodrigues@amee.com.br' || Number(user?.user_id) === 1;
   const [tab, setTab] = useState('auditados');
-  // aba Energia: visão no formato da aba Usinas (padrão) ou a lista detalhada anterior
-  const [energiaVisao, setEnergiaVisao] = useState('nova');
-  // 09/12/2026: abas com painel próprio (Água, Acer, Usinas, Energia visão nova) carregam os próprios
+  // 09/12/2026: abas com painel próprio (Água, Acer, Usinas, Energia) carregam os próprios
   // dados. Antes a tela clássica buscava junto até 5.000 faturas + motor + resumo + empresas e descartava.
-  const painelProprio = tab === 'agua' || tab === 'acer' || tab === 'usinas'
-    || (tab === 'auditados' && energiaVisao === 'nova');
+  const painelProprio = tab === 'agua' || tab === 'acer' || tab === 'usinas' || tab === 'auditados';
   const [catalogoFichas, setCatalogoFichas] = useState(false); // painel de referência das 61 fichas
   const tabInicialSet = useRef(false);
   // Quando o usuário resolve (token do localStorage), o Alisson começa em Apontamentos.
@@ -694,19 +690,9 @@ export default function AnaliseDesvio() {
 
       <CatalogoFichasModal open={catalogoFichas} onClose={() => setCatalogoFichas(false)} />
 
-      {(tab === 'auditados' || tab === 'acer') && (
-        <div className="flex items-center gap-2 text-xs">
-          <span className="opacity-60">Visão:</span>
-          {[['nova', 'Regras (formato Usinas)'], ['antiga', 'Lista detalhada (anterior)']].map(([v, rot]) => (
-            <button key={v} onClick={() => setEnergiaVisao(v)} className="px-2 py-1 rounded-md border"
-              style={{ borderColor: energiaVisao === v ? '#7c6f9c' : 'var(--cpv2-border)', color: energiaVisao === v ? '#7c6f9c' : undefined,
-                fontWeight: energiaVisao === v ? 600 : 400 }}>{rot}</button>
-          ))}
-        </div>
-      )}
-      {tab === 'agua' ? <AguaPanel admin={podeApontamentos} /> : tab === 'acer' ? (energiaVisao === 'nova' ? <EnergiaPanel key="acer" base="acer" admin={podeApontamentos} /> : <AcerPanel />)
+      {tab === 'agua' ? <AguaPanel admin={podeApontamentos} /> : tab === 'acer' ? <EnergiaPanel key="acer" base="acer" />
         : tab === 'usinas' ? <UsinasPanel />
-        : tab === 'auditados' && energiaVisao === 'nova' ? <EnergiaPanel key="energia" base="energia" admin={podeApontamentos} /> : (<>
+        : tab === 'auditados' ? <EnergiaPanel key="energia" base="energia" /> : (<>
       {/* Filtros do topo: Empresa (select, substitui as pills) + Ordenação (maiores apontamentos).
           As empresas vêm do backend em empresasDisponiveis (com contagem por status). */}
       <div className="flex gap-3 flex-wrap items-center text-xs">

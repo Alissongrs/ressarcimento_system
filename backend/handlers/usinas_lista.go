@@ -77,6 +77,9 @@ type UsinaResumo struct {
 	// Apontamento de ciclo (saldo na 1ª fatura / faturou antes de ligar) — ver usinas_ciclo.go.
 	AlertaCiclo string `json:"alerta_ciclo,omitempty"` // "saldo_sem_geracao" | "fatura_antes_ligacao" | ""
 	TextoCiclo  string `json:"texto_ciclo,omitempty"`  // frase com a evidência
+
+	// Balanço de créditos (usinas_balanco.go): salto_saldo | saldo_parado | credito_expirado
+	AvisosCredito []string `json:"avisos_credito,omitempty"`
 }
 
 // GetUsinasLista — GET /api/v1/usinas/lista — a lista usina-first (todas as usinas, inclusive as sem apontamento).
@@ -150,7 +153,13 @@ func GetUsinasLista(c *gin.Context) {
 		}
 		return lista[i].Usina < lista[j].Usina
 	})
-	c.JSON(http.StatusOK, gin.H{"usinas": lista, "total": len(lista)})
+	balancos := balancosProntos(db) // nil enquanto o primeiro cálculo roda por trás: a tela consulta de novo
+	for ch, meses := range balancos {
+		if u := idx[ch]; u != nil {
+			u.AvisosCredito = tiposDeAviso(meses)
+		}
+	}
+	c.JSON(http.StatusOK, gin.H{"usinas": lista, "total": len(lista), "creditos_calculando": balancos == nil})
 }
 
 // UsinaFaturaResumo — uma fatura (mês) na linha do tempo da usina.

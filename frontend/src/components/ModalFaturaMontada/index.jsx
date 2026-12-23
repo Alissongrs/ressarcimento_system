@@ -35,6 +35,7 @@ import apiClient from '../../services/apiClient';
 import ModalCorrigirDadosFatura from '../ModalCorrigirDadosFatura';
 import ModalAuditoriaComparativa from '../ModalAuditoriaComparativa';
 import ChecklistObservar from './ChecklistObservar';
+import { periodosDosMeses, ymDe } from '../../lib/gruposUC.js';
 import ComparativoIAFatura, { mapearDadosIA } from './ComparativoIAFatura';
 
 /* ── helpers de formatação (BR) ───────────────────────────────────────────── */
@@ -474,7 +475,7 @@ function V19DadosEstruturados({ data }) {
 // mantém a mesma referência entre renders e quebra o loop.
 const EMPTY_APONTS = [];
 
-export default function ModalFaturaMontada({ row, onClose, onRejeitado, onEncaminhar, apontamentosUC = EMPTY_APONTS, onSwitchFatura }) {
+export default function ModalFaturaMontada({ row, onClose, onRejeitado, onEncaminhar, apontamentosUC = EMPTY_APONTS, onSwitchFatura, onRequisicao }) {
   // fonte da linha (row.fonte). 'acer' → todos os endpoints do modal apontam p/ a tabela
   // FATURA_ACER_DADOS_EXTRAIDOS (default = FDE, inalterado). fp = params extras p/ cada chamada.
   const _fonte = row?.fonte || undefined;
@@ -613,16 +614,17 @@ export default function ModalFaturaMontada({ row, onClose, onRejeitado, onEncami
   // apontamentos da UC: prioriza a fonte COMPLETA do backend; cai no que o pai passou.
   // MEMOIZADO: mantém referência estável entre renders (senão o array novo a cada render
   // propaga para dadosGrafico → recharts entra em loop de re-render). Ver EMPTY_APONTS.
+  // Aberto pelas abas Energia/Acer (dossie_base), vale a lista da própria aba: as regras marcadas lá, não só o motor.
+  const daAba = !!row?.dossie_base && apontamentosUC.length > 0;
   const apontsView = useMemo(
-    () => ((apontsUC && apontsUC.length) ? apontsUC : (apontamentosUC || EMPTY_APONTS)),
-    [apontsUC, apontamentosUC],
+    () => ((!daAba && apontsUC && apontsUC.length) ? apontsUC : (apontamentosUC || EMPTY_APONTS)),
+    [apontsUC, apontamentosUC, daAba],
   );
   const apontSet = useMemo(() => {
-    const src = (apontsUC && apontsUC.length) ? apontsUC : (apontamentosUC || []);
     const s = new Set();
-    src.forEach((a) => { const id = a?.id ?? a?.Id; if (id != null) s.add(Number(id)); });
+    apontsView.forEach((a) => { const id = a?.id ?? a?.Id; if (id != null) s.add(Number(id)); });
     return s;
-  }, [apontsUC, apontamentosUC]);
+  }, [apontsView]);
 
   // Meses apontados da UC (YYYY-MM) — fonte AUTORITATIVA = os chips (snapshot/uc-apontamentos).
   // A barra vermelha do gráfico DEVE bater com os chips; por isso marcamos por MÊS, não por id
@@ -1238,6 +1240,20 @@ export default function ModalFaturaMontada({ row, onClose, onRejeitado, onEncami
       .finally(() => setGerandoDescIA(false));
   };
 
+  // ── Requisição de vários meses: os outros meses apontados da mesma UC (só abas Energia/Acer) ──
+  // Mês que já está em processo/requisição não entra (o pai marca em_carteira).
+  const outrosMeses = useMemo(() => (daAba ? apontamentosUC : EMPTY_APONTS)
+    .filter((a) => String(a.id) !== String(idFatura) && !a.em_carteira && ymDe(a.mes_referencia))
+    .sort((a, b) => String(a.mes_referencia).localeCompare(String(b.mes_referencia))), [daAba, apontamentosUC, idFatura]);
+  const mesesMarcados = outrosMeses.filter((a) => (reqForm?.outros || EMPTY_APONTS).includes(String(a.id)));
+  const somaMeses = (lst) => lst.reduce((t, a) => t + (Number(a.ressarcimento_estimado) || 0), 0);
+  // marca/desmarca meses somando ou tirando o valor deles, sem perder o que foi digitado no campo
+  const marcarMeses = (ids) => setReqForm((f) => {
+    const soma = (lst) => somaMeses(outrosMeses.filter((a) => lst.includes(String(a.id))));
+    const total = parseBR(f.valor_estimado) - soma(f.outros || EMPTY_APONTS) + soma(ids);
+    return { ...f, outros: ids, valor_estimado: fmtBR2(Math.max(0, total)) };
+  });
+
   const criarRequisicao = () => {
     if (!reqForm || reqSalvando) return;
     const valorNum = parseBR(reqForm.valor_estimado);
@@ -1259,6 +1275,14 @@ export default function ModalFaturaMontada({ row, onClose, onRejeitado, onEncami
       const h = new Date();
       periodosJSON = JSON.stringify([{ mes: String(h.getMonth() + 1).padStart(2, '0'), ano: String(h.getFullYear()) }]);
     }
+    if (mesesMarcados.length && !(pMes && pAno)) {
+      setReqSalvando(false);
+      setReqErro('Preencha o mês de referência (AAAA-MM) para criar a requisição com vários meses.');
+      return;
+    }
+    if (mesesMarcados.length) {
+      periodosJSON = JSON.stringify(periodosDosMeses([`${pAno}-${pMes}`, ...mesesMarcados.map((a) => a.mes_referencia)]));
+    }
     const valorBR = fmtBR2(valorNum);
 
     const fd = new FormData();
@@ -1273,9 +1297,13 @@ export default function ModalFaturaMontada({ row, onClose, onRejeitado, onEncami
     // O parecer da conferência (observacao_auditado) viaja VERBATIM p/ a descrição da
     // requisição — que vira descricao_irregularidade no processo (visível no drawer).
     const parecerAudit = String(row?.observacao_auditado || '').trim();
-    const descFinal = parecerAudit
-      ? `${reqForm.descricao}\n\n── Parecer da conferência (auditoria) ──\n${parecerAudit}`
-      : reqForm.descricao;
+    const blocoMeses = mesesMarcados.length ? [
+      '', '', `── Meses cobertos por esta requisição (${mesesMarcados.length + 1}) ──`,
+      `${fmtMesRef(reqForm.mes_ref)}: ${fmtCurrency(valorNum - somaMeses(mesesMarcados))} (fatura principal)`,
+      ...mesesMarcados.map((a) => `${fmtMesRef(a.mes_referencia)}: ${fmtCurrency(Number(a.ressarcimento_estimado) || 0)} (${a.fichas_aplicadas || '—'})`),
+    ].join('\n') : '';
+    const descFinal = reqForm.descricao + blocoMeses
+      + (parecerAudit ? `\n\n── Parecer da conferência (auditoria) ──\n${parecerAudit}` : '');
     fd.append('descricao', descFinal);
     fd.append('descricaoIrregularidade', descFinal);
     fd.append('periodosIrregularidade', periodosJSON);
@@ -1294,12 +1322,22 @@ export default function ModalFaturaMontada({ row, onClose, onRejeitado, onEncami
     // dossiê do apontamento (abas Energia/Acer): o backend gera e anexa à requisição
     if (row?.dossie_base && row?.id != null) {
       fd.append('dossie_base', row.dossie_base);
-      fd.append('dossie_id', String(row.id));
+      fd.append('dossie_id', [row.id, ...mesesMarcados.map((a) => a.id)].join(','));
+    }
+    if (mesesMarcados.length) {
+      const semJson = (l) => String(l || '').replace(/\.json$/i, '');
+      fd.append('linksFaturasDetalhes', JSON.stringify([
+        { link: semJson(fatura?.link_fatura || row?.link_fatura), mes_ref: `${pAno}-${pMes}` },
+        ...mesesMarcados.map((a) => ({ link: semJson(a.link_fatura), mes_ref: ymDe(a.mes_referencia) })),
+      ].filter((x) => x.link)));
     }
 
     apiClient.post('/api/v1/requisicoes', fd, { headers: { 'Content-Type': 'multipart/form-data' } })
       .then((res) => {
-        const dossie = row?.dossie_base ? ' O dossiê do apontamento será anexado em instantes.' : '';
+        const dossie = !row?.dossie_base ? '' : mesesMarcados.length
+          ? ` Cobre ${mesesMarcados.length + 1} faturas; os dossiês serão anexados em instantes.`
+          : ' O dossiê do apontamento será anexado em instantes.';
+        onRequisicao?.([String(idFatura), ...mesesMarcados.map((a) => String(a.id))]);
         setReqOk(res?.data?.id ? `Requisição #${res.data.id} criada.${dossie}` : `Requisição criada.${dossie}`);
       })
       .catch((e) => {
@@ -2159,6 +2197,32 @@ export default function ModalFaturaMontada({ row, onClose, onRejeitado, onEncami
                       </div>
                       <ReqCampo label="Valor estimado (R$)" value={reqForm.valor_estimado} onChange={updReq('valor_estimado')} full />
                     </div>
+
+                    {outrosMeses.length > 0 && (
+                      <div style={{ marginTop: 10 }}>
+                        <div className="cpv2-detail__label" style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                          <span>Outros meses apontados nesta UC: marque os que entram nesta requisição</span>
+                          <button type="button" className="cpv2-btn" onClick={() => marcarMeses(
+                            mesesMarcados.length === outrosMeses.length ? [] : outrosMeses.map((a) => String(a.id)))}>
+                            {mesesMarcados.length === outrosMeses.length ? 'Desmarcar todos' : 'Marcar todos'}
+                          </button>
+                        </div>
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 6 }}>
+                          {outrosMeses.map((a) => {
+                            const aid = String(a.id);
+                            const on = (reqForm.outros || EMPTY_APONTS).includes(aid);
+                            return (
+                              <label key={aid} style={{ display: 'inline-flex', gap: 6, alignItems: 'center', fontSize: 12.5, cursor: 'pointer',
+                                border: `1px solid ${on ? 'var(--cpv2-accent)' : 'var(--cpv2-border)'}`, borderRadius: 6, padding: '5px 9px', background: 'var(--cpv2-surface)' }}>
+                                <input type="checkbox" checked={on} onChange={() => marcarMeses(
+                                  on ? reqForm.outros.filter((x) => x !== aid) : [...(reqForm.outros || EMPTY_APONTS), aid])} />
+                                <b>{fmtMesRef(a.mes_referencia)}</b> {a.fichas_aplicadas} · {fmtCurrency(Number(a.ressarcimento_estimado) || 0)}
+                              </label>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
 
                     <div style={{ marginTop: 10 }}>
                       <div className="cpv2-detail__label" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>

@@ -538,7 +538,7 @@ func createRequisicaoPersistente(c *gin.Context) {
 	// fatura com os valores marcados. O modal manda dossie_base + dossie_id; sem eles, uma requisição com fatura_id
 	// da FDE tenta o dossiê da aba Energia (se a fatura estiver entre os apontamentos calculados).
 	if db, did := strings.TrimSpace(get("dossie_base")), strings.TrimSpace(get("dossie_id")); db != "" && did != "" {
-		go anexarDossieEnergia(pid, db, did)
+		go anexarDossiesEnergia(pid, db, did)
 	} else if fid := strings.TrimSpace(get("fatura_id")); fid != "" && !isAgua {
 		go anexarDossieEnergia(pid, "energia", fid)
 	}

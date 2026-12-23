@@ -8,6 +8,9 @@ import { abrirDossie } from './dossieApontamento';
 import { useCarteira, dividirCarteira, casaBusca, BarraBusca, CelulaProcesso } from './carteira';
 import Paginacao from './Paginacao';
 import { paginar } from '../lib/paginacao';
+import { useNavigate } from 'react-router-dom';
+import { EncaminharPopup } from '../pages/analiseDesvio/AcoesDaLinha.jsx';
+import { agruparPorUC, chaveUC, ordenarGrupos, passaFiltros, corDaNota } from '../lib/gruposUC';
 
 // ⚡ Aba ENERGIA da Auditoria de Faturas no formato da aba Usinas (FATURA_DADOS_EXTRAIDOS).
 // Backend: GET /api/v1/energia/apontamentos — motor F01–F05 + regras do botão ⚙ Regras (conjunto "energia":
@@ -15,7 +18,9 @@ import { paginar } from '../lib/paginacao';
 // o cálculo roda em segundo plano e a tela consulta até ficar pronto.
 // A tela mostra exatamente o que as regras MARCADAS no botão Regras acharam (o motor F01–F05 só se marcado) —
 // uma linha por fatura: regras com erro, com alerta, o resumo do que foi encontrado e o valor envolvido.
-// Clique na linha: abre a fatura completa (mesmo modal da lista antiga — rejeitar, encaminhar, requisição).
+// Clique na linha: abre a fatura completa (rejeitar, encaminhar, requisição — inclusive de vários meses da UC).
+// 23/12/2026: única visão da Energia e da Acer. Vieram da lista detalhada (retirada): agrupar por UC, ordenação,
+// filtros de período/valor/desvio/segmento, cor pela nota do analista, Art. 113, encaminhar e troca de mês no modal.
 
 const brl = (v) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const num = (v, d = 0) => Number(v || 0).toLocaleString('pt-BR', { maximumFractionDigits: d });
@@ -62,6 +67,37 @@ const resumoAp = (a) => {
   return (a.detalhamento || SEM)[0] || '';
 };
 
+const FILTROS_VAZIOS = { de: '', ate: '', valorMin: '', valorMax: '', desvioMin: '', segmento: 'todos' };
+const SEGMENTOS = [['todos', 'todos'], ['demais', 'demais (Grupo B convencional)'], ['gd', 'GD'], ['grupo_a', 'Grupo A'],
+  ['branca', 'Tarifa branca'], ['mercado_livre', 'Mercado livre']];
+const campoCls = 'px-2 py-1 rounded border border-[var(--cpv2-border)] bg-transparent';
+
+function Th({ col, ordem, onOrdenar, children, className = '' }) {
+  const on = ordem.col === col;
+  return (
+    <th className={`p-2 cursor-pointer select-none whitespace-nowrap ${className}`} title="clique para ordenar" onClick={() => onOrdenar(col)}
+      style={on ? { color: 'var(--accent)' } : undefined}>{children}{on ? (ordem.dir === 'asc' ? ' ▲' : ' ▼') : ''}</th>
+  );
+}
+
+// regras, contas e nota de uma fatura
+function DetalheAp({ a }) {
+  return (
+    <>
+      {(a.achados || SEM).map((x, k) => (
+        <div key={k} className="mb-1"><b style={{ color: x.nivel === 'ERRO' ? 'var(--danger)' : '#d97706' }}>{x.codigo} {x.nivel === 'ERRO' ? 'erro' : 'alerta'}</b>
+          {' — '}{x.detalhe}{x.valor ? ` · ${brl(x.valor)}` : ''}</div>
+      ))}
+      {(a.detalhamento || SEM).map((d, k) => <div key={`d${k}`} className="mb-1">{d}</div>)}
+      {(a.fichas || SEM).includes('F02') && a.estimativa_f02 > 0 && (
+        <div className="mb-1">F02: consumo {num(a.consumo_kwh)} kWh × média {num(a.media_kwh)} kWh → excesso {num(a.excesso_kwh)} kWh
+          {a.preco_kwh ? ` × ${brl(a.preco_kwh)}/kWh` : ''} = <b>{brl(a.estimativa_f02)}</b>{a.estimativa_auditada ? ' (conferido pelo analista)' : ''}</div>
+      )}
+      {a.observacao && <div className="mt-1 opacity-70">Nota do analista: {a.observacao}</div>}
+    </>
+  );
+}
+
 export default function EnergiaPanel({ base = 'energia' }) {
   const B = BASES[base] || BASES.energia;
   const ehAcer = base === 'acer';
@@ -79,6 +115,13 @@ export default function EnergiaPanel({ base = 'energia' }) {
   const [modalFatura, setModalFatura] = useState(null);
   const [regrasAberto, setRegrasAberto] = useState(false);
   const [removidas, setRemovidas] = useState({}); // rejeitadas nesta sessão (o servidor já tirou do resultado)
+  const [agrupar, setAgrupar] = useState(true);
+  const [ordem, setOrdem] = useState({ col: 'valor', dir: 'desc' });
+  const [filtros, setFiltros] = useState(FILTROS_VAZIOS);
+  const [encaminhar, setEncaminhar] = useState(null);
+  const navigate = useNavigate();
+  const mudarFiltro = (k) => (e) => setFiltros((f) => ({ ...f, [k]: e.target.value }));
+  const ordenar = (col) => setOrdem((o) => (o.col === col ? { col, dir: o.dir === 'asc' ? 'desc' : 'asc' } : { col, dir: 'desc' }));
   const carteira = useCarteira(); // UC + mês já em processo/requisição → sai do total de oportunidades
 
   // tempo até a tela ter dados, contando a espera do "calculando" (lib/tempoTela.js)
@@ -119,10 +162,12 @@ export default function EnergiaPanel({ base = 'energia' }) {
       return (empresa === 'todas' || (a.empresa || String(a.cod_empresa)) === empresa)
         && (dist === 'todas' || a.distribuidora === dist)
         && (!soReabertas || a.rejeitada)
+        && passaFiltros(a, filtros, valorAp(a))
         && casaBusca(q, a.uc, a.distribuidora, a.empresa, a.cod_empresa, a.id,
           ...carteira.procurar(a.uc, a.mes_referencia).processos.map((p) => p.codigo));
-    }).sort((x, y) => valorAp(y) - valorAp(x) || ((y.fichas || SEM).length - (x.fichas || SEM).length));
-  }, [aps, ficha, nivel, empresa, dist, soReabertas, busca, carteira]);
+    });
+  }, [aps, ficha, nivel, empresa, dist, soReabertas, busca, carteira, filtros]);
+  const grupos = useMemo(() => ordenarGrupos(agruparPorUC(linhas, valorAp, agrupar), ordem), [linhas, agrupar, ordem]);
   const contagem = useMemo(() => {
     const pf = {}; const pa = {};
     let nErro = 0; let nAlerta = 0; let valor = 0; let reab = 0;
@@ -139,9 +184,24 @@ export default function EnergiaPanel({ base = 'energia' }) {
   }, [aps, carteira]);
   // 30 por página; busca/filtros já rodaram sobre TODOS os apontamentos (linhas). Filtro novo → página 1.
   const [pagina, setPagina] = useState(1);
-  useEffect(() => { setPagina(1); }, [ficha, nivel, empresa, dist, soReabertas, busca]);
-  const pag = paginar(linhas, pagina);
+  useEffect(() => { setPagina(1); }, [ficha, nivel, empresa, dist, soReabertas, busca, filtros, agrupar, ordem]);
+  const pag = paginar(grupos, pagina);
   const somaLinhas = useMemo(() => dividirCarteira(linhas, carteira, (a) => a.uc, (a) => a.mes_referencia, valorAp).valorOp, [linhas, carteira]);
+
+  // linha do modal: os campos que ele lê do apontamento
+  const linhaModal = useCallback((a) => ({
+    id: a.id, UC: a.uc, uc: a.uc, numero_instalacao: a.uc, cod_empresa: a.cod_empresa, mes_referencia: a.mes_referencia,
+    fichas_aplicadas: [...(a.fichas || SEM), ...(a.alertas || SEM)].join(','), fonte: ehAcer ? 'acer' : undefined,
+    link_fatura: a.link_fatura, dossie_base: base, ressarcimento_estimado: valorAp(a), desvio_pct: a.desvio_pct,
+    classificacao_historico: a.classificacao_historico, observacao_auditado: a.observacao || '',
+    em_carteira: carteira.procurar(a.uc, a.mes_referencia).noMes,
+  }), [base, ehAcer, carteira]);
+  // todos os meses apontados da UC aberta (sem os filtros da tela)
+  const mesesDoModal = useMemo(() => {
+    if (!modalFatura) return SEM;
+    const k = chaveUC(modalFatura);
+    return aps.filter((a) => chaveUC(a) === k).map(linhaModal);
+  }, [aps, modalFatura, linhaModal]);
 
   const exportar = () => {
     const ws = XLSX.utils.json_to_sheet(linhas.map((a) => ({
@@ -149,7 +209,8 @@ export default function EnergiaPanel({ base = 'energia' }) {
       'Cód. empresa': a.cod_empresa, Distribuidora: a.distribuidora, UC: a.uc, 'Mês ref.': mesBR(a.mes_referencia),
       Processo: carteira.procurar(a.uc, a.mes_referencia).processos.map((p) => p.codigo).join(', '),
       'Em carteira (UC+mês)': carteira.procurar(a.uc, a.mes_referencia).noMes ? 'sim' : '',
-      'Valor envolvido (erros)': valorAp(a) || null,
+      'Valor envolvido (erros)': valorAp(a) || null, 'Desvio %': a.desvio_pct || null,
+      Segmentos: (a.segmentos || SEM).join(', '), 'Nota do analista': a.observacao || '',
       'Rejeitada antes': a.rejeitada ? `${(a.rejeitada.regras || SEM).join(',')} (${a.rejeitada.usuario}, ${a.rejeitada.em})` : '',
       'O que foi encontrado': [...(a.achados || SEM).map((x) => `${x.codigo} ${x.nivel}: ${x.detalhe}`), ...(a.detalhamento || SEM)].join(' | '),
       Fatura: pdfLink(a.link_fatura), id: a.id,
@@ -227,7 +288,7 @@ export default function EnergiaPanel({ base = 'energia' }) {
         <label className="inline-flex items-center gap-1.5 cursor-pointer">
           <input type="checkbox" checked={soReabertas} onChange={(e) => setSoReabertas(e.target.checked)} /> só reabertas</label>
         <BarraBusca valor={busca} onChange={setBusca} />
-        <span className="opacity-70">{num(linhas.length)} faturas · {brl(somaLinhas)}</span>
+        <span className="opacity-70">{agrupar ? `${num(grupos.length)} UCs · ` : ''}{num(linhas.length)} faturas · {brl(somaLinhas)}</span>
         <button onClick={() => setRegrasAberto(true)} className="ml-auto px-3 py-1 rounded-md font-semibold text-white"
           style={{ background: B.cor }} title={`Escolher as regras do catálogo aplicadas às ${B.titulo}`}>
           ⚙ Regras ({sel.length})</button>
@@ -235,71 +296,106 @@ export default function EnergiaPanel({ base = 'energia' }) {
         <button onClick={recalcular} className="px-3 py-1 rounded-md font-semibold border border-[var(--cpv2-border)]">↻ Rodar de novo</button>
       </div>
 
+      <div className="flex flex-wrap gap-3 items-center text-xs">
+        <label className="inline-flex items-center gap-1.5 cursor-pointer" title="Uma linha por unidade, com os meses apontados dentro">
+          <input type="checkbox" checked={agrupar} onChange={(e) => { setAgrupar(e.target.checked); setAberta(null); }} /> agrupar por UC</label>
+        <span className="inline-flex items-center gap-1.5"><span className="opacity-70">Período:</span>
+          <input type="month" value={filtros.de} onChange={mudarFiltro('de')} className={campoCls} aria-label="mês inicial" /> a
+          <input type="month" value={filtros.ate} onChange={mudarFiltro('ate')} className={campoCls} aria-label="mês final" /></span>
+        <span className="inline-flex items-center gap-1.5"><span className="opacity-70">Valor (R$):</span>
+          <input type="number" min="0" value={filtros.valorMin} onChange={mudarFiltro('valorMin')} placeholder="mín." className={`${campoCls} w-24`} aria-label="valor mínimo" />
+          <input type="number" min="0" value={filtros.valorMax} onChange={mudarFiltro('valorMax')} placeholder="máx." className={`${campoCls} w-24`} aria-label="valor máximo" /></span>
+        <label className="inline-flex items-center gap-1.5"><span className="opacity-70">Desvio mín. %:</span>
+          <input type="number" value={filtros.desvioMin} onChange={mudarFiltro('desvioMin')} className={`${campoCls} w-20`} /></label>
+        <label className="inline-flex items-center gap-1.5"><span className="opacity-70">Segmento:</span>
+          <select value={filtros.segmento} onChange={mudarFiltro('segmento')} className={campoCls}>
+            {SEGMENTOS.map(([v, rot]) => <option key={v} value={v}>{rot}</option>)}
+          </select></label>
+        <button type="button" onClick={() => setFiltros(FILTROS_VAZIOS)} className="text-[var(--accent)]">limpar</button>
+        {!ehAcer && (
+          <span className="ml-auto inline-flex items-center gap-3 text-[11px] opacity-80">
+            <span><span className="aud-legenda-swatch aud-sw-ouro">★</span> nota: apontamento verdadeiro</span>
+            <span><span className="aud-legenda-swatch aud-sw-azul">▲</span> nota: dentro da resolução ou sem média</span>
+          </span>
+        )}
+      </div>
+
       <div className="overflow-auto border border-[var(--cpv2-border)] rounded-lg">
         <table className="w-full text-xs">
           <thead className="bg-[var(--cpv2-surface)]">
             <tr className="text-left">
-              <th className="p-2 w-6" /><th className="p-2">Erro</th><th className="p-2">Alerta</th><th className="p-2">Empresa</th>
-              <th className="p-2">Distribuidora</th><th className="p-2">UC</th><th className="p-2">Mês</th><th className="p-2">Processo</th>
-              <th className="p-2">O que foi encontrado</th><th className="p-2 text-right">Valor envolvido</th><th className="p-2">Fatura</th>
+              <th className="p-2 w-6" /><th className="p-2">Erro</th><th className="p-2">Alerta</th>
+              <Th col="empresa" ordem={ordem} onOrdenar={ordenar}>Empresa</Th>
+              <Th col="distribuidora" ordem={ordem} onOrdenar={ordenar}>Distribuidora</Th>
+              <Th col="uc" ordem={ordem} onOrdenar={ordenar}>UC</Th>
+              <Th col="mes" ordem={ordem} onOrdenar={ordenar}>Mês</Th><th className="p-2">Processo</th>
+              <th className="p-2">O que foi encontrado</th>
+              <Th col="desvio" ordem={ordem} onOrdenar={ordenar} className="text-right">Desvio</Th>
+              <Th col="valor" ordem={ordem} onOrdenar={ordenar} className="text-right">Valor envolvido</Th><th className="p-2">Fatura</th>
             </tr>
           </thead>
           <tbody>
-            {pag.itens.map((a) => {
-              const fs = a.fichas || SEM;
-              const v = valorAp(a);
-              const det = [...(a.achados || SEM).map((x) => `${x.codigo} (${x.nivel}): ${x.detalhe}`), ...(a.detalhamento || SEM)];
+            {pag.itens.map((g) => {
+              const a = g.rep;
+              const varios = g.n > 1;
+              const cor = corDaNota(a.observacao);
               return (
-                <React.Fragment key={a.id}>
-                  <tr onClick={() => setModalFatura({ id: a.id, UC: a.uc, fichas_aplicadas: [...fs, ...(a.alertas || SEM)].join(','),
-                      fonte: ehAcer ? 'acer' : undefined, link_fatura: a.link_fatura, numero_instalacao: a.uc, dossie_base: base })}
-                    className="border-t border-[var(--cpv2-border)] cursor-pointer hover:bg-[var(--cpv2-surface)] align-top">
-                    <td className="p-2" onClick={(e) => { e.stopPropagation(); setAberta(aberta === a.id ? null : a.id); }}
-                      title="ver o detalhe das regras">{aberta === a.id ? '▾' : '▸'}</td>
-                    <td className="p-2 font-semibold" style={{ color: '#dc2626' }}>{fs.join(', ') || '—'}
+                <React.Fragment key={g.chave}>
+                  <tr onClick={() => setModalFatura(linhaModal(a))}
+                    className={`border-t border-[var(--cpv2-border)] cursor-pointer hover:bg-[var(--cpv2-surface)] align-top ${cor ? `aud-linha-${cor}` : ''}`}>
+                    <td className="p-2" onClick={(e) => { e.stopPropagation(); setAberta(aberta === g.chave ? null : g.chave); }}
+                      title={varios ? 'ver os meses' : 'ver o detalhe das regras'}>{aberta === g.chave ? '▾' : '▸'}</td>
+                    <td className="p-2 font-semibold" style={{ color: '#dc2626' }}>{g.fichas.join(', ') || '—'}
+                      {g.itens.some((x) => x.parcelamento) && <div className="text-[10px]" title="Tem parcelamento (Art. 113)">Art. 113</div>}
                       {a.rejeitada && <div className="text-[10px] font-normal" style={{ color: '#2b8fd6' }}>
                         ↩ rejeitada antes por {(a.rejeitada.regras || SEM).join(', ')} ({a.rejeitada.usuario || '—'}, {a.rejeitada.em})</div>}
                     </td>
-                    <td className="p-2" style={{ color: '#d97706' }}>{(a.alertas || SEM).join(', ') || '—'}</td>
+                    <td className="p-2" style={{ color: '#d97706' }}>{g.alertas.join(', ') || '—'}</td>
                     <td className="p-2">{a.empresa || a.cod_empresa}</td>
                     <td className="p-2">{a.distribuidora}</td>
                     <td className="p-2">{a.uc}</td>
-                    <td className="p-2">{mesBR(a.mes_referencia)}</td>
+                    <td className="p-2 whitespace-nowrap">{varios
+                      ? <><b>{g.n} faturas</b><div className="text-[10px] opacity-70">{mesBR(g.mesIni)} a {mesBR(g.mesFim)}</div></>
+                      : mesBR(a.mes_referencia)}</td>
                     <td className="p-2"><CelulaProcesso carteira={carteira} uc={a.uc} mes={a.mes_referencia} /></td>
-                    <td className="p-2 max-w-[520px]" title={det.join('\n')}><div className="line-clamp-2">{resumoAp(a)}</div></td>
-                    <td className="p-2 text-right font-semibold">{v ? brl(v) : '—'}</td>
+                    <td className="p-2 max-w-[520px]">{varios ? `${mesBR(a.mes_referencia)} (maior valor): ` : ''}{resumoAp(a)}</td>
+                    <td className="p-2 text-right">{g.desvio ? `${num(g.desvio)}%` : '—'}</td>
+                    <td className="p-2 text-right font-semibold">{g.valor ? brl(g.valor) : '—'}</td>
                     <td className="p-2 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
                       {a.link_fatura ? <a href={pdfLink(a.link_fatura)} target="_blank" rel="noreferrer" className="text-[var(--accent)]">PDF</a> : '—'}
                       <button type="button" className="ml-2 text-[var(--accent)]" title="Dossiê do apontamento (PDF): explica cada regra, a tese, como foi aplicada, a conta e a fatura com os valores marcados"
-                        onClick={async () => { const m = await abrirDossie(base, a.id); if (m) setErro(m); }}>📑 Dossiê</button></td>
+                        onClick={async () => { const m = await abrirDossie(base, a.id); if (m) setErro(m); }}>📑 Dossiê</button>
+                      {!ehAcer && <button type="button" className="ml-2 text-[var(--accent)]" title="Baixar todas as faturas da unidade (.zip) ou passar no OCR Inteligente"
+                        onClick={() => setEncaminhar(linhaModal(a))}>↗ Encaminhar</button>}</td>
                   </tr>
-                  {aberta === a.id && (
-                    <tr><td colSpan={11} className="p-2 bg-[color-mix(in_srgb,var(--fg)_4%,transparent)]">
-                      {(a.achados || SEM).map((x, k) => (
-                        <div key={k} className="mb-1"><b style={{ color: x.nivel === 'ERRO' ? 'var(--danger)' : '#d97706' }}>{x.codigo} {x.nivel === 'ERRO' ? 'erro' : 'alerta'}</b>
-                          {' — '}{x.detalhe}{x.valor ? ` · ${brl(x.valor)}` : ''}</div>
-                      ))}
-                      {(a.detalhamento || SEM).map((d, k) => <div key={`d${k}`} className="mb-1">{d}</div>)}
-                      {(a.fichas || SEM).includes('F02') && a.estimativa_f02 > 0 && (
-                        <div className="mb-1">F02: consumo {num(a.consumo_kwh)} kWh × média {num(a.media_kwh)} kWh → excesso {num(a.excesso_kwh)} kWh
-                          {a.preco_kwh ? ` × ${brl(a.preco_kwh)}/kWh` : ''} = <b>{brl(a.estimativa_f02)}</b>{a.estimativa_auditada ? ' (conferido pelo analista)' : ''}</div>
-                      )}
-                      {a.observacao && <div className="mt-1 opacity-70">Nota do analista: {a.observacao}</div>}
-                    </td></tr>
-                  )}
+                  {aberta === g.chave && g.itens.map((x) => (
+                    <tr key={x.id} className="bg-[color-mix(in_srgb,var(--fg)_4%,transparent)] align-top"><td />
+                      <td colSpan={9} className="p-2">
+                        {varios && <div className="mb-1 font-semibold">
+                          <button type="button" className="text-[var(--accent)]" onClick={() => setModalFatura(linhaModal(x))}>{mesBR(x.mes_referencia)} · abrir fatura</button>
+                          {' · '}{[...(x.fichas || SEM), ...(x.alertas || SEM)].join(', ')}
+                          {carteira.procurar(x.uc, x.mes_referencia).noMes ? ' · já em processo/requisição' : ''}</div>}
+                        <DetalheAp a={x} />
+                      </td>
+                      <td className="p-2 text-right font-semibold">{varios && valorAp(x) ? brl(valorAp(x)) : ''}</td><td />
+                    </tr>
+                  ))}
                 </React.Fragment>
               );
             })}
-            {!linhas.length && <tr><td colSpan={11} className="p-4 text-center opacity-60">nenhum apontamento com esses filtros</td></tr>}
+            {!linhas.length && <tr><td colSpan={12} className="p-4 text-center opacity-60">nenhum apontamento com esses filtros</td></tr>}
           </tbody>
         </table>
       </div>
-      <Paginacao pag={pag} onPagina={setPagina} rotulo="faturas" />
+      <Paginacao pag={pag} onPagina={setPagina} rotulo={agrupar ? 'UCs' : 'faturas'} />
 
       {modalFatura && (
-        <ModalFaturaMontada row={modalFatura} onClose={() => setModalFatura(null)}
+        <ModalFaturaMontada key={modalFatura.id} row={modalFatura} onClose={() => setModalFatura(null)}
+          apontamentosUC={mesesDoModal} onSwitchFatura={setModalFatura} onEncaminhar={ehAcer ? undefined : setEncaminhar}
+          onRequisicao={(ids) => setRemovidas((m) => ({ ...m, ...Object.fromEntries(ids.map((i) => [i, true])) }))}
           onRejeitado={(id) => setRemovidas((m) => ({ ...m, [String(id ?? modalFatura.id)]: true }))} />
       )}
+      {encaminhar && <EncaminharPopup row={encaminhar} onClose={() => setEncaminhar(null)} navigate={navigate} />}
       {regrasAberto && (
         <RegrasModal conjunto={base} titulo={`Regras aplicadas às ${B.titulo}`} onClose={() => setRegrasAberto(false)}
           onSalvo={() => { setRegrasAberto(false); recalcular(); }} />

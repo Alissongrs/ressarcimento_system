@@ -1685,6 +1685,16 @@ func swaggerRotaGet_api_v1_usinas_lista() {}
 // @Router /api/v1/usinas/detalhe [get]
 func swaggerRotaGet_api_v1_usinas_detalhe() {}
 
+// @Summary Get usina balanco
+// @Description Qualquer usuário autenticado. Handler: handlers.GetUsinaBalanco.
+// @Tags usinas
+// @Produce json
+// @Security BearerAuth
+// @Success 200 {object} map[string]interface{}
+// @Failure 401 {object} map[string]string
+// @Router /api/v1/usinas/balanco [get]
+func swaggerRotaGet_api_v1_usinas_balanco() {}
+
 // @Summary Get usina fatura
 // @Description Qualquer usuário autenticado. Handler: handlers.GetUsinaFatura.
 // @Tags usinas

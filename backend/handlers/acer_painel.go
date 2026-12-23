@@ -179,14 +179,17 @@ func CalcularAcerPainel(db *sql.DB, sel map[string]bool) (*energiaResultado, err
 		}
 		rows, err := db.Query(`SELECT id, COALESCE(TRIM(distribuidora),''),
 			COALESCE(NULLIF(TRIM(numero_instalacao),''), codigo_uc, ''), COALESCE(LEFT(mes_referencia,7),''),
-			COALESCE(kwh_total,0), COALESCE(valor_energia_ativa,0), COALESCE(valor_total_fatura,0), COALESCE(link_fatura,'')
-			FROM ` + acerTabela + ` WHERE id IN (` + strings.Join(ids[i:fim], ",") + `)`)
+			COALESCE(kwh_total,0), COALESCE(valor_energia_ativa,0), COALESCE(valor_total_fatura,0), COALESCE(link_fatura,''),
+			` + segmentosSQL + `
+			FROM ` + acerTabela + ` f WHERE id IN (` + strings.Join(ids[i:fim], ",") + `)`)
 		if err != nil {
 			return nil, err
 		}
 		for rows.Next() {
 			m := &meta{}
-			if rows.Scan(&m.x.ID, &m.x.Distribuidora, &m.x.UC, &m.x.Mes, &m.kwh, &m.en, &m.x.Total, &m.x.Link) == nil {
+			var seg string
+			if rows.Scan(&m.x.ID, &m.x.Distribuidora, &m.x.UC, &m.x.Mes, &m.kwh, &m.en, &m.x.Total, &m.x.Link, &seg) == nil {
+				m.x.Segmentos = lerSegmentos(seg)
 				metas[m.x.ID] = m
 			}
 		}
@@ -215,6 +218,7 @@ func CalcularAcerPainel(db *sql.DB, sel map[string]bool) (*energiaResultado, err
 			}
 			if len(x.Motor) > 0 {
 				x.Fichas = append(x.Fichas, x.Motor...)
+				x.Parcelamento = res.TemParcelamento
 				x.Detalhe = append(x.Detalhe, res.Detalhamento...)
 				x.DesvioPct, x.F02Validacao, x.Classificacao = r2(res.DesvioPctMax), res.F02Validacao, res.ClassificacaoHistorico
 				if contem(x.Motor, "F02") {

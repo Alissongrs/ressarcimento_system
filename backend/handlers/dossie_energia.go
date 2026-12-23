@@ -1131,6 +1131,24 @@ func montarDossieEnergia(db *sql.DB, base, id string) ([]byte, string, int, stri
 	return out, fmt.Sprintf("dossie_%s_%s_%s.pdf", base, reNaoAlnum.ReplaceAllString(strings.ToUpper(a.UC), ""), a.Mes), 0, ""
 }
 
+// anexarDossiesEnergia — requisição que cobre vários meses: dossie_id traz os ids separados por vírgula; um dossiê por
+// fatura, um de cada vez (cada um baixa o PDF)
+func anexarDossiesEnergia(pid int, base, ids string) {
+	vistos := map[string]bool{}
+	for _, id := range strings.Split(ids, ",") {
+		if id = strings.TrimSpace(id); id == "" || vistos[id] {
+			continue
+		}
+		if vistos[id] = true; len(vistos) > maxMesesRequisicao {
+			log.Printf("[dossie] requisição %d: mais de %d meses, os demais ficaram sem dossiê", pid, maxMesesRequisicao)
+			return
+		}
+		anexarDossieEnergia(pid, base, id)
+	}
+}
+
+const maxMesesRequisicao = 60
+
 // anexarDossieEnergia grava na requisição recém-criada (FT_ANEXOS, id_processo = id da requisição) o dossiê
 // do apontamento de energia de onde ela saiu. Roda em goroutine; dedup por nome; sem cálculo da aba, só registra
 // no log (a requisição segue normal e o dossiê pode ser baixado depois pelo botão).

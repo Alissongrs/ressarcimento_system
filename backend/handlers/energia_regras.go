@@ -518,7 +518,39 @@ type EnergiaApontamento struct {
 	Link          string    `json:"link_fatura"`
 	Verificado    bool      `json:"verificado"` // conferido pelo analista (aba Energia antiga)
 	Observacao    string    `json:"observacao,omitempty"`
-	Rejeitada     *Rejeicao `json:"rejeitada,omitempty"` // rejeição anterior (outras regras) — volta com a marca
+	Segmentos     []string  `json:"segmentos,omitempty"`    // gd | grupo_a | branca | mercado_livre (vazio = demais)
+	Parcelamento  bool      `json:"parcelamento,omitempty"` // Art. 113 na fatura
+	Rejeitada     *Rejeicao `json:"rejeitada,omitempty"`    // rejeição anterior (outras regras) — volta com a marca
+}
+
+// segmentosSQL — segmentos da fatura (mesmos critérios do filtro da tela clássica, analise_desvio_handler.go), sobre
+// o alias f; serve para a FDE e para a tabela da Acer
+const segmentosSQL = `CONCAT_WS(',',
+	IF(COALESCE(f.indicador_geracao_distribuida,0)=1 OR COALESCE(f.energia_compensada_kwh,0)>0 OR COALESCE(f.energia_injetada_kwh,0)>0, 'gd', NULL),
+	IF(UPPER(COALESCE(f.grupo_tarifario,'')) LIKE 'A%', 'grupo_a', NULL),
+	IF(UPPER(COALESCE(f.modalidade_tarifaria,'')) LIKE '%BRANCA%', 'branca', NULL),
+	IF(COALESCE(f.indicador_mercado_livre,0)=1 OR COALESCE(f.mercado_livre_acl,0)=1, 'mercado_livre', NULL))`
+
+func lerSegmentos(s string) []string {
+	if s == "" {
+		return nil
+	}
+	return strings.Split(s, ",")
+}
+
+// energiaAplicarNota — nota gravada: aparece na lista em memória sem recalcular
+func energiaAplicarNota(id, nota string) {
+	energiaMu.Lock()
+	defer energiaMu.Unlock()
+	if energiaCache == nil {
+		return
+	}
+	for i := range energiaCache.Apontamentos {
+		if energiaCache.Apontamentos[i].ID == id {
+			energiaCache.Apontamentos[i].Observacao = nota
+			return
+		}
+	}
 }
 
 type energiaResultado struct {
@@ -624,6 +656,11 @@ func CalcularEnergia(db *sql.DB, sel map[string]bool) (*energiaResultado, error)
 	sort.Strings(ids)
 	rej := CarregarRejeicoes(db, ids)
 
+	notas, err := carregarNotasAuditados(db)
+	if err != nil { // complemento: sem a tabela de notas vale a cópia que está na lista
+		leituras.Registrar("CalcularEnergia", err)
+	}
+
 	empresas := map[int64]string{}
 	if er, err := db.Query(`SELECT cod_empresa, ANY_VALUE(nome_empresa) FROM DM_EMPRESA_PERCENTUAL GROUP BY cod_empresa`); err == nil {
 		for er.Next() {
@@ -656,7 +693,8 @@ func CalcularEnergia(db *sql.DB, sel map[string]bool) (*energiaResultado, error)
 			COALESCE(NULLIF(TRIM(f.numero_instalacao),''), f.codigo_uc, ''), COALESCE(` + strings.ReplaceAll(energiaMesSQL, "mes_referencia", "f.mes_referencia") + `,''),
 			COALESCE(f.kwh_total,0), COALESCE(f.rs_kwh_total,0), COALESCE(f.valor_total_fatura,0), COALESCE(f.link_fatura,''),
 			COALESCE(f.auditado,0) = 1, aa.ressarcimento_estimado, COALESCE(aa.observacao,''),
-			EXISTS (SELECT 1 FROM FATURA_REANALISES r WHERE r.fatura_id = f.id AND r.recomendacao = 'JA_EM_PROCESSO')
+			EXISTS (SELECT 1 FROM FATURA_REANALISES r WHERE r.fatura_id = f.id AND r.recomendacao = 'JA_EM_PROCESSO'),
+			` + segmentosSQL + `
 			FROM FATURA_DADOS_EXTRAIDOS f LEFT JOIN FATURA_APONTAMENTOS_AUDITADOS aa ON aa.id = f.id
 			WHERE f.id IN (` + strings.Join(ids[i:fim], ",") + `) AND COALESCE(f.cod_empresa,0) NOT IN (14, 2025)`)
 		if err != nil {
@@ -664,8 +702,10 @@ func CalcularEnergia(db *sql.DB, sel map[string]bool) (*energiaResultado, error)
 		}
 		for rows.Next() {
 			m := &meta{}
+			var seg string
 			if rows.Scan(&m.x.ID, &m.x.CodEmpresa, &m.x.Distribuidora, &m.x.UC, &m.x.Mes, &m.kwh, &m.rsE, &m.x.Total, &m.x.Link,
-				&m.aud, &m.ress, &m.x.Observacao, &m.emProc) == nil {
+				&m.aud, &m.ress, &m.x.Observacao, &m.emProc, &seg) == nil {
+				m.x.Segmentos = lerSegmentos(seg)
 				metas[m.x.ID] = m
 			}
 		}
@@ -686,6 +726,9 @@ func CalcularEnergia(db *sql.DB, sel map[string]bool) (*energiaResultado, error)
 		x.ConsumoKWh = r2(m.kwh)
 		r := rej[id]
 		n, _ := strconv.ParseInt(id, 10, 64)
+		if x.Observacao == "" {
+			x.Observacao = notas[n]
+		}
 		if res, ok := motor[n]; ok && !m.emProc {
 			for _, f := range res.FichasAplicadas {
 				if sel[f] && (r == nil || !r.Regras[f]) {
@@ -694,6 +737,7 @@ func CalcularEnergia(db *sql.DB, sel map[string]bool) (*energiaResultado, error)
 			}
 			if len(x.Motor) > 0 {
 				x.Fichas = append(x.Fichas, x.Motor...)
+				x.Parcelamento = res.TemParcelamento
 				x.Detalhe = append(x.Detalhe, res.Detalhamento...)
 				x.DesvioPct, x.F02Validacao, x.Classificacao = r2(res.DesvioPctMax), res.F02Validacao, res.ClassificacaoHistorico
 				if res.F02 && sel["F02"] && (r == nil || !r.Regras["F02"]) {
@@ -707,7 +751,8 @@ func CalcularEnergia(db *sql.DB, sel map[string]bool) (*energiaResultado, error)
 						}
 					}
 				}
-				x.Verificado = m.aud && m.ress.Valid && m.ress.Float64 > 0
+				// a lista de Auditados também recebe fatura aprovada pelo robô: conferida é a que tem nota do analista
+				x.Verificado = m.aud && m.ress.Valid && m.ress.Float64 > 0 && m.x.Observacao != ""
 				if x.Verificado {
 					x.EstimativaF02, x.EstAuditada = r2(m.ress.Float64), true
 				}

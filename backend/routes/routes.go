@@ -487,6 +487,7 @@ func SetupRouter(gdb *gorm.DB) *gin.Engine {
 			authRequired.GET("/usinas/apontamentos", handlers.GetUsinasApontamentos)
 			authRequired.GET("/usinas/lista", handlers.GetUsinasLista)    // tela usina-first: 1 linha por usina + contagens
 			authRequired.GET("/usinas/detalhe", handlers.GetUsinaDetalhe) // dossiê de 1 usina: faturas + linha do tempo de eventos
+			authRequired.GET("/usinas/balanco", handlers.GetUsinaBalanco) // créditos mês a mês: injetada × compensada × enviada × saldo
 			authRequired.GET("/usinas/fatura", handlers.GetUsinaFatura)   // fatura de usina montada (Fase 3): cabeçalho + itens + medições + GD + apontamento
 			authRequired.GET("/usinas/uc-historico", handlers.GetUsinasUCHistorico)
 			authRequired.GET("/regras-conjunto/:conjunto", handlers.GetRegrasConjunto)

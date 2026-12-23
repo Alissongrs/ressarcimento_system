@@ -29,14 +29,21 @@ func SetObservacaoAuditado(c *gin.Context) {
 		return
 	}
 	obs := strings.TrimSpace(body.Observacao)
-	if len(obs) > 4000 {
-		obs = obs[:4000]
+	if r := []rune(obs); len(r) > 4000 {
+		obs = string(r[:4000])
+	}
+	// a nota mora em FATURA_AUDITADOS_NOTAS (vale também para fatura fora da lista de Auditados); a lista tem a cópia
+	if _, err := sqlDB.Exec(`INSERT INTO FATURA_AUDITADOS_NOTAS (id, observacao, atualizado_em) VALUES (?,?,NOW())
+		ON DUPLICATE KEY UPDATE observacao = VALUES(observacao), atualizado_em = NOW()`, id, obs); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
 	}
 	res, err := sqlDB.Exec("UPDATE FATURA_APONTAMENTOS_AUDITADOS SET observacao=? WHERE id=?", obs, id)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
+	energiaAplicarNota(id, obs)
 	n, _ := res.RowsAffected()
 	c.JSON(http.StatusOK, gin.H{"ok": true, "atualizado": n, "observacao": obs})
 }

@@ -79,6 +79,14 @@ func runAdditiveMigrations(db *sql.DB) error {
 		  criado_em DATETIME NOT NULL,
 		  KEY idx_recon_processo (id_processo)
 		)`)
+	// Notas do analista por fatura da FDE: sobrevivem à reconstrução diária da lista de Auditados (23/12/2026).
+	createTableIfNotExists(db, "FATURA_AUDITADOS_NOTAS", `
+		CREATE TABLE IF NOT EXISTS FATURA_AUDITADOS_NOTAS (
+		  id            BIGINT   NOT NULL,
+		  observacao    TEXT     NULL,
+		  atualizado_em DATETIME NOT NULL,
+		  PRIMARY KEY (id)
+		) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`)
 	createTableIfNotExists(db, "FT_MAGIC_LINKS", `
 		CREATE TABLE IF NOT EXISTS FT_MAGIC_LINKS (
 		  jti         VARCHAR(64)  NOT NULL,

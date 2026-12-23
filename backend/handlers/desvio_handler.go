@@ -61,6 +61,12 @@ func InvalidarMotorCache() {
 	motorCacheMu.Unlock()
 }
 
+// chaveMotorCache — a mesma para quem lê e para o aquecedor (até 23/12/2026 ele gravava sem a tabela, numa chave
+// que ninguém lia)
+func chaveMotorCache(tabela, empresa string, gateGold bool) string {
+	return tabela + "|" + empresa + "|" + strconv.FormatBool(gateGold)
+}
+
 // recomputeMotorCache força o recálculo e regrava o cache (bypassa o TTL). Usado pelo
 // aquecedor de fundo pra manter o cache sempre quente.
 func recomputeMotorCache(sqlDB *sql.DB, empresa string, gateGold bool) {
@@ -72,7 +78,7 @@ func recomputeMotorCache(sqlDB *sql.DB, empresa string, gateGold bool) {
 	}
 	res = filtrarPorProcessosExistentes(sqlDB, res)
 	motorCacheMu.Lock()
-	motorCache[empresa+"|"+strconv.FormatBool(gateGold)] = motorCacheEntry{res: res, at: time.Now()}
+	motorCache[chaveMotorCache("FATURA_DADOS_EXTRAIDOS", empresa, gateGold)] = motorCacheEntry{res: res, at: time.Now()}
 	motorCacheMu.Unlock()
 }
 
@@ -106,7 +112,7 @@ func motorApontamentosCachedT(sqlDB *sql.DB, empresa string, gateGold bool, tabe
 	if tabela == "" {
 		tabela = "FATURA_DADOS_EXTRAIDOS"
 	}
-	key := tabela + "|" + empresa + "|" + strconv.FormatBool(gateGold)
+	key := chaveMotorCache(tabela, empresa, gateGold)
 
 	// fast path: cache quente
 	motorCacheMu.Lock()

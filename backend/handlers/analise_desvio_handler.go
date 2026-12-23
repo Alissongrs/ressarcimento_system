@@ -563,12 +563,13 @@ func ListFaturasFDEAnalise(c *gin.Context) {
 			COALESCE(fde.auditado, 0) AS auditado,
 			COALESCE(aa.ressarcimento_estimado, 0) AS ressarcimento_estimado,
 			COALESCE(aa.base_ressarcimento, 0) AS ressarcimento_base,
-			COALESCE(aa.observacao, '') AS observacao_auditado,
+			COALESCE(NULLIF(aa.observacao,''), nt.observacao, '') AS observacao_auditado,
 			COALESCE(fde.observacoes_fatura, '') AS observacoes_fatura,
 			COALESCE(fde.triagem_explicacao, '') AS triagem_explicacao,
 			DATE_FORMAT(fde.extraido_em, '%Y-%m-%d') AS data_processamento
 		FROM FATURA_DADOS_EXTRAIDOS fde
 		LEFT JOIN FATURA_APONTAMENTOS_AUDITADOS aa ON aa.id = fde.id
+		LEFT JOIN FATURA_AUDITADOS_NOTAS nt ON nt.id = fde.id
 		WHERE ` + strings.Join(conditions, " AND ") + `
 		ORDER BY
 			CASE

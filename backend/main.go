@@ -168,6 +168,10 @@ func startScheduler() {
 	// Tarefa 5b: status × histórico — todo dia 06:30 conta os processos cujo espelho não bate
 	// com a última movimentação e avisa os administradores (Tarefas do sistema corrige um a um)
 	agendar("divergencias_status", s.Every(1).Day().At("06:30"), saude.Executar("divergencias_status", services.ChecarDivergenciasStatus))
+	// Tarefa 5b1: lista de Auditados (FATURA_APONTAMENTOS_AUDITADOS) refeita todo dia 05:00, depois da extração da noite
+	if _, err := s.Every(1).Day().At("05:00").Do(saude.Protegido("auditados", saude.ExecutarComResumo("auditados", handlers.AtualizarAuditadosDiario))); err != nil {
+		log.Printf("[agendador] auditados: %v", err)
+	}
 	// Tarefa 5b2: pedidos do chat parados há mais de 24h, com erro ou reprovados — todo dia 07:00 avisa os
 	// administradores na tela (Tarefas do sistema → Pedidos do chat lista um a um)
 	if _, err := s.Every(1).Day().At("07:00").Do(saude.Protegido("pedidos_parados", saude.Executar("pedidos_parados", services.ChecarSolicitacoesParadas))); err != nil {
