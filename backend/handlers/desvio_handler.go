@@ -22,6 +22,7 @@ import (
 	"net/http"
 	"regexp"
 	"ressarcimento-backend/leituras"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -274,14 +275,19 @@ func MotorApontamentosUCs(sqlDB *sql.DB, codigosUC, instalacoes []string) (map[i
 
 func motorApontamentosWhere(sqlDB *sql.DB, tabela, where string, args []any) (map[int64]ResultadoDesvio, error) {
 	usinas := tabela == FonteUsinas()
-	// ORDER BY cronológico REAL: mes_referencia vem em formatos misturados
+	// Ordem cronológica REAL (feita em Go, ver antesNaSerie): mes_referencia vem em formatos misturados
 	// ('MM/AAAA' e 'AAAA-MM-DD'). Ordenar como string embaralha a história
 	// (todos os 'MM/AAAA' caem na frente) e gerava F02 falso. Normaliza p/ ISO.
 	// grupo_tarifario + kwh_total: usados pra de-duplicar Grupo B (ponta==fponta
 	// dobrado pelo extrator Energisa Grupo B — ~1.900 faturas). Sem esse fix, o
 	// F02 dispara falso positivo em quase todo processo Grupo B da Energisa.
 	//
-	// codigo_uc: entra no SELECT + ORDER BY porque numero_instalacao sozinho
+	// dia da leitura (desempate de faturas da mesma UC e mês): a FATURA_USINA não tem a coluna
+	leitura := "COALESCE(DATE_FORMAT(data_leitura_atual,'%Y-%m-%d'),'')"
+	if usinas {
+		leitura = "''"
+	}
+	// codigo_uc: entra no SELECT porque numero_instalacao sozinho
 	// misturava UCs distintas quando estava sujo (ver chaveAgrupamentoUC).
 	q := `SELECT id, COALESCE(numero_instalacao,''), COALESCE(codigo_uc,''),
 	             COALESCE(mes_referencia,''),
@@ -293,13 +299,9 @@ func motorApontamentosWhere(sqlDB *sql.DB, tabela, where string, args []any) (ma
 	             COALESCE(flag_fatura_revisao,0),
 	             COALESCE(flag_acumulo_art113,0),
 	             COALESCE(kwh_acumulado_art113,0),
-	             COALESCE(grupo_tarifario,''), kwh_total
+	             COALESCE(grupo_tarifario,''), kwh_total, ` + leitura + `
 	      FROM ` + tabela + `
-	      WHERE ` + where + `
-	      ORDER BY numero_instalacao, COALESCE(codigo_uc,''),
-	        CASE WHEN mes_referencia LIKE '____-__-__' THEN mes_referencia
-	             WHEN mes_referencia LIKE '__/____'   THEN CONCAT(SUBSTRING(mes_referencia,4,4),'-',SUBSTRING(mes_referencia,1,2),'-01')
-	             ELSE mes_referencia END`
+	      WHERE ` + where
 
 	rows, err := sqlDB.Query(q, args...)
 	if err != nil {
@@ -327,6 +329,7 @@ func motorApontamentosWhere(sqlDB *sql.DB, tabela, where string, args []any) (ma
 		revisao                             int64
 		art113                              int64
 		art113kwh                           sql.NullFloat64
+		leitura                             string // dia da leitura atual (AAAA-MM-DD)
 	}
 	var data []fatRow
 	consByUC := map[string][]float64{} // chave = chaveAgrupamentoUC(inst, codigo_uc)
@@ -335,7 +338,7 @@ func motorApontamentosWhere(sqlDB *sql.DB, tabela, where string, args []any) (ma
 		var r fatRow
 		if err := rows.Scan(&r.id, &r.uc, &r.codUC, &r.mes, &r.med, &r.vgate,
 			&r.k, &r.lant, &r.latu, &r.consP, &r.consFP, &r.sefaz, &r.histJSON, &r.revisao, &r.art113, &r.art113kwh,
-			&r.grupo, &r.kwhTot); err != nil {
+			&r.grupo, &r.kwhTot, &r.leitura); err != nil {
 			continue
 		}
 		r.chave = chaveAgrupamentoUC(r.uc, r.codUC)
@@ -425,7 +428,16 @@ func motorApontamentosWhere(sqlDB *sql.DB, tabela, where string, args []any) (ma
 		}
 	}
 
-	// Constrói a série por chave (cronológica — data já vem ORDER BY inst, codUC, mês).
+	// Ordem cronológica dentro da chave de agrupamento (28/12/2026). A ordem vinha do SQL por (instalação, codigo_uc, mês):
+	// quando o codigo_uc da mesma UC muda de formato, a fatura "anterior" era a última do outro codigo_uc (F01/F04/F05
+	// falsos), e faturas do mesmo mês saíam em ordem indefinida.
+	sort.SliceStable(data, func(i, j int) bool {
+		a, b := &data[i], &data[j]
+		return antesNaSerie(ordemFatura{a.chave, mesIndice(a.mes), a.leitura, a.lant.Float64, a.id},
+			ordemFatura{b.chave, mesIndice(b.mes), b.leitura, b.lant.Float64, b.id})
+	})
+
+	// Constrói a série por chave (data já em ordem cronológica dentro da chave).
 	for i := range data {
 		ch := data[i].chave
 		data[i].lidx = len(consByUC[ch])
@@ -467,7 +479,8 @@ func motorApontamentosWhere(sqlDB *sql.DB, tabela, where string, args []any) (ma
 	var medAnt string
 	var leitAtuAnt sql.NullFloat64
 	var mesIdxAnt int
-	var leitAntConf bool // F05: leituras da fatura ANTERIOR fecham a fórmula?
+	var leituraAnt string // dia da leitura da fatura anterior
+	var leitAntConf bool  // F05: leituras da fatura ANTERIOR fecham a fórmula?
 
 	for _, r := range data {
 		id, uc, mes, med, vgate, histJSON := r.id, r.uc, r.mes, r.med, r.vgate, r.histJSON
@@ -477,6 +490,7 @@ func motorApontamentosWhere(sqlDB *sql.DB, tabela, where string, args []any) (ma
 			medAnt = ""
 			leitAtuAnt = sql.NullFloat64{}
 			mesIdxAnt = 0
+			leituraAnt = ""
 			leitAntConf = false
 		}
 		curMesIdx := mesIndice(mes)
@@ -572,7 +586,7 @@ func motorApontamentosWhere(sqlDB *sql.DB, tabela, where string, args []any) (ma
 		fd := FaturaDesvio{
 			ID: id, UC: uc, Segmento: "FP", Grupo: r.grupo, Medidor: med, MedidorAnt: medAnt,
 			ConsumoAtual: cons, MediaHistorica: mediaF, BaseMeses: baseF,
-			MesConsecutivo:  mesIdxAnt > 0 && curMesIdx-mesIdxAnt == 1,
+			MesConsecutivo:  mesIdxAnt > 0 && curMesIdx-mesIdxAnt == 1 && leituraDepois(leituraAnt, r.leitura),
 			ConsumoProximas: proximas,
 		}
 		if info, ok := f03bInfo[id]; ok {
@@ -635,6 +649,7 @@ func motorApontamentosWhere(sqlDB *sql.DB, tabela, where string, args []any) (ma
 			medAnt = med
 			leitAtuAnt = latu
 			mesIdxAnt = curMesIdx
+			leituraAnt = r.leitura
 			leitAntConf = curConf
 			continue
 		}
@@ -660,6 +675,7 @@ func motorApontamentosWhere(sqlDB *sql.DB, tabela, where string, args []any) (ma
 		medAnt = med
 		leitAtuAnt = latu
 		mesIdxAnt = curMesIdx
+		leituraAnt = r.leitura
 		leitAntConf = curConf
 	}
 	return out, nil
@@ -735,6 +751,37 @@ func classificaHistorico(serie []float64, meses []string, lidx int, cons, media 
 		}
 	}
 	return "ELEVADO_REAL"
+}
+
+// ordemFatura — posição de uma fatura na série da UC.
+type ordemFatura struct {
+	chave   string
+	mes     int
+	leitura string
+	lant    float64
+	id      int64
+}
+
+// antesNaSerie ordena por UC, mês e, no mesmo mês, pelo dia da leitura, pela leitura anterior e pelo id.
+// Fatura sem o dia da leitura vem antes das outras do mesmo mês.
+func antesNaSerie(a, b ordemFatura) bool {
+	switch {
+	case a.chave != b.chave:
+		return a.chave < b.chave
+	case a.mes != b.mes:
+		return a.mes < b.mes
+	case a.leitura != b.leitura:
+		return a.leitura < b.leitura
+	case a.lant != b.lant:
+		return a.lant < b.lant
+	}
+	return a.id < b.id
+}
+
+// leituraDepois diz se a leitura atual é posterior à da fatura anterior. Data que contradiz a ordem dos meses indica
+// mes_referencia trocado: as leituras das duas faturas não são seguidas. Sem uma das datas, vale o mês.
+func leituraDepois(anterior, atual string) bool {
+	return anterior == "" || atual == "" || atual > anterior
 }
 
 // f03bLinha — subset das colunas usadas no pré-cálculo (evita dependência
