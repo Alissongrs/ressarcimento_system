@@ -661,8 +661,11 @@ func CalcularEnergia(db *sql.DB, sel map[string]bool) (*energiaResultado, error)
 		leituras.Registrar("CalcularEnergia", err)
 	}
 
+	// Tab_Empresa usa o mesmo código das faturas; DM_EMPRESA_PERCENTUAL tem numeração própria (1000+) e deixava o nome vazio
 	empresas := map[int64]string{}
-	if er, err := db.Query(`SELECT cod_empresa, ANY_VALUE(nome_empresa) FROM DM_EMPRESA_PERCENTUAL GROUP BY cod_empresa`); err == nil {
+	if er, err := db.Query(`SELECT Cod_Empresa, TRIM(Rz_Social) FROM Tab_Empresa WHERE Cod_Empresa IS NOT NULL`); err != nil {
+		leituras.Registrar("CalcularEnergia", err)
+	} else {
 		for er.Next() {
 			var cod int64
 			var n sql.NullString
