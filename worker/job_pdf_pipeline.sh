@@ -75,4 +75,6 @@ PYTHONUTF8=1 "$PYTHON" pdf_pipeline.py --prod --empresa $EMPRESAS --no-ocr --ski
 RC=$?
 log "pdf_pipeline terminou (rc=$RC). Confira as filas de conferência no front."
 rotina_fim "$RC" "pdf_pipeline terminou (rc=$RC); empresas: $EMPRESAS"
+# 28/12/2026: Piratininga e Enel SP passam em seguida pelo leitor próprio, que corrige o que o robô leu errado
+bash "$BUNDLE/job_leitor_fde.sh" || log "aviso: leitor próprio (Piratininga/Enel SP) terminou com erro — veja leitor_fde.log"
 exit 0

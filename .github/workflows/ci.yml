@@ -168,6 +168,11 @@ jobs:
           PYTHONUTF8: "1"
         run: python tests/distribuidora_cnpj_test.py
 
+      - name: Leitor próprio (Piratininga e Enel SP)
+        env:
+          PYTHONUTF8: "1"
+        run: python -m unittest discover -s worker/leitor_fde
+
   # Job 3: Security Scan
   security-scan:
     name: Security Scan

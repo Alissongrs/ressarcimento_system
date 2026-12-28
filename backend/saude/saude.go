@@ -87,6 +87,7 @@ var Catalogo = []Rotina{
 	{Nome: "disco", Titulo: "Espaço em disco da VPS (aviso acima de 85%)", Onde: "VPS", Cadencia: "de hora em hora", Tipo: TipoExecucao, Tolerancia: 3 * time.Hour, MaxDuracao: 10 * time.Minute, Falhas: 3},
 	{Nome: "llm_confianca", Titulo: "Confiança das faturas (IA)", Onde: "VPS", Cadencia: "de hora em hora", Tipo: TipoExecucao, Opcional: true, Tolerancia: 3 * time.Hour, MaxDuracao: time.Hour, Falhas: 3},
 	{Nome: "reprocessar_tem_texto", Titulo: "Releitura de faturas com texto", Onde: "VPS", Cadencia: "todo dia 10:30", Tipo: TipoExecucao, Opcional: true, Tolerancia: 26 * time.Hour, MaxDuracao: 6 * time.Hour},
+	{Nome: "leitor_fde", Titulo: "Leitor próprio: Piratininga e Enel SP", Onde: "VPS", Cadencia: "logo depois da extração de faturas", Tipo: TipoExecucao, Opcional: true, Tolerancia: 5 * 24 * time.Hour, MaxDuracao: 3 * time.Hour},
 	{Nome: "ocr_sem_texto", Titulo: "OCR de faturas sem texto", Onde: "VPS", Cadencia: "todo dia 20:00", Tipo: TipoExecucao, Opcional: true, Tolerancia: 26 * time.Hour, MaxDuracao: 6 * time.Hour},
 	{Nome: "detectar_usinas", Titulo: "Faturas novas de usinas", Onde: "VPS", Cadencia: "todo dia 06:00", Tipo: TipoExecucao, Opcional: true, Tolerancia: 26 * time.Hour, MaxDuracao: 3 * time.Hour},
 	{Nome: "processar_usinas", Titulo: "Processamento das faturas de usinas", Onde: "VPS", Cadencia: "todo dia 06:30", Tipo: TipoExecucao, Opcional: true, Tolerancia: 26 * time.Hour, MaxDuracao: 6 * time.Hour},

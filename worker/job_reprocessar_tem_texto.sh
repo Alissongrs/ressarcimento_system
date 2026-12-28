@@ -44,4 +44,6 @@ if [ "$RC" -eq 0 ]; then
 fi
 log "terminou (rc=$RC)"
 rotina_fim "$RC" "pdf_pipeline --force em $N fatura(s) tem_texto (rc=$RC)"
+# 28/12/2026: Piratininga e Enel SP passam em seguida pelo leitor próprio, que corrige o que o robô leu errado
+bash "$BUNDLE/job_leitor_fde.sh" || log "aviso: leitor próprio (Piratininga/Enel SP) terminou com erro — veja leitor_fde.log"
 exit 0
