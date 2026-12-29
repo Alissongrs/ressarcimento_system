@@ -72,6 +72,7 @@ def componente_de(desc):
 
 
 def parse(doc, fid, caminho):
+    total_mascarado = False
     d = esqueleto(fid, caminho, len(doc))
     d['extracao']['parser'] = NOME
     d['totais'].update({'tributos_retidos': None, 'subtotais': [], 'totais_colunas': [], 'total_nota_fiscal': None})
@@ -114,7 +115,7 @@ def parse(doc, fid, caminho):
     resp_ip = mm[1].strip() if mm else None
     # bloco do cabeçalho
     mm = re.search(r'\n([AB]\d\w*\s.*?)\n((?:Trif|Monof|Bif)\S*.*?)\n(\d\d/\d\d/\d{4})\n(\d\d/\d\d/\d{4})\n(\d+)\n(\d\d/\d\d/\d{4})\n'
-                   r'(\d{6,})\n(\d\d/\d{4})\n(\d\d/\d\d/\d{4})\nR\$\s*([\d.]+,\d\d)', t1x)
+                   r'(\d{6,})\n(\d\d/\d{4})\n(\d\d/\d\d/\d{4})\n(?:R\$\s*([\d.]+,\d\d)|\*{4,})', t1x)
     if mm:
         cl = mm[1].strip()
         uc_['classificacao'] = cl
@@ -128,7 +129,10 @@ def parse(doc, fid, caminho):
         uc_['uc'] = mm[7]
         ref['mes_referencia'] = f'{mm[8][3:]}-{mm[8][:2]}'
         ref['data_vencimento'] = data_br(mm[9])
-        tot['total_a_pagar'] = num(mm[10])
+        if mm[10]:
+            tot['total_a_pagar'] = num(mm[10])
+        else:  # quadro "TOTAL A PAGAR" impresso com asteriscos: vale o TOTAL da tabela de itens
+            total_mascarado = True
     mm = re.search(r'Nome:\s*(.*?)\nEndereço:\s*(.*?)\nCEP:\s*(\S+)\nCidade:\s*(.*?)\s*-\s*Estado:\s*(\w\w)\n'
                    r'(?:CNPJ|CPF):\s*(\S+)\n(?:I\.E\.:\s*(\S*))?', t1x, re.S)
     if mm:
@@ -193,6 +197,9 @@ def parse(doc, fid, caminho):
     d['historico_formato'] = 'tabela' if d['historico'] else 'so_grafico'
     _provas(d)
     d.pop('_extrato', None)
+    if total_mascarado and tot['total_a_pagar'] is None:
+        tot['total_a_pagar'] = tot.get('total_nota_fiscal')
+        d['extracao']['observacoes'].append('Total a pagar impresso com asteriscos; usado o TOTAL da tabela de itens.')
     return d
 
 

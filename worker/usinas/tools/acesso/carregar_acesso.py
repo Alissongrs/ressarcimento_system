@@ -32,6 +32,8 @@ import mysql.connector  # noqa: E402
 # Fase B: gate de reconciliação SEFAZ antes de gravar a fatura (GATE_SEFAZ=1).
 # Desligado por padrão → comportamento idêntico ao do Lote 1.
 GATE_SEFAZ = os.environ.get('GATE_SEFAZ') == '1'
+# SO_FATURAS=1: grava só fatura nova + lançamento; não mexe no DM_USINAS nem liga faturas antigas por pasta
+SO_FATURAS = os.environ.get('SO_FATURAS') == '1'
 if GATE_SEFAZ:
     sys.path.insert(0, AQUI)
     from gate_sefaz import avaliar_fatura  # noqa: E402
@@ -218,7 +220,8 @@ def main(aplicar, dados_path=None):
             continue
         cur.execute('SELECT * FROM DM_USINAS WHERE id_usina=%s', (uid,))
         antes = cur.fetchone()
-        cur.execute("""INSERT INTO DM_USINAS (id_usina,nome,projeto,distribuidora,ug,instalacao,finalidade,situacao,fonte,titular,
+        if not SO_FATURAS:
+          cur.execute("""INSERT INTO DM_USINAS (id_usina,nome,projeto,distribuidora,ug,instalacao,finalidade,situacao,fonte,titular,
                        cidade,uf,mwp,geracao_estimada_kwh,pasta_usina_thopen,origem) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,'acesso')
                        ON DUPLICATE KEY UPDATE nome=VALUES(nome),projeto=VALUES(projeto),distribuidora=VALUES(distribuidora),ug=VALUES(ug),
                        instalacao=COALESCE(VALUES(instalacao),instalacao),finalidade=VALUES(finalidade),situacao=VALUES(situacao),
@@ -226,7 +229,8 @@ def main(aplicar, dados_path=None):
                        geracao_estimada_kwh=VALUES(geracao_estimada_kwh),pasta_usina_thopen=VALUES(pasta_usina_thopen)""",
                     (uid, u['nome'], u['projeto'], u['distribuidora'], u['ug'], instalacao, u['finalidade'], u['situacao'], u['fonte'],
                      u['titular'], u['cidade'], u['uf'], u['mwp'], u['geracao_estimada_kwh'], u['pasta_usina_thopen']))
-        tocado['dm_usinas'].append({'id_usina': uid, 'existia': antes is not None})
+        if not SO_FATURAS:
+            tocado['dm_usinas'].append({'id_usina': uid, 'existia': antes is not None})
 
         for l in lancs:
             if l['sit'] == 'ja_na_base':
@@ -261,7 +265,7 @@ def main(aplicar, dados_path=None):
                          num(l['tar']), l['link'], l['sha'], l['fid'], l['sit'], l['obs'], agora))
             tocado['lancamentos'] += 1
 
-        if u['pasta_usina_thopen']:
+        if u['pasta_usina_thopen'] and not SO_FATURAS:
             cur.execute('SELECT id_fatura FROM FATURA_USINA WHERE pasta_usina=%s AND id_usina IS NULL', (u['pasta_usina_thopen'],))
             outras = [r[0] for r in cur.fetchall()]
             if outras:
@@ -286,7 +290,10 @@ def main(aplicar, dados_path=None):
                 f.write(f"UPDATE FATURA_USINA SET id_usina={x['id_usina_antes'] if x['id_usina_antes'] is not None else 'NULL'}"
                         + ('' if x.get('so_id_usina') else f", link_pdf={'NULL' if x['link_pdf_antes'] is None else repr(x['link_pdf_antes'])}")
                         + f" WHERE id_fatura='{x['id_fatura']}';\n")
-            f.write('DELETE FROM FT_USINAS_ACESSO_LANCAMENTOS WHERE id_usina IN (%s);\n' % ','.join(str(u['id_usina']) for u in dados['usinas']))
+            for u in dados['usinas']:  # só os lançamentos desta carga (os anteriores da usina ficam)
+                for l in u['lancamentos']:
+                    lk = l[8] if l[8].startswith('http') else pref + l[8]
+                    f.write(f"DELETE FROM FT_USINAS_ACESSO_LANCAMENTOS WHERE id_usina={int(u['id_usina'])} AND mes_referencia='{mes(l[0])}' AND link_pdf='{lk}';\n")
             f.write('DELETE FROM DM_USINAS WHERE id_usina IN (%s);\n' % ','.join(str(x['id_usina']) for x in tocado['dm_usinas'] if not x['existia']) if any(not x['existia'] for x in tocado['dm_usinas']) else '')
             f.write('-- estrutura (só se quiser voltar 100%):\n')
             if tocado['tabelas_criadas']:

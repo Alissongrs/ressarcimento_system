@@ -115,11 +115,17 @@ def parse(doc, fid, caminho):
     lref = next((l for l in ls if 250 < l.y < 300 and re.search(r'\b(' + '|'.join(MES3) + r')/\d{4}\b', l.texto())
                  and re.search(r'\d\d/\d\d/\d{4}', l.texto())), None)
     if lref:
-        mm = re.search(r'(\d{10})\s+((?:' + '|'.join(MES3) + r')/\d{4})\s+(\d\d/\d\d/\d{4})\s+([\d.]+,\d\d)', lref.texto())
+        mm = re.search(r'(\d{10})\s+((?:' + '|'.join(MES3) + r')/\d{4})\s+(\d\d/\d\d/\d{4})\s+([\d.]+,\d\d|\*{4,})', lref.texto())
         if mm:
             uc_['uc'] = uc_['instalacao'] = tit['codigo_cliente'] = mm[1]
             ref['mes_referencia'], ref['data_vencimento'] = mes_ano(mm[2]), data_br(mm[3])
-            tot['total_a_pagar'] = num(mm[4])
+            if mm[4].startswith('*'):
+                # conta quitada por crédito: o cabeçalho imprime asteriscos e o valor sai em "Total a Pagar"
+                mt = re.search(r'Total a Pagar\s+([\d.]+,\d\d-?)', '\n'.join(p.get_text() for p in doc))
+                tot['total_a_pagar'] = num(mt[1]) if mt else None
+                d['extracao']['observacoes'].append('Total mascarado (****) no cabeçalho; valor lido em "Total a Pagar".')
+            else:
+                tot['total_a_pagar'] = num(mm[4])
     if doc_['distribuidora_sigla'] == 'OUTRA' and uc_.get('uc'):
         # sem emitente em texto: distribuidora da mesma instalação nas faturas DANF3E (CNPJ da chave de acesso)
         import json as _json, os as _os

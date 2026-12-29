@@ -508,6 +508,11 @@ def parse(doc, fid, caminho):
     r = _itens(todas, d, uc_["grupo"])
     if r:
         _total_e_tributos(todas, d, r)
+    for it in d['itens']:
+        # "UFER ... (não Faturado)": a Light imprime o valor só como aviso, fora do total
+        if re.search(r'n[ãa]o faturado', it['descricao'] or '', re.I) and it['valor'] is not None:
+            d['extracao']['observacoes'].append(f"{it['descricao']}: R$ {it['valor']:.2f} informativo, fora do total.")
+            it['componente'], it['valor'] = 'INFO', None
     _medicoes(ls, d)
     _historico(ls, d)
     ilum = [i['valor'] for i in d['itens'] if i['componente'] == 'ILUMINACAO_PUBLICA' and i['valor'] is not None]
