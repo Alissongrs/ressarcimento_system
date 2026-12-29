@@ -620,6 +620,7 @@ func createRequisicaoPersistente(c *gin.Context) {
 	}
 
 	syncSnapshotFromOriginal(pid, 0)
+	go limparCacheCarteira() // em segundo plano: a trava pode estar com uma carga em curso
 
 	// Anexa os PDFs das faturas (a apontada via fatura_id + as do período informado) ao
 	// processo — id_processo = id da requisição (mesma chave). Roda em background pra não

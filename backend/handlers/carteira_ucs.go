@@ -167,6 +167,13 @@ func carregarCarteira() ([]carteiraItem, error) {
 	return out, nil
 }
 
+// limparCacheCarteira — requisição criada: a próxima leitura já a inclui (senão o apontamento voltava à lista por até 5 min)
+func limparCacheCarteira() {
+	carteiraCache.Lock()
+	carteiraCache.itens = nil
+	carteiraCache.Unlock()
+}
+
 // GetCarteiraUCs — GET /api/v1/carteira/ucs[?refresh=1]
 func GetCarteiraUCs(c *gin.Context) {
 	if database.GormDB_App == nil {

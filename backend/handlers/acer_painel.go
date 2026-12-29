@@ -30,6 +30,7 @@ var (
 	acerPainelCalculando bool
 	acerPainelErro       string
 	acerPainelGeracao    int
+	acerPainelDurante    []rejeicaoFeita // ver reaplicarRejeicoes
 )
 
 // carregarRejeicoesAcer — rejeições das faturas da Acer (FATURA_REANALISES.uid = "ACER#id")
@@ -99,7 +100,7 @@ func GetAcerPainel(c *gin.Context) {
 	defer acerPainelMu.Unlock()
 	velho := acerPainelCache == nil || c.Query("refresh") == "1" || time.Since(acerPainelEm) > 2*time.Hour
 	if velho && !acerPainelCalculando {
-		acerPainelCalculando, acerPainelErro = true, ""
+		acerPainelCalculando, acerPainelErro, acerPainelDurante = true, "", nil
 		if c.Query("refresh") == "1" {
 			acerPainelCache = nil
 		}
@@ -117,6 +118,7 @@ func GetAcerPainel(c *gin.Context) {
 				acerPainelErro = err.Error()
 				return
 			}
+			reaplicarRejeicoes(r, acerPainelDurante)
 			acerPainelCache, acerPainelEm = r, time.Now()
 		}()
 	}
@@ -288,6 +290,9 @@ func CalcularAcerPainel(db *sql.DB, sel map[string]bool) (*energiaResultado, err
 func acerAplicarRejeicao(id string, regras sql.NullString, usuario string) {
 	acerPainelMu.Lock()
 	defer acerPainelMu.Unlock()
+	if acerPainelCalculando {
+		acerPainelDurante = append(acerPainelDurante, rejeicaoFeita{id, regras, usuario})
+	}
 	aplicarRejeicaoResultado(acerPainelCache, id, regras, usuario)
 }
 

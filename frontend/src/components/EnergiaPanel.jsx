@@ -110,6 +110,7 @@ export default function EnergiaPanel({ base = 'energia' }) {
   const [empresa, setEmpresa] = useState('todas');
   const [dist, setDist] = useState('todas');
   const [soReabertas, setSoReabertas] = useState(false);
+  const [verCarteira, setVerCarteira] = useState(false); // mostrar também o que já virou processo/requisição
   const [busca, setBusca] = useState('');
   const [aberta, setAberta] = useState(null);
   const [modalFatura, setModalFatura] = useState(null);
@@ -147,8 +148,11 @@ export default function EnergiaPanel({ base = 'energia' }) {
   const recalcular = () => { setDados(null); setRemovidas({}); carregar(true); };
 
   // tudo o que as regras SELECIONADAS acharam (o backend já aplica só as marcadas no botão Regras)
-  const aps = useMemo(() => (dados?.apontamentos || SEM).filter((a) => !removidas[a.id]
+  const todos = useMemo(() => (dados?.apontamentos || SEM).filter((a) => !removidas[a.id]
     && ((a.fichas || SEM).length > 0 || (a.alertas || SEM).length > 0)), [dados, removidas]);
+  // UC + mês que já virou processo/requisição sai da lista: antes só saía até renovar a página
+  const aps = useMemo(() => (verCarteira ? todos
+    : todos.filter((a) => !carteira.procurar(a.uc, a.mes_referencia).noMes)), [todos, carteira, verCarteira]);
   const empresas = useMemo(() => [...new Set(aps.map((a) => a.empresa || String(a.cod_empresa)))].sort(), [aps]);
   const dists = useMemo(() => [...new Set(aps.map((a) => a.distribuidora))].sort(), [aps]);
   const linhas = useMemo(() => {
@@ -179,9 +183,9 @@ export default function EnergiaPanel({ base = 'energia' }) {
       valor += valorAp(a);
       if (a.rejeitada && fs.length) reab += 1;
     });
-    const cart = dividirCarteira(aps, carteira, (a) => a.uc, (a) => a.mes_referencia, valorAp);
+    const cart = dividirCarteira(todos, carteira, (a) => a.uc, (a) => a.mes_referencia, valorAp);
     return { pf, pa, nErro, nAlerta, valor: cart.valorOp, cart, reab };
-  }, [aps, carteira]);
+  }, [aps, todos, carteira]);
   // 30 por página; busca/filtros já rodaram sobre TODOS os apontamentos (linhas). Filtro novo → página 1.
   const [pagina, setPagina] = useState(1);
   useEffect(() => { setPagina(1); }, [ficha, nivel, empresa, dist, soReabertas, busca, filtros, agrupar, ordem]);
@@ -200,8 +204,8 @@ export default function EnergiaPanel({ base = 'energia' }) {
   const mesesDoModal = useMemo(() => {
     if (!modalFatura) return SEM;
     const k = chaveUC(modalFatura);
-    return aps.filter((a) => chaveUC(a) === k).map(linhaModal);
-  }, [aps, modalFatura, linhaModal]);
+    return todos.filter((a) => chaveUC(a) === k).map(linhaModal);
+  }, [todos, modalFatura, linhaModal]);
 
   const exportar = () => {
     const ws = XLSX.utils.json_to_sheet(linhas.map((a) => ({
@@ -240,7 +244,7 @@ export default function EnergiaPanel({ base = 'energia' }) {
         <Card titulo="Faturas só com alerta" valor={num(contagem.nAlerta)} sub="indício — conferir na fatura" cor="#d97706" />
         <Card titulo="Valor envolvido (erros)" valor={brl(contagem.valor)} sub="oportunidades: sem processo/requisição na UC + mês" />
         {contagem.cart.nCart > 0 && <Card titulo="Já em carteira" valor={brl(contagem.cart.valorCart)}
-          sub={`${num(contagem.cart.nCart)} faturas com processo/requisição — fora do total`} cor="var(--accent)" />}
+          sub={`${num(contagem.cart.nCart)} faturas com processo/requisição — fora da lista e do total`} cor="var(--accent)" />}
         {contagem.reab > 0 && <Card titulo="Reabertas" valor={num(contagem.reab)} sub="rejeitadas antes, com regra nova apontando" cor="#2b8fd6" />}
       </div>
 
@@ -287,6 +291,8 @@ export default function EnergiaPanel({ base = 'energia' }) {
           </select></label>
         <label className="inline-flex items-center gap-1.5 cursor-pointer">
           <input type="checkbox" checked={soReabertas} onChange={(e) => setSoReabertas(e.target.checked)} /> só reabertas</label>
+        <label className="inline-flex items-center gap-1.5 cursor-pointer" title="Apontamentos cuja unidade + mês já tem processo ou requisição">
+          <input type="checkbox" checked={verCarteira} onChange={(e) => setVerCarteira(e.target.checked)} /> mostrar já em processo/requisição{contagem.cart.nCart > 0 ? ` (${num(contagem.cart.nCart)})` : ''}</label>
         <BarraBusca valor={busca} onChange={setBusca} />
         <span className="opacity-70">{agrupar ? `${num(grupos.length)} UCs · ` : ''}{num(linhas.length)} faturas · {brl(somaLinhas)}</span>
         <button onClick={() => setRegrasAberto(true)} className="ml-auto px-3 py-1 rounded-md font-semibold text-white"

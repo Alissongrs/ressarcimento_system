@@ -576,6 +576,7 @@ var (
 	energiaCalculando bool
 	energiaErro       string
 	energiaGeracao    int
+	energiaDurante    []rejeicaoFeita // rejeições feitas enquanto o recálculo em curso já tinha lido o banco
 )
 
 // GET /api/v1/energia/apontamentos[?refresh=1] — cálculo em segundo plano (lê ~160 mil faturas e os itens):
@@ -590,7 +591,7 @@ func GetEnergiaApontamentos(c *gin.Context) {
 	defer energiaMu.Unlock()
 	velho := energiaCache == nil || c.Query("refresh") == "1" || time.Since(energiaEm) > 2*time.Hour
 	if velho && !energiaCalculando {
-		energiaCalculando, energiaErro = true, ""
+		energiaCalculando, energiaErro, energiaDurante = true, "", nil
 		if c.Query("refresh") == "1" {
 			energiaCache = nil
 		}
@@ -608,6 +609,7 @@ func GetEnergiaApontamentos(c *gin.Context) {
 				energiaErro = err.Error()
 				return
 			}
+			reaplicarRejeicoes(r, energiaDurante)
 			energiaCache, energiaEm = r, time.Now()
 		}()
 	}
@@ -832,7 +834,25 @@ func contem(l []string, s string) bool {
 func energiaAplicarRejeicao(id string, regras sql.NullString, usuario string) {
 	energiaMu.Lock()
 	defer energiaMu.Unlock()
+	if energiaCalculando {
+		energiaDurante = append(energiaDurante, rejeicaoFeita{id, regras, usuario})
+	}
 	aplicarRejeicaoResultado(energiaCache, id, regras, usuario)
+}
+
+// rejeicaoFeita — rejeição registrada durante um recálculo
+type rejeicaoFeita struct {
+	id      string
+	regras  sql.NullString
+	usuario string
+}
+
+// reaplicarRejeicoes — o recálculo leva minutos e lê as rejeições em um só momento: a que foi feita depois dessa
+// leitura não está no resultado novo, e a fatura voltava à lista até o recálculo seguinte (até 2 h).
+func reaplicarRejeicoes(novo *energiaResultado, feitas []rejeicaoFeita) {
+	for _, f := range feitas {
+		aplicarRejeicaoResultado(novo, f.id, f.regras, f.usuario)
+	}
 }
 
 // aplicarRejeicaoResultado — tira do resultado em memória (Energia ou Acer) as regras rejeitadas da fatura
