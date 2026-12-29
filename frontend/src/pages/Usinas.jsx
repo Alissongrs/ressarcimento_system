@@ -422,6 +422,8 @@ function DossieUsina({ usinaLista, onVoltar, onAbrirFatura }) {
                   <span className="break-words">{doc.tipo || '—'}{ehURL(doc.url) ? '' : ' · arquivo ainda não trazido do portal'}</span>
                   {doc.data_upload && <span className="shrink-0">{mesBR(doc.data_upload)}</span>}
                 </div>
+                {doc.indice && <div className="text-[11px] font-semibold mt-1 break-words">{doc.indice}</div>}
+                {doc.resumo && <div className="text-[11px] opacity-80 break-words whitespace-pre-line">{doc.resumo}</div>}
               </div>
             ))}
           </div>

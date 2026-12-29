@@ -224,6 +224,14 @@ def parse(doc, fid, caminho):
     tot['valor_cosip_cip'] = round(sum(ilum), 2) if ilum else None
     uc_['geracao']['e_gerador'] = any(i['componente'] in ('DEMANDA_GERACAO', 'GD_INJETADA') for i in d['itens'])
     _complementos(t1, pags, brutos, d)
+    # 29/12/2026: quantidade impressa arredondada (0,25 kW): valor ÷ tarifa arredonda para a própria quantidade impressa
+    for j, it in enumerate(d['itens']):
+        q, t, v = it['quantidade_faturada'], it['tarifa_com_tributos'], it['valor']
+        if None in (q, t, v) or not t or abs(abs(q * t) - abs(v)) <= max(0.05, abs(v) * 0.01):
+            continue
+        if abs(abs(v / t) - abs(q)) <= 0.0051:
+            d['extracao']['divergencias_impressas'].append(
+                {'onde': 'item', 'indice': j, 'nota': f'quantidade impressa arredondada: {v} ÷ {t} = {abs(v / t):.4f}, impresso {q}'})
     for it in d['itens']:
         if it['componente'] == 'GD_INJETADA' and it['quantidade_faturada']:
             d['gd']['lancamentos'].append({'pagina': 1, 'tipo': 'compensada', 'posto': it['posto'],

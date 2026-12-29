@@ -104,7 +104,7 @@ def main(sigla, alvo):
         d['extracao']['conferencias'] = conf
         d['extracao']['aceita'] = not probs
         d['extracao']['problemas'] = probs
-        if not d['itens']:
+        if not d['itens'] and not d['extracao'].get('sem_itens_impressos'):
             d['extracao']['aceita'] = False
             d['extracao']['problemas'].append('nenhum item lido')
         if d['extracao'].get('alerta_uc'):  # 10/12/2026: provas contraditórias de UC × nº do cliente (enel.py)

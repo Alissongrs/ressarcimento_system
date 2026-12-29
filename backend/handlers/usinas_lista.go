@@ -192,6 +192,8 @@ type UsinaDocumento struct {
 	Tipo       string `json:"tipo"`
 	DataUpload string `json:"data_upload,omitempty"` // quando foi anexado (não o evento)
 	URL        string `json:"url,omitempty"`
+	Indice     string `json:"indice,omitempty"` // do que o arquivo trata (lido do conteúdo, não do nome)
+	Resumo     string `json:"resumo,omitempty"`
 }
 
 type usinaDetalhe struct {
@@ -364,13 +366,13 @@ func GetUsinaDetalhe(c *gin.Context) {
 	d.Documentos = []UsinaDocumento{}
 	if idUsina.Valid {
 		if dr, err := db.Query(`SELECT nome_arquivo, COALESCE(tipo_arquivo,''), COALESCE(url_download,''),
-			DATE_FORMAT(data_upload,'%Y-%m-%d') FROM DM_USINAS_DOCUMENTOS
+			DATE_FORMAT(data_upload,'%Y-%m-%d'), COALESCE(indice,''), COALESCE(resumo,'') FROM DM_USINAS_DOCUMENTOS
 			WHERE id_usina = ? ORDER BY data_upload DESC, id`, idUsina.Int64); err == nil {
 			defer dr.Close()
 			for dr.Next() {
 				var doc UsinaDocumento
 				var dt sql.NullString
-				if dr.Scan(&doc.Nome, &doc.Tipo, &doc.URL, &dt) == nil {
+				if dr.Scan(&doc.Nome, &doc.Tipo, &doc.URL, &dt, &doc.Indice, &doc.Resumo) == nil {
 					if dt.Valid {
 						doc.DataUpload = dt.String
 					}

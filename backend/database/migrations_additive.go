@@ -439,6 +439,13 @@ func runAdditiveMigrations(db *sql.DB) error {
 	// tempo do dossiê. Preenchida só quando o contrato traz o campo (raro); fonte = documento (16/12/2026).
 	addColumnIfMissing(db, "DM_USINAS", "data_energizacao", "DATE")
 
+	// Leitura dos anexos da usina (29/12/2026): do que o arquivo trata (indice), o resumo e as
+	// datas/prazos achados nele, cada um com a página de origem (dados_lidos, JSON).
+	addColumnIfMissing(db, "DM_USINAS_DOCUMENTOS", "indice", "VARCHAR(120)")
+	addColumnIfMissing(db, "DM_USINAS_DOCUMENTOS", "resumo", "TEXT")
+	addColumnIfMissing(db, "DM_USINAS_DOCUMENTOS", "dados_lidos", "JSON")
+	addColumnIfMissing(db, "DM_USINAS_DOCUMENTOS", "lido_em", "DATETIME")
+
 	// ↑ Próximas mudanças ADITIVAS entram acima desta linha.
 	log.Println("[migrate-aditivo] concluído")
 	return nil

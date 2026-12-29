@@ -123,7 +123,7 @@ def extrair(caminho, fid, link):
     probs, conf = conferir(d)
     d['extracao']['conferencias'] = conf
     d['extracao'].setdefault('parser', mod.__name__)
-    if not d['itens']:
+    if not d['itens'] and not d['extracao'].get('sem_itens_impressos'):
         probs.append('nenhum item lido')
     for campo in ['referencia.mes_referencia', 'totais.total_a_pagar', 'documento.nota_fiscal.numero',
                   'unidade_consumidora.uc', 'referencia.leitura_atual']:

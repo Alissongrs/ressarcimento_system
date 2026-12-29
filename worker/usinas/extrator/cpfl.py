@@ -105,6 +105,14 @@ def parse(doc, fid, caminho):
     d['entrega'] = {'endereco_correspondencia': None, 'unidade_entrega': None, 'sequencia': None,
                     'endereco_devolucao': None}
     pags = [(i + 1, palavras(p)) for i, p in enumerate(doc)]
+    if abs(doc[0].rect.width - 612) < 2 and abs(doc[0].rect.height - 792) < 2:
+        # 29/12/2026: A4 reimpressa em folha Carta (reduzida a 93,7% e centralizada) — volta às posições do A4.
+        # Escala medida contra a fatura do mês seguinte das mesmas UCs (erro mediano 0,2 pt)
+        for _, t in pags:
+            for w in t:
+                w.x0, w.x1 = w.x0 * 1.067 - 28.92, w.x1 * 1.067 - 28.92
+                w.y0, w.y1 = w.y0 * 1.067 - 1.85, w.y1 * 1.067 - 1.85
+        d['extracao']['observacoes'].append('PDF em folha Carta (A4 reduzida); posições convertidas para A4.')
     t1 = pags[0][1]
     ls = linhas(t1)
     tj = ' '.join(l.texto() for l in ls)

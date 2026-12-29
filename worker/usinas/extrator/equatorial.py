@@ -503,6 +503,12 @@ def parse(doc, fid, caminho):
             d['extracao']['divergencias_impressas'].append(
                 {'onde': 'medicao', 'indice': j, 'nota': f'{me["grandeza"]} {me["posto"]}: registro de demanda; '
                                                          f'consumo impresso {cons} ≠ ({lb}−{la})×{c} (impresso assim)'})
+        # 29/12/2026: leituras impressas sem decimais: a diferença cabe em menos de uma unidade do medidor
+        elif me['unidade'] == 'kWh' and None not in (la, lb, c, cons) and c and lb >= la and \
+                max(1, abs(cons) * 0.01) < abs((lb - la) * c - cons) < c:
+            d['extracao']['divergencias_impressas'].append(
+                {'onde': 'medicao', 'indice': j, 'nota': f'{me["grandeza"]} {me["posto"]}: leituras impressas sem decimais; consumo '
+                                                         f'impresso {cons} ≠ ({lb}−{la})×{c}, diferença menor que 1 unidade da leitura'})
     return d
 
 

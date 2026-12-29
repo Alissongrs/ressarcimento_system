@@ -401,6 +401,11 @@ def _provas(d):
                             f'consumo impresso {cons}, que é a quantidade faturada nos itens do posto'
                             + (f' e fecha com o registro TP ({tp})' if tp is not None and par is not None else '') + '.'})
                 continue
+        if m['grandeza'].startswith('GERAC') and lb >= la:
+            # 29/12/2026: energia gerada é informativa (não entra nos itens); a fatura imprime consumo ≠ leituras
+            div.append({'onde': 'medicao', 'indice': j, 'nota': f'{m["grandeza"]} {m["posto"]}: impresso {cons:g} kWh; pelas leituras '
+                        f'({lb:g}−{la:g})×{c:g} = {(lb - la) * c:g} kWh (diferença impressa na própria fatura).'})
+            continue
         if abs(lb * c - cons) <= max(0.05, abs(cons) * 0.01):
             div.append({'onde': 'medicao', 'indice': j, 'nota': f'{m["grandeza"]}: registrador de máximo; consumo {cons} = '
                         f'leitura {lb} × {c}.'})

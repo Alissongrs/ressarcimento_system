@@ -643,6 +643,7 @@ def _demonstrativo(t, d, np_):
 def _provas(d):
     d.pop('_enel_cols', None)
     div = d['extracao']['divergencias_impressas']
+    trocado = any(re.search(r'Medidor\s+\d+\s*substitu', str(x.get('texto'))) for x in d['mensagens'])  # 29/12/2026
     for j, m in enumerate(d['medicoes']):
         la, lb, c, cons = m['leitura_anterior'], m['leitura_atual'], m['constante'], m['consumo']
         if None in (la, lb, c, cons) or abs((lb - la) * c - cons) <= max(1, abs(cons) * 0.01):
@@ -650,3 +651,6 @@ def _provas(d):
         if m['unidade'] == 'kW' and abs(lb * c - cons) <= max(0.05, abs(cons) * 0.01):
             div.append({'onde': 'medicao', 'indice': j, 'nota': f'impresso: consumo {cons} = leitura atual {lb} × constante '
                         f'{c} (registrador de demanda/máximo, não diferença de leituras)'})
+        elif trocado and m['grandeza'].startswith('ENRG RTV') and la == lb and abs(lb * c - cons) <= 0.02:
+            div.append({'onde': 'medicao', 'indice': j, 'nota': f'medidor substituído no ciclo: consumo impresso {cons} = leitura atual '
+                        f'{lb} × constante {c} (reativa)'})

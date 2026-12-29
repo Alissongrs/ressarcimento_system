@@ -233,6 +233,12 @@ def parse(doc, fid, caminho):
     _pagina2(pags, d)
     _boleto(t1, ls, d, tj)
     _fechamento(d, t1, tj)
+    # 29/12/2026: fatura sem lançamento (ciclo de 1 dia): total 0,00, tributos zerados e nenhum kWh medido
+    if not d['itens'] and tot['total_a_pagar'] == 0 and d['medicoes'] and \
+            all(not m['consumo'] for m in d['medicoes'] if m['unidade'] == 'kWh') and \
+            re.search(r'ICMS\s+0,00\s+[\d,]+\s+0,00', todo):
+        d['extracao']['sem_itens_impressos'] = True
+        d['extracao']['observacoes'].append('Fatura emitida sem itens: total 0,00, tributos zerados e consumo 0.')
     return d
 
 
