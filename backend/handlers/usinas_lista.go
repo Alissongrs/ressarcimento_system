@@ -80,6 +80,9 @@ type UsinaResumo struct {
 
 	// Balanço de créditos (usinas_balanco.go): salto_saldo | saldo_parado | credito_expirado
 	AvisosCredito []string `json:"avisos_credito,omitempty"`
+
+	// Situação do prazo de conexão (usinas_prazos.go); vazio = usina sem prazo acompanhado
+	PrazoConexao string `json:"prazo_conexao,omitempty"`
 }
 
 // GetUsinasLista — GET /api/v1/usinas/lista — a lista usina-first (todas as usinas, inclusive as sem apontamento).
@@ -144,6 +147,10 @@ func GetUsinasLista(c *gin.Context) {
 			u.TextoCiclo = a.Texto
 		}
 	}
+	prazos := situacaoPrazoPorUsina(db)
+	for _, u := range lista {
+		u.PrazoConexao = prazos[u.Usina]
+	}
 	sort.Slice(lista, func(i, j int) bool {
 		if lista[i].NErro != lista[j].NErro {
 			return lista[i].NErro > lista[j].NErro
@@ -205,6 +212,7 @@ type usinaDetalhe struct {
 	Faturas       []UsinaFaturaResumo `json:"faturas"`
 	Eventos       []UsinaEvento       `json:"eventos"`
 	Documentos    []UsinaDocumento    `json:"documentos"`
+	Prazos        []UsinaPrazo        `json:"prazos"`
 
 	// Cadastro (DM_USINAS, aba "Informações da usina") — preenchido quando a usina já foi ingerida.
 	Situacao      string `json:"situacao,omitempty"`
@@ -363,8 +371,9 @@ func GetUsinaDetalhe(c *gin.Context) {
 	}
 
 	// documentos (anexos) da usina
-	d.Documentos = []UsinaDocumento{}
+	d.Documentos, d.Prazos = []UsinaDocumento{}, []UsinaPrazo{}
 	if idUsina.Valid {
+		d.Prazos = prazosDaUsina(db, idUsina.Int64)
 		if dr, err := db.Query(`SELECT nome_arquivo, COALESCE(tipo_arquivo,''), COALESCE(url_download,''),
 			DATE_FORMAT(data_upload,'%Y-%m-%d'), COALESCE(indice,''), COALESCE(resumo,'') FROM DM_USINAS_DOCUMENTOS
 			WHERE id_usina = ? ORDER BY data_upload DESC, id`, idUsina.Int64); err == nil {

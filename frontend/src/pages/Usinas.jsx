@@ -3,6 +3,7 @@ import * as XLSX from 'xlsx';
 import apiClient from '../services/apiClient';
 import { abrirDossie } from '../components/dossieApontamento';
 import BalancoUsina from '../components/BalancoUsina';
+import PrazosConexao from '../components/PrazosConexao';
 import { ROTULO_CREDITO } from '../lib/creditosUsina';
 
 // ⚡ Tela de Usinas (usina-first). Fluxo: LISTA de usinas (com contagem de irregularidades) →
@@ -44,6 +45,11 @@ const COLS_USINA = [
             · {u.avisos_credito.map((t) => ROTULO_CREDITO[t] || t).join(' · ')}
           </span>
         )}
+        {u.prazo_conexao && (
+          <span className="ml-1.5 text-[10px] font-normal opacity-70" title="Prazos de conexão: detalhe no dossiê da usina">
+            · prazo de conexão: {u.prazo_conexao}
+          </span>
+        )}
       </span>
     ) },
   { key: 'titular', rotulo: 'Titular', sort: (u) => (u.titular || '').toLowerCase(), cell: (u) => u.titular || '—' },
@@ -68,7 +74,7 @@ function ListaUsinas({ onAbrir }) {
   const [dados, setDados] = useState(null);
   const [erro, setErro] = useState('');
   const [busca, setBusca] = useState('');
-  const [so, setSo] = useState('todas'); // todas | com_erro | limpas | credito:<tipo>
+  const [so, setSo] = useState('todas'); // todas | com_erro | limpas | prazo | credito:<tipo>
   const [creditosCalc, setCreditosCalc] = useState(false); // o balanço de todas as usinas ainda está sendo calculado
   const [ord, setOrd] = useState({ col: 'n_erro', dir: 'desc' }); // ordenação da planilha
 
@@ -96,6 +102,7 @@ function ListaUsinas({ onAbrir }) {
     return (dados || VAZIO).filter((u) => {
       if (so === 'com_erro' && !u.n_erro) return false;
       if (so === 'limpas' && (u.n_erro || u.n_alerta)) return false;
+      if (so === 'prazo' && !u.prazo_conexao) return false;
       if (so.startsWith('credito:') && !(u.avisos_credito || VAZIO).includes(so.slice(8))) return false;
       if (!q) return true;
       return [u.usina, u.titular, u.distribuidora, u.uc].some((x) => (x || '').toLowerCase().includes(q));
@@ -209,6 +216,7 @@ function ListaUsinas({ onAbrir }) {
             <option value="todas">todas</option>
             <option value="com_erro">só com erro</option>
             <option value="limpas">sem apontamento</option>
+            <option value="prazo">com prazo de conexão</option>
             {Object.entries(ROTULO_CREDITO).map(([t, rot]) => <option key={t} value={`credito:${t}`} disabled={creditosCalc}>créditos: {rot}</option>)}
           </select></label>
         <span className="opacity-60">{linhas.length} usina(s)</span>
@@ -403,6 +411,8 @@ function DossieUsina({ usinaLista, onVoltar, onAbrirFatura }) {
           </div>
         </div>
       )}
+
+      {d && <PrazosConexao prazos={d.prazos} />}
 
       {d && <BalancoUsina chave={usinaLista.chave} onAbrirFatura={(id) => {
         const f = d.faturas.find((x) => x.id_fatura === id);

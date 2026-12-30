@@ -446,6 +446,31 @@ func runAdditiveMigrations(db *sql.DB) error {
 	addColumnIfMissing(db, "DM_USINAS_DOCUMENTOS", "dados_lidos", "JSON")
 	addColumnIfMissing(db, "DM_USINAS_DOCUMENTOS", "lido_em", "DATETIME")
 
+	// Prazos de conexão por usina (30/12/2026): início, limite e o que falta provar, com o documento de
+	// origem. data_conclusao só recebe data provada em documento da distribuidora.
+	createTableIfNotExists(db, "DM_USINAS_PRAZOS", `
+		CREATE TABLE IF NOT EXISTS DM_USINAS_PRAZOS (
+		  id                    INT          AUTO_INCREMENT PRIMARY KEY,
+		  id_usina              INT          NOT NULL,
+		  caso                  VARCHAR(120) NOT NULL,
+		  etapa                 VARCHAR(30)  NOT NULL COMMENT 'obra | conexao_prevista | orcamento | parecer',
+		  situacao              VARCHAR(80)  NOT NULL,
+		  prazo_texto           VARCHAR(120) NOT NULL,
+		  prazo_dias            INT          NULL,
+		  data_inicio           DATE         NULL,
+		  inicio_evento         VARCHAR(80)  NULL,
+		  data_limite           DATE         NULL,
+		  data_obra_cadastro    DATE         NULL COMMENT 'cadastro da plataforma: pista, nao prova',
+		  data_primeira_leitura DATE         NULL,
+		  data_conclusao        DATE         NULL COMMENT 'so com documento da distribuidora',
+		  observacao            TEXT         NULL,
+		  falta_provar          TEXT         NULL,
+		  documento             VARCHAR(400) NOT NULL,
+		  id_documento          INT          NULL COMMENT 'DM_USINAS_DOCUMENTOS.id',
+		  criado_em             DATETIME     NOT NULL,
+		  UNIQUE KEY uk_usina_etapa_inicio (id_usina, etapa, data_inicio)
+		) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`)
+
 	// ↑ Próximas mudanças ADITIVAS entram acima desta linha.
 	log.Println("[migrate-aditivo] concluído")
 	return nil
